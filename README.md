@@ -112,7 +112,7 @@ flowchart TD
 - **Mobile:** React Native, Expo SDK 57, Expo Router
 - **Backend:** Supabase Auth, PostgreSQL, Row Level Security, Storage and Realtime
 - **Server:** Netlify Functions
-- **AI:** server-side OpenAI API integration
+- **AI:** server-side Gemini API integration
 - **CI/security:** GitHub Actions, Node tests, build checks, CodeQL and dedicated SQL integration workflows
 
 ## Getting started
@@ -178,9 +178,13 @@ npx expo-doctor
 
 See [Development](./docs/Development.md) and [AthleteN-Mobile README](./AthleteN-Mobile/README.md) for environment, native setup and device acceptance details.
 
+## AI provider
+
+The server-side AI Coach integration currently uses Google Gemini `gemini-2.5-flash-lite`. Web and Android clients continue to call the protected Netlify function; provider credentials remain server-only. See [Gemini migration and rollout](./docs/GEMINI_MIGRATION.md) for configuration and acceptance checks.
+
 ## Environment and secrets
 
-Client-side values are limited to public configuration such as Supabase URL and anon/public key. Server secrets—including Supabase service-role credentials, OpenAI keys, payment secrets, webhook secrets and private signing material—must remain in server environment configuration and never be committed or embedded in client builds.
+Client-side values are limited to public configuration such as Supabase URL and anon/public key. Server secrets—including Supabase service-role credentials, Gemini API keys, payment secrets, webhook secrets and private signing material—must remain in server environment configuration and never be committed or embedded in client builds.
 
 ## Repository layout
 

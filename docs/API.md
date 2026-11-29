@@ -133,7 +133,7 @@ The authoritative table definitions and access rules are in `supabase/migrations
 
 ## 🔒 Secret handling
 
-Server-only variables include Supabase service-role credentials, OpenAI API key, payment-provider API credentials and webhook signing secrets. Never expose these through `VITE_*`, `EXPO_PUBLIC_*`, client source or mobile bundles.
+Server-only variables include Supabase service-role credentials, Gemini API key, payment-provider API credentials and webhook signing secrets. Never expose these through `VITE_*`, `EXPO_PUBLIC_*`, client source or mobile bundles.
 
 
 ### Period-end subscription cancellation

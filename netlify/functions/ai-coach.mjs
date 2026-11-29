@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { env, serverSupabase } from "../payment-common.mjs";
 import { calculateAiCostPaise, estimateInputTokens, readAiBudgetConfig } from "../ai-budget.mjs";
+import { extractGeminiText, readGeminiConfig, readGeminiUsage, requestGemini } from "../ai-provider.mjs";
 
 const allowedTopics = new Set([
   "Training Coach",
@@ -26,7 +27,7 @@ const planLimits = {
 const MAX_PROMPT_LENGTH = 4000;
 const MAX_EMOTIONAL_PROMPT_LENGTH = 12000;
 const MAX_TOPIC_LENGTH = 64;
-const OPENAI_TIMEOUT_MS = 20000;
+
 
 // AthleteN is intentionally athlete-first, not a general coding/productivity assistant.
 // This gate runs on the server so clients cannot bypass a frontend-only restriction.
@@ -83,24 +84,6 @@ async function releasePlatformBudget(admin, id) {
   return result;
 }
 
-function extractResponseText(payload) {
-  if (typeof payload?.output_text === "string" && payload.output_text.trim()) {
-    return payload.output_text.trim();
-  }
-
-  const output = Array.isArray(payload?.output) ? payload.output : [];
-  const parts = [];
-  for (const item of output) {
-    const content = Array.isArray(item?.content) ? item.content : [];
-    for (const block of content) {
-      if (typeof block?.text === "string") parts.push(block.text);
-      else if (typeof block?.text?.value === "string") parts.push(block.text.value);
-    }
-  }
-
-  const answer = parts.join("").trim();
-  return answer || null;
-}
 
 export default async function handler(request) {
   if (request.method !== "POST") return json("Method not allowed.", 405);
@@ -117,7 +100,7 @@ export default async function handler(request) {
   }
 
   // Block coding/productivity requests at the server boundary. Do this before
-  // authentication, quota reservation, or the OpenAI call so blocked requests
+  // authentication, quota reservation, or the AI provider call so blocked requests
   // cannot consume AI quota or reach the model.
   if (isCodingRequest(`${topic}\n${prompt}`)) {
     return json("AthleteN AI focuses on athlete development, training, competition, wellbeing, and sports support. Coding and software-development requests are not available here.", 403);
@@ -216,17 +199,16 @@ export default async function handler(request) {
   const monthlyLimit = planLimits[planId] ?? 0;
   if (monthlyLimit <= 0) return json("AI Coach is not available on the Free plan.", 403);
 
-  const pricingModel = env("OPENAI_MODEL") || "gpt-6-luna";
+  const pricingModel = env("AI_MODEL") || "gemini-2.5-flash-lite";
   const costConfig = readAiBudgetConfig({
-    OPENAI_MODEL:pricingModel, ATHLETEN_AI_PRICING_MODEL:env("ATHLETEN_AI_PRICING_MODEL"),
+    AI_MODEL:pricingModel, ATHLETEN_AI_PRICING_MODEL:env("ATHLETEN_AI_PRICING_MODEL"),
     ATHLETEN_AI_INPUT_PRICE_PER_1M_TOKENS_PAISE:env("ATHLETEN_AI_INPUT_PRICE_PER_1M_TOKENS_PAISE"),
     ATHLETEN_AI_OUTPUT_PRICE_PER_1M_TOKENS_PAISE:env("ATHLETEN_AI_OUTPUT_PRICE_PER_1M_TOKENS_PAISE"),
     ATHLETEN_AI_MONTHLY_BUDGET_PAISE:env("ATHLETEN_AI_MONTHLY_BUDGET_PAISE"),
     ATHLETEN_AI_MAX_OUTPUT_TOKENS:env("ATHLETEN_AI_MAX_OUTPUT_TOKENS")
   });
-  if (!costConfig) return json("AI Coach is paused until verified input/output prices for the selected model are configured.", 503);
-  const openAiApiKey = env("OPENAI_API_KEY");
-  if (!openAiApiKey) return json("AI Coach is not configured on the server.", 503);
+  const geminiConfig = readGeminiConfig({ AI_MODEL:pricingModel, GEMINI_API_KEY:env("GEMINI_API_KEY"), ATHLETEN_AI_TIMEOUT_MS:env("ATHLETEN_AI_TIMEOUT_MS") });
+  if (!costConfig || !geminiConfig || costConfig.model !== geminiConfig.model) return json("AI Coach is paused until the Gemini model, key, and verified token prices are configured.", 503);
   let budgetAdmin;
   try { budgetAdmin = serverSupabase(); } catch { return json("AI Coach is paused until its protected monthly budget ledger is available.", 503); }
 
@@ -250,54 +232,32 @@ export default async function handler(request) {
   if (reservationError) { await releasePlatformBudget(budgetAdmin, budgetReservationId); return json("Unable to reserve your monthly AI usage. Please try again.", 503); }
   if (!reservationId) { await releasePlatformBudget(budgetAdmin, budgetReservationId); return json("Monthly AI limit reached for your current plan.", 429); }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), OPENAI_TIMEOUT_MS);
-
-  let response;
+  let response, payload;
   try {
-    response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${openAiApiKey}`,
-        "Content-Type": "application/json"
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: pricingModel,
-        max_output_tokens: costConfig.maxOutputTokens,
-        input: [ { role:"system", content:systemPrompt }, { role:"user", content:modelInput } ]
-      })
-    });
+    ({ response, payload } = await requestGemini({
+      systemPrompt, userPrompt:modelInput, maxOutputTokens:costConfig.maxOutputTokens, config:geminiConfig
+    }));
   } catch (error) {
     const settled = await settlePlatformBudget(budgetAdmin, budgetReservationId, reservedCostPaise);
-    if (settled.error) console.error("AI timeout budget settlement failed:", settled.error);
+    if (settled.error) console.error("AI request budget settlement failed:", settled.error);
     await cancelReservation(budgetAdmin, reservationId, userId);
-    if (error?.name === "AbortError") {
-      return json("AI Coach timed out. Please try again.", 504);
-    }
+    if (error?.name === "AbortError") return json("AI Coach timed out. Please try again.", 504);
     return json("AI Coach request failed. Please try again later.", 502);
-  } finally {
-    clearTimeout(timeoutId);
   }
-
-  const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const settled = await settlePlatformBudget(budgetAdmin, budgetReservationId, reservedCostPaise);
     if (settled.error) console.error("AI error-response budget settlement failed:", settled.error);
     await cancelReservation(budgetAdmin, reservationId, userId);
     return json("AI Coach request failed. Please try again later.", 502);
   }
-  const answer = extractResponseText(payload);
+  const answer = extractGeminiText(payload);
   if (!answer) {
     const settled = await settlePlatformBudget(budgetAdmin, budgetReservationId, reservedCostPaise);
     if (settled.error) console.error("AI unreadable-response budget settlement failed:", settled.error);
     await cancelReservation(budgetAdmin, reservationId, userId);
     return json("AI Coach returned an unreadable response. Please try again.", 502);
   }
-  const usage = payload?.usage || {};
-  const inputTokens = Number.isFinite(Number(usage.input_tokens)) ? Math.max(0, Number(usage.input_tokens)) : null;
-  const outputTokens = Number.isFinite(Number(usage.output_tokens)) ? Math.max(0, Number(usage.output_tokens)) : null;
-  const totalTokens = Number.isFinite(Number(usage.total_tokens)) ? Math.max(0, Number(usage.total_tokens)) : (inputTokens ?? 0) + (outputTokens ?? 0);
+  const { inputTokens, outputTokens, totalTokens } = readGeminiUsage(payload);
   const actualCostPaise = inputTokens !== null && outputTokens !== null
     ? calculateAiCostPaise(inputTokens, outputTokens, costConfig.inputPricePerMillionPaise, costConfig.outputPricePerMillionPaise)
     : reservedCostPaise;

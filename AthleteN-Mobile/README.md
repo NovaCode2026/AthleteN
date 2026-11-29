@@ -104,7 +104,7 @@ npx expo-doctor
 
 ## Configuration and secrets
 
-Only public Supabase URL and anon/public key belong in the app. Server secrets—including service-role keys, OpenAI keys, payment secrets and webhook signing keys—must remain server-side.
+Only public Supabase URL and anon/public key belong in the app. Server secrets—including service-role keys, Gemini API keys, payment secrets and webhook signing keys—must remain server-side.
 
 For Firebase push, the required Android Firebase configuration and EAS FCM credentials must be configured by the project owner; they are not committed to the repository. See PR #80 and current release status.
 
