@@ -62,9 +62,16 @@ export default async function handler(request) {
   if (!code || !state) return redirect({ instagram: "discovery-error", reason: "missing_oauth_parameters" });
   try {
     const supabase = serverSupabase();
-    const { data: oauthState, error: stateError } = await supabase.from("instagram_discovery_oauth_states").select("state,user_id,expires_at").eq("state", state).maybeSingle();
-    if (stateError || !oauthState || new Date(oauthState.expires_at).getTime() < Date.now()) return redirect({ instagram: "discovery-error", reason: "invalid_or_expired_state" });
-    await supabase.from("instagram_discovery_oauth_states").delete().eq("state", state);
+    // Delete-and-return makes OAuth state single-use even when the provider
+    // or browser submits the same callback more than once concurrently.
+    const { data: oauthState, error: stateError } = await supabase
+      .from("instagram_discovery_oauth_states")
+      .delete()
+      .eq("state", state)
+      .gt("expires_at", new Date().toISOString())
+      .select("state,user_id,expires_at")
+      .maybeSingle();
+    if (stateError || !oauthState) return redirect({ instagram: "discovery-error", reason: "invalid_or_expired_state" });
     const redirectUri = env("INSTAGRAM_DISCOVERY_REDIRECT_URI") || "https://athleten.netlify.app/.netlify/functions/instagram-discovery-callback";
     const shortToken = await exchangeCode(code, redirectUri);
     const longToken = await exchangeForLongLivedToken(shortToken.access_token);
