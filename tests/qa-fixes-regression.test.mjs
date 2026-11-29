@@ -77,16 +77,19 @@ test("plans and scanner grouping layouts remain responsive and horizontally scro
 });
 
 
-test("Android age verification accepts DD-MM-YYYY and submits only a validated ISO date", () => {
+test("Android date entry auto-formats DD-MM-YYYY and stores only validated ISO dates", () => {
   const ageScreen = read("AthleteN-Mobile/src/components/age-verification-screen.tsx");
   const onboarding = read("AthleteN-Mobile/src/components/onboarding-screen.tsx");
+  const dateInput = read("AthleteN-Mobile/src/components/date-input.tsx");
   assert.match(ageScreen, /function normalizeDob/);
-  assert.match(ageScreen, /const iso=raw\.match/);
-  assert.match(ageScreen, /const dmy=raw\.match/);
-  assert.match(ageScreen, /Date\.UTC\(year,month-1,day\)/);
   assert.match(ageScreen, /date_of_birth:normalizedDob/);
-  assert.match(onboarding, /const dmy = raw\.match/);
-  assert.match(onboarding, /YYYY-MM-DD or DD-MM-YYYY/);
+  assert.match(ageScreen, /<DateInput value=\{dob\}/);
+  assert.match(onboarding, /Date of birth \(DD-MM-YYYY\)/);
+  assert.match(onboarding, /<DateInput value=\{dob\}/);
+  assert.match(dateInput, /digits.length === 2/);
+  assert.match(dateInput, /function parseDate/);
+  assert.match(dateInput, /Date.UTC/);
+  assert.match(dateInput, /onChangeText\(iso\)/);
 });
 
 test("Android dashboard keeps subscription information in Plans instead of a duplicate plan card", () => {
