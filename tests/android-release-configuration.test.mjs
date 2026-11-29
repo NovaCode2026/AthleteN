@@ -23,16 +23,7 @@ test("standalone APK workflow is manual or PR-triggered and verifies embedded bu
   assert.match(workflow, /assembleRelease --no-daemon/);
   assert.match(workflow, /assets\/index\.android\.bundle/);
   assert.match(workflow, /AthleteN-standalone-apk/);
-  assert.doesNotMatch(workflow, /assembleDebug/);
-});
-
-test("pull-request APK is standalone and verifies the embedded React Native bundle", () => {
-  const workflow = read("../.github/workflows/android-apk-build.yml");
-  assert.ok(workflow.includes("AthleteN Android Standalone APK Build"));
-  assert.ok(workflow.includes("assembleRelease --no-daemon"));
-  assert.ok(workflow.includes("assets/index.android.bundle"));
-  assert.ok(workflow.includes("AthleteN-standalone-apk"));
-  assert.doesNotMatch(workflow, /assembleDebug/);
+  assert.doesNotMatch(workflow, /assembleDebug/);\n  assert.match(workflow, /npx tsc --noEmit/);\n  assert.match(workflow, /npm run lint/);
 });
 
 test("diagnostic-only native build disables OTA and production startup defers automatic OTA checks", () => {
