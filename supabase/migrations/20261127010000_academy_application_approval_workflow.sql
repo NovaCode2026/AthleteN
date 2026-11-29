@@ -43,6 +43,9 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.academy_memberships m WHERE m.academy_id=p_academy_id AND m.user_id=v_user AND m.role='athlete' AND m.status='active') THEN
     RAISE EXCEPTION 'Already an active Academy member';
   END IF;
+  IF EXISTS (SELECT 1 FROM public.academy_memberships m WHERE m.user_id=v_user AND m.role='athlete' AND m.status='active') THEN
+    RAISE EXCEPTION 'Already linked to an active Academy';
+  END IF;
   INSERT INTO public.academy_application_requests(academy_id,athlete_user_id,message)
   VALUES(p_academy_id,v_user,nullif(btrim(p_message),''))
   RETURNING id INTO v_id;
@@ -70,6 +73,15 @@ BEGIN
   END IF;
   IF v_req.status<>'pending' THEN RAISE EXCEPTION 'Application is no longer pending'; END IF;
   IF p_decision='accepted' THEN
+    -- Serialize acceptance decisions and enforce the profile's single Academy link.
+    PERFORM 1 FROM public.profiles p WHERE p.user_id=v_req.athlete_user_id FOR UPDATE;
+    IF EXISTS (
+      SELECT 1 FROM public.academy_memberships m
+      WHERE m.user_id=v_req.athlete_user_id AND m.role='athlete' AND m.status='active'
+        AND m.academy_id<>v_req.academy_id
+    ) THEN
+      RAISE EXCEPTION 'Athlete is already linked to another active Academy';
+    END IF;
     INSERT INTO public.academy_memberships(academy_id,user_id,role,status)
     VALUES(v_req.academy_id,v_req.athlete_user_id,'athlete','active')
     ON CONFLICT (academy_id,user_id) DO UPDATE SET role='athlete',status='active',updated_at=now();
