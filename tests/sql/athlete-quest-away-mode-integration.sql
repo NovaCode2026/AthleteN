@@ -14,7 +14,7 @@ INSERT INTO auth.users(id) VALUES
  ('10000000-0000-4000-8000-000000000001'),
  ('20000000-0000-4000-8000-000000000002');
 
-\ir ../../supabase/migrations/20261124220000_athlete_quest_away_mode.sql
+\ir ../../supabase/migrations/20261129155041_athlete_quest_away_mode.sql
 
 -- Athlete A can create and read their own quest and travel plan.
 SET ROLE authenticated;
