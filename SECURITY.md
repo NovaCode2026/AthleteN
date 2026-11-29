@@ -45,7 +45,7 @@ AthleteN follows these principles:
 Do not commit:
 
 ```text
-OPENAI_API_KEY
+GEMINI_API_KEY
 Supabase service-role keys
 database passwords
 private access tokens
