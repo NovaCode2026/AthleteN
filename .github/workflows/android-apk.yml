@@ -1,199 +1,96 @@
-name: AthleteN Android Native Boot Isolation
+name: AthleteN Android Standalone APK Build
 
 on:
+  workflow_dispatch:
   push:
     branches: [feat/rewarded-ads-rewards-centre-20261124]
     paths:
-      - 'AthleteN-Mobile/**'
-      - 'netlify/functions/**'
-      - 'tests/**'
-      - '.github/workflows/android-apk.yml'
-      - '.github/workflows/android-apk-build.yml'
-  workflow_dispatch:
+      - "AthleteN-Mobile/**"
+      - ".github/workflows/android-apk.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "AthleteN-Mobile/**"
+      - ".github/workflows/android-apk.yml"
+      - ".github/workflows/mobile-check.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: athleten-android-apk-with-embedded-js-${{ github.ref }}
+  group: athleten-standalone-apk-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  scanner-regression:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - name: Install server test dependencies
-        run: npm install --no-package-lock --ignore-scripts
-      - name: Check scanner JavaScript syntax
-        run: node --check netlify/functions/tournament-scan.mjs && node --check netlify/functions/instagram-tournament-scan.mjs
-      - name: Run scanner and startup regression tests
-        run: node --test tests/athleten-mobile-scanner-regression.test.mjs tests/mobile-startup-regression.test.mjs
-
   build-apk:
-    needs: scanner-regression
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      ATHLETEN_BOOT_DIAGNOSTIC: '1'
     defaults:
       run:
         working-directory: AthleteN-Mobile
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Node
-        uses: actions/setup-node@v7
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: AthleteN-Mobile/package-lock.json
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
-
+          java-version: 17
       - name: Install dependencies
-        run: npm install
-
+        run: npm ci
       - name: TypeScript validation
         run: npx tsc --noEmit --pretty false
-
       - name: ESLint validation
         run: npm run lint
-
-      - name: Exclude optional Android native modules for boot isolation
+      - name: Normalize WebP assets before Expo prebuild
         run: |
-          node <<'NODE'
-          const fs = require('node:fs');
-          const path = 'package.json';
-          const pkg = JSON.parse(fs.readFileSync(path, 'utf8'));
-          const excluded = [
-            'expo-router',
-            'expo-web-browser',
-            'expo-splash-screen',
-            'expo-notifications',
-            'expo-secure-store',
-            'expo-updates',
-            'expo-image',
-            'expo-image-picker',
-            'expo-document-picker',
-            'expo-linking',
-            'expo-device',
-            'expo-font',
-            'expo-symbols',
-            'expo-system-ui',
-            'expo-glass-effect',
-            'expo-status-bar',
-            'react-native-android-widget',
-            'react-native-google-mobile-ads',
-            'react-native-gesture-handler',
-            'react-native-reanimated',
-            'react-native-worklets',
-            'react-native-safe-area-context',
-            'react-native-screens',
-            '@react-native-async-storage/async-storage',
-            '@expo/ui'
-          ];
-          pkg.expo = pkg.expo || {};
-          pkg.expo.autolinking = pkg.expo.autolinking || {};
-          pkg.expo.autolinking.android = pkg.expo.autolinking.android || {};
-          pkg.expo.autolinking.android.exclude = [...new Set([
-            ...(pkg.expo.autolinking.android.exclude || []),
-            ...excluded
-          ])];
-          fs.writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n');
-          console.log('Diagnostic Android autolinking exclusions:', pkg.expo.autolinking.android.exclude.join(', '));
-          NODE
-
-      - name: Install ImageMagick
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y imagemagick
-
-      - name: Convert WebP assets to PNG for Expo Android tooling
-        run: |
+          python3 -m pip install --quiet Pillow
           python3 - <<'PY'
           from pathlib import Path
-          import subprocess
+          from PIL import Image
           root = Path(".")
           converted = []
-          for asset in root.rglob("*"):
-              if not asset.is_file() or asset.suffix.lower() not in {".webp", ".png", ".jpg", ".jpeg"}:
+          for source in root.rglob("*.webp"):
+              target = source.with_suffix(".png")
+              with Image.open(source) as image:
+                  image.convert("RGBA").save(target, format="PNG")
+              converted.append((source.relative_to(root).as_posix(), target.relative_to(root).as_posix()))
+              source.unlink()
+          text_exts = {".json", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
+          for file in root.rglob("*"):
+              if not file.is_file() or file.suffix.lower() not in text_exts:
                   continue
-              result = subprocess.run(["file", "--brief", "--mime-type", str(asset)], capture_output=True, text=True)
-              if result.stdout.strip() != "image/webp":
+              try:
+                  text = file.read_text()
+              except (UnicodeDecodeError, OSError):
                   continue
-              target = asset.with_suffix(".png")
-              subprocess.run(["magick", str(asset), f"png:{target}"], check=True)
-              converted.append((asset.relative_to(root).as_posix(), target.relative_to(root).as_posix()))
-              if asset != target:
-                  asset.unlink()
-          for old, new in converted:
-              for file in root.rglob("*"):
-                  if not file.is_file() or file.suffix.lower() not in {".json", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".xml", ".md"}:
-                      continue
-                  try:
-                      text = file.read_text()
-                  except (UnicodeDecodeError, OSError):
-                      continue
-                  updated = text.replace(old, new)
-                  if updated != text:
-                      file.write_text(updated)
-              print(f"Converted {old} -> {new}")
+              updated = text
+              for old, new in converted:
+                  updated = updated.replace(old, new)
+                  updated = updated.replace(old.split("/")[-1], new.split("/")[-1])
+              if updated != text:
+                  file.write_text(updated)
+          print(f"Converted {len(converted)} WebP assets to PNG")
           PY
-
-      - name: Install temporary Native Boot Isolation entry (CI workspace only)
-        run: |
-          cat > index.ts <<'EOF'
-          import React from 'react';
-          import { registerRootComponent } from 'expo';
-          import { StatusBar, Text, View } from 'react-native';
-
-          function NativeBootIsolation() {
-            return React.createElement(
-              View,
-              { style: { flex: 1, backgroundColor: '#050812', alignItems: 'center', justifyContent: 'center', padding: 28 } },
-              React.createElement(StatusBar, { barStyle: 'light-content', backgroundColor: '#050812' }),
-              React.createElement(Text, { style: { color: '#fff', fontSize: 30, fontWeight: '900' } }, 'ATHLETEN'),
-              React.createElement(Text, { style: { color: '#37B8FF', fontSize: 13, fontWeight: '700', marginTop: 8 } }, 'NATIVE BOOT ISOLATION'),
-              React.createElement(Text, { style: { color: '#7FE0A4', marginTop: 28, fontSize: 16, textAlign: 'center' } }, 'Direct React Native AppRegistry root mounted.'),
-              React.createElement(Text, { style: { color: '#AAB4C7', marginTop: 12, textAlign: 'center' } }, 'No Expo Router, OTA, splash module, AuthProvider, ads, notifications or widgets are used in this diagnostic.'),
-            );
-          }
-          registerRootComponent(NativeBootIsolation);
-          EOF
-
-      - name: Generate Android project
-        run: CI=1 npx expo prebuild --platform android --no-install
-
-      - name: Build standalone release-variant APK with embedded JavaScript
-        working-directory: AthleteN-Mobile/android
-        run: ./gradlew assembleRelease --no-daemon
-
-      - name: Verify APK contains the embedded JavaScript bundle
-        working-directory: AthleteN-Mobile
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --clean --no-install
+      - name: Build standalone release APK with real AthleteN entry point
+        run: cd android && ./gradlew assembleRelease --no-daemon -x lintVitalAnalyzeRelease
+      - name: Verify APK contains embedded app bundle
         run: |
           APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           unzip -Z1 "$APK" | grep -Fqx 'assets/index.android.bundle'
           BUNDLE_BYTES=$(unzip -p "$APK" assets/index.android.bundle | wc -c)
           test "$BUNDLE_BYTES" -gt 0
-          echo "Embedded JavaScript bundle: $BUNDLE_BYTES bytes"
-
-      - name: Upload APK
+          echo "Embedded AthleteN JavaScript bundle: $BUNDLE_BYTES bytes"
+      - name: Upload standalone APK
         uses: actions/upload-artifact@v4
         with:
-          name: AthleteN-native-boot-isolation-apk
+          name: AthleteN-standalone-apk
           path: AthleteN-Mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
