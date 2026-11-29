@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Screen, Header, Section, Card, Button, c } from '@/components/mobile-ui';
+import DateInput from '@/components/date-input';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 
