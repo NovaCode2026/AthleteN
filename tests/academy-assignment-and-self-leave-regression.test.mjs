@@ -9,6 +9,7 @@ test('only approved Academy Admin can assign an athlete Coach',()=>{
   assert.match(sql,/m\.role='athlete'\s+AND m\.status='active'/i);
   assert.match(sql,/m\.role='coach'\s+AND m\.status='active'/i);
   assert.match(sql,/Academy Admin acting as Coach/);
+  assert.match(sql,/m\.role='academy_admin'\s+AND m\.status='active'/i);
   assert.match(sql,/UPDATE public\.coach_athlete_links[\s\S]*?status='ended'/i);
   assert.match(sql,/INSERT INTO public\.coach_athlete_links[\s\S]*?status='active'/i);
   assert.match(sql,/REVOKE ALL ON FUNCTION public\.academy_assign_athlete_coach/i);
