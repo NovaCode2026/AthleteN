@@ -25,18 +25,18 @@ The mobile and web catalogues state that displayed plan amounts are GST inclusiv
 ## Requesting a Coach account
 
 1. Create a normal AthleteN login.
-2. Open **More → Support & Safety / Support Center** and submit a private role-review ticket.
-3. AthleteN Admin reviews the request and assigns the Coach role through the administrator-controlled workflow.
-4. Confirm the account email.
-5. The Coach workspace and Coach subscription options become available when role and billing checks are satisfied.
+2. Open **Plans → Coach → Request Role Review**. This opens a prefilled, private Support Center ticket.
+3. AthleteN Admin reviews eligibility and any required verification, then assigns the Coach role through the administrator-controlled workflow. The user cannot self-assign the role.
+4. After role assignment, the app routes the account into the Coach workspace automatically; confirm the account email and complete any workspace onboarding.
+5. The Coach subscription is a separate billing entitlement. It becomes active only after a verified provider payment/webhook and server-side eligibility checks.
 
 The Coach plan requires an existing Coach role and confirmed email. It is not intended to be a role-creation purchase button.
 
 ## Requesting an Academy account
 
 1. Create a normal AthleteN login.
-2. Submit a private Support Center request for Academy Admin role review.
-3. After an administrator assigns the role, open Academy Setup.
+2. Open **Plans → Academy → Request Role Review**. This opens a prefilled, private Support Center ticket.
+3. After an administrator assigns the role, the app routes the account into Academy mode and opens Academy Setup.
 4. Complete academy name, city, state, country, contact email and phone.
 5. Verify the contact email and finish setup.
 6. Academy plan access requires an active owned workspace, completed setup and verified contact email.
