@@ -51,6 +51,7 @@ CREATE TABLE public.ai_usage_events (
 );
 
 \ir ../../supabase/migrations/20261129154910_rewarded_ad_credit_ledger.sql
+\ir ../../supabase/migrations/20261129155220_atomic_reward_ad_session_rate_limit.sql
 \ir ../../supabase/migrations/20261129154942_rewarded_ai_credit_consumption.sql
 \ir ../../supabase/migrations/20261129155035_reward_wallet_summary_rpc.sql
 \ir ../../supabase/migrations/20261129155038_rewarded_ad_admin_controls.sql
@@ -61,6 +62,7 @@ INSERT INTO auth.users(id, email) VALUES
  ('30000000-0000-0000-0000-000000000003','student@athleten.test'),
  ('30000000-0000-0000-0000-000000000004','long-ledger@athleten.test'),
  ('30000000-0000-0000-0000-000000000005','admin@athleten.test');
+ ('30000000-0000-0000-0000-000000000006','rate-limit@athleten.test');
 INSERT INTO public.profiles(user_id, role, plan_id) VALUES
  ('30000000-0000-0000-0000-000000000001','athlete','pro'),
  ('30000000-0000-0000-0000-000000000002','athlete','free'),
@@ -72,6 +74,35 @@ VALUES ('30000000-0000-0000-0000-000000000003','pending');
 
 SET ROLE service_role;
 SELECT set_config('request.jwt.claims', '{"role":"service_role"}', false);
+
+-- Five session claims per user/hour are accepted; a sixth concurrent-safe
+-- database claim is rejected. This function owns both the cap check and insert.
+DO $session_rate_limit$
+DECLARE
+  v_session_id uuid;
+  v_index integer;
+BEGIN
+  FOR v_index IN 1..5 LOOP
+    v_session_id := public.create_reward_ad_session(
+      '30000000-0000-0000-0000-000000000006',
+      repeat('d',63) || v_index::text,
+      now() + interval '10 minutes'
+    );
+    IF v_session_id IS NULL THEN
+      RAISE EXCEPTION 'Rewarded-ad session % was rejected below the hourly cap', v_index;
+    END IF;
+  END LOOP;
+
+  v_session_id := public.create_reward_ad_session(
+    '30000000-0000-0000-0000-000000000006',
+    repeat('d',63) || '6',
+    now() + interval '10 minutes'
+  );
+  IF v_session_id IS NOT NULL THEN
+    RAISE EXCEPTION 'The sixth rewarded-ad session bypassed the hourly cap';
+  END IF;
+END
+$session_rate_limit$;
 
 -- Three rewards on the same UTC day are accepted; a fourth is rejected.
 INSERT INTO public.reward_ad_sessions(user_id,provider,custom_data_hash,expires_at)
@@ -251,6 +282,18 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN v_blocked := true;
   END;
   IF NOT v_blocked THEN RAISE EXCEPTION 'Authenticated role can execute private wallet summary RPC'; END IF;
+
+  v_blocked := false;
+  BEGIN
+    PERFORM public.create_reward_ad_session(
+      '30000000-0000-0000-0000-000000000006',
+      repeat('e',64),
+      now() + interval '10 minutes'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN RAISE EXCEPTION 'Authenticated role can call the service-only reward session RPC'; END IF;
 END
 $acl$;
 RESET ROLE;
