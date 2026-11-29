@@ -11,8 +11,8 @@ const mobileAdmin = read("../AthleteN-Mobile/src/app/admin-panel.tsx");
 const mobileOperations = read("../AthleteN-Mobile/src/app/admin-operations.tsx");
 
 test("Platform Admin migration leaves its transaction boundary to the migration runner", () => {
-  assert.doesNotMatch(sql, /^\\s*begin\\s*;/im);
-  assert.doesNotMatch(sql, /^\\s*commit\\s*;/im);
+  assert.doesNotMatch(sql, /^\s*begin\s*;/im);
+  assert.doesNotMatch(sql, /^\s*commit\s*;/im);
 });
 
 test("platform admin scopes are least-privilege and RLS-enforced", () => {
