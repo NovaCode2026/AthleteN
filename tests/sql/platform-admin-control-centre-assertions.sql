@@ -33,7 +33,7 @@ DO $test$
 BEGIN
   BEGIN
     PERFORM public.admin_set_user_role(
-      '00000000-0000-0000-0000-000000000006','admin','  '
+      '00000000-0000-0000-0000-000000000006'::uuid,'admin'::text,'  '::text
     );
     RAISE EXCEPTION 'Blank role-change reason was accepted';
   EXCEPTION WHEN raise_exception THEN
@@ -41,7 +41,7 @@ BEGIN
   END;
 END;
 $test$;
-SELECT public.admin_set_user_role('00000000-0000-0000-0000-000000000006','admin','Promote athlete to Admin for controlled role workflow regression test.');
+SELECT public.admin_set_user_role('00000000-0000-0000-0000-000000000006'::uuid,'admin'::text,'Promote athlete to Admin for controlled role workflow regression test.'::text);
 DO $test$
 DECLARE v_role text;
 BEGIN
@@ -52,7 +52,7 @@ BEGIN
   END IF;
 END;
 $test$;
-SELECT public.admin_set_user_role('00000000-0000-0000-0000-000000000006','athlete','Restore test athlete role after controlled role workflow regression test.');
+SELECT public.admin_set_user_role('00000000-0000-0000-0000-000000000006'::uuid,'athlete'::text,'Restore test athlete role after controlled role workflow regression test.'::text);
 DO $test$
 DECLARE v_role text;
 BEGIN
