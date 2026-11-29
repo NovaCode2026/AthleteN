@@ -83,9 +83,12 @@ export default function TabLayout(){
  const {profile}=useAuth();
  const pathname=usePathname();
  const eligible=NAV_ITEMS.filter(x=>!x.feature||hasFeature(profile?.plan_id,x.feature,profile?.role));
- // Academy has its own workspace navigation; hide the athlete-wide bar there to prevent stacked nav bars.
+ // Dedicated Coach and Academy workspaces have their own navigation. Hide the global
+ // athlete tab bar on those routes so two bottom bars never stack or overlap.
  const isAcademyWorkspace=pathname==='/academy'||pathname.endsWith('/academy');
- return <Tabs tabBar={(p:any)=>isAcademyWorkspace?null:<Bar {...p}/>} screenOptions={{headerShown:false,sceneStyle:{backgroundColor:c.background}}}>
+ const isCoachWorkspace=['/coach','/coach-athletes','/coach-training','/coach-tournaments','/coach-more'].includes(pathname);
+ const hideGlobalBar=isAcademyWorkspace||isCoachWorkspace;
+ return <Tabs tabBar={(p:any)=>hideGlobalBar?null:<Bar {...p}/>} screenOptions={{headerShown:false,sceneStyle:{backgroundColor:c.background}}}>
   {eligible.filter(x=>TAB_SCREEN_IDS.has(x.id)).map(x=><Tabs.Screen key={x.id} name={x.id}/>)}
  </Tabs>;
 }
