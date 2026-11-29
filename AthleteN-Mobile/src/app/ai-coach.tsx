@@ -14,7 +14,7 @@ export default function AICoachScreen(){
  const {session,profile}=useAuth();const router=useRouter();
  const [busy,setBusy]=useState(false);const [loadingUsage,setLoadingUsage]=useState(true);
  const [topic,setTopic]=useState<(typeof TOPICS)[number]>('Training Coach');
- const [prompt,setPrompt]=useState('');const [answer,setAnswer]=useState('');
+ const [prompt,setPrompt]=useState('');const [messages,setMessages]=useState<{role:'user'|'assistant';content:string}[]>([]);
  const [error,setError]=useState('');const [usage,setUsage]=useState({used:0,limit:AI_LIMITS[(profile?.plan_id||'free') as PlanId]||0});
  const planId=String(profile?.plan_id||'free') as PlanId;
  const planLimit=AI_LIMITS[planId]??0;
@@ -42,18 +42,18 @@ export default function AICoachScreen(){
   if(!session){setError('Sign in to use AI Coach.');return}
   if(!usage.limit){setError('AI Coach is not included in the Free plan. View Plans & Usage for available allowances.');return}
   if(remaining<=0){setError('You have reached this plan’s monthly AI request limit.');return}
-  setBusy(true);setError('');setAnswer('');
+  setBusy(true);setError('');
   try{
    const baseUrl=(process.env.EXPO_PUBLIC_ATHLETEN_API_URL||'https://athleten.netlify.app').replace(/\/$/,'');
    const response=await fetch(baseUrl+'/.netlify/functions/ai-coach',{
     method:'POST',
     headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
-    body:JSON.stringify({topic,prompt:question})
+    body:JSON.stringify({topic,prompt:question,history:messages.slice(-10)})
    });
    const payload=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(payload?.error||'AI Coach is unavailable right now. Please try again later.');
    if(typeof payload?.answer!=='string'||!payload.answer.trim())throw new Error('AI Coach returned an empty response. Please try again.');
-   setAnswer(payload.answer.trim());setPrompt('');
+   setMessages(current=>[...current,{role:'user',content:question},{role:'assistant',content:payload.answer.trim()}]);setPrompt('');
    await loadUsage();
    if(payload.usageRecorded===false)setError('Your answer arrived, but usage metering did not confirm. Contact support before sending repeated requests.');
   }catch(e){
@@ -83,7 +83,7 @@ export default function AICoachScreen(){
     {busy?<ActivityIndicator color="#fff"/>:<Text style={s.askText}>ASK AI COACH</Text>}
    </Pressable>
    {error?<View style={s.errorBox}><Text style={s.errorText}>{error}</Text></View>:null}
-   {answer?<View style={s.answer}><Text style={s.answerLabel}>ATHLETEN AI COACH</Text><Text style={s.answerText}>{answer}</Text></View>:null}
+   {messages.map((m,i)=><View key={i} style={[s.chatBubble,m.role==='user'?s.userBubble:s.assistantBubble]}><Text style={s.answerLabel}>{m.role==='user'?'YOU':'ATHLETEN AI COACH'}</Text><Text style={s.answerText}>{m.content}</Text></View>)}
   </View>
   <View style={s.distinction}>
    <Text style={s.distinctionTitle}>AI COACH ≠ ATHLETE INTELLIGENCE</Text>
@@ -100,6 +100,6 @@ const s=StyleSheet.create({
  usageCard:{backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:17,padding:14,gap:9},usageTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},usageLabel:{color:c.muted,fontSize:8,fontWeight:'900',letterSpacing:1},usageValue:{color:c.text,fontSize:17,fontWeight:'900',marginTop:4},remaining:{color:c.accentBright,fontSize:10,fontWeight:'900'},track:{height:7,borderRadius:7,backgroundColor:c.background,overflow:'hidden'},fill:{height:7,borderRadius:7,backgroundColor:c.accent},hint:{color:c.muted,fontSize:9,lineHeight:14},
  card:{backgroundColor:c.surface,borderWidth:1,borderColor:c.borderStrong,borderRadius:20,padding:15,gap:11},section:{color:c.accentBright,fontSize:8,fontWeight:'900',letterSpacing:1.3},topicWrap:{flexDirection:'row',flexWrap:'wrap',gap:7},topic:{borderWidth:1,borderColor:c.border,borderRadius:999,paddingHorizontal:10,paddingVertical:8},topicActive:{backgroundColor:c.accentSoft,borderColor:c.accent},topicText:{color:c.muted,fontSize:9,fontWeight:'800'},topicTextActive:{color:c.text},
  input:{minHeight:116,backgroundColor:c.background,borderWidth:1,borderColor:c.border,borderRadius:12,color:c.text,padding:12,fontSize:12,lineHeight:18},quickHead:{marginTop:2},quick:{borderWidth:1,borderColor:c.border,borderRadius:11,padding:10},quickText:{color:c.textSecondary,fontSize:10,fontWeight:'700'},ask:{minHeight:46,backgroundColor:c.accent,borderRadius:12,alignItems:'center',justifyContent:'center'},askText:{color:'#fff',fontSize:10,fontWeight:'900',letterSpacing:1},disabled:{opacity:.45},
- errorBox:{backgroundColor:'#321B22',borderWidth:1,borderColor:'#7A3545',borderRadius:12,padding:12},errorText:{color:c.danger,fontSize:10,fontWeight:'800',lineHeight:16},answer:{backgroundColor:c.accentSoft,borderWidth:1,borderColor:c.accentDeep,borderRadius:14,padding:14,gap:7},answerLabel:{color:c.accentBright,fontSize:8,fontWeight:'900',letterSpacing:1},answerText:{color:c.text,fontSize:12,lineHeight:19},
+ errorBox:{backgroundColor:'#321B22',borderWidth:1,borderColor:'#7A3545',borderRadius:12,padding:12},errorText:{color:c.danger,fontSize:10,fontWeight:'800',lineHeight:16},chatBubble:{borderWidth:1,borderRadius:14,padding:14,gap:7},userBubble:{backgroundColor:c.surface,borderColor:c.border,marginLeft:18},assistantBubble:{backgroundColor:c.accentSoft,borderColor:c.accentDeep,marginRight:8},answerLabel:{color:c.accentBright,fontSize:8,fontWeight:'900',letterSpacing:1},answerText:{color:c.text,fontSize:12,lineHeight:19},
  distinction:{backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:16,padding:14,gap:7},distinctionTitle:{color:c.text,fontSize:9,fontWeight:'900',letterSpacing:1},distinctionText:{color:c.muted,fontSize:10,lineHeight:17},link:{color:c.accentBright,fontSize:9,fontWeight:'900',marginTop:4},disclaimer:{color:c.muted,fontSize:9,lineHeight:15}
 });
