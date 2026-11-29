@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 
 const c=Colors.dark;
 function formatDobInput(value:string){
- const digits=String(value||'').replace(/\\D/g,'').slice(0,8);
+ const digits=String(value||'').split('').filter((char)=>char>='0'&&char<='9').join('').slice(0,8);
  if(digits.length<=2)return digits;
  if(digits.length<=4)return digits.slice(0,2)+'-'+digits.slice(2);
  return digits.slice(0,2)+'-'+digits.slice(2,4)+'-'+digits.slice(4);
