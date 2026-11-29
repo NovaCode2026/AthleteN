@@ -10,6 +10,7 @@ on:
       - "supabase/migrations/*_harden_academy_active_coach_assignment.sql"
       - "supabase/migrations/*_harden_profile_relationship_authority.sql"
       - "supabase/migrations/*_tournament_scan_single_flight_locks.sql"
+      - "supabase/migrations/*_parent_approval_email_send_rate_limit.sql"
       - "supabase/migrations/*_platform_admin_control_centre.sql"
       - "tests/platform-admin-control-centre.test.mjs"
       - "tests/sql/platform-admin-control-centre-*.sql"
@@ -29,6 +30,7 @@ on:
       - "supabase/migrations/*_harden_academy_active_coach_assignment.sql"
       - "supabase/migrations/*_harden_profile_relationship_authority.sql"
       - "supabase/migrations/*_tournament_scan_single_flight_locks.sql"
+      - "supabase/migrations/*_parent_approval_email_send_rate_limit.sql"
       - "supabase/migrations/*_platform_admin_control_centre.sql"
       - "tests/platform-admin-control-centre.test.mjs"
       - "tests/sql/platform-admin-control-centre-*.sql"
@@ -100,6 +102,15 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d athleten_security_test -v ON_ERROR_STOP=1 -f tests/sql/profile-relationship-authority-assertions.sql
+      - name: Create isolated parent approval email rate-limit database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h 127.0.0.1 -U postgres athleten_parent_approval_rate_limit_test
+      - name: Verify parent approval email cooldown and service-only access
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d athleten_parent_approval_rate_limit_test -v ON_ERROR_STOP=1 -f tests/sql/parent-approval-email-rate-limit-integration.sql
+
       - name: Create isolated tournament scan lock database
         env:
           PGPASSWORD: postgres
