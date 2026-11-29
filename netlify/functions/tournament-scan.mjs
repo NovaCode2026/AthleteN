@@ -42,6 +42,13 @@ function createUserSupabaseClient(accessToken) {
   return createClient(supabaseUrl, supabaseAnonKey, { global: { headers: { Authorization: `Bearer ${accessToken}` } }, auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+function createServerSupabaseClient() {
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceRoleKey) throw new Error("SUPABASE_SERVER_CONFIG_MISSING");
+  return createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
 export function decodeEntities(value) {
   return String(value || "")
     .replace(/&nbsp;/gi, " ")
@@ -579,11 +586,24 @@ export default async function handler(request) {
   const { data: profile, error: profileError } = await supabase.from("profiles").select("user_id, plan_id").eq("user_id", userId).maybeSingle();
   if (profileError) return json({ error: "Unable to verify your scanner entitlement." }, 503);
   if (!profile) return json({ error: "Complete onboarding before using Tournament Scanner." }, 403);
-  const { data: activeSubscriptions } = await supabase.from("subscriptions").select("plan_id, status").eq("user_id", userId).in("status", ["active", "trialing"]);
-  const subscription = (activeSubscriptions || []).slice().sort((a, b) => (planIntervals[a.plan_id] ?? planIntervals.free) - (planIntervals[b.plan_id] ?? planIntervals.free))[0];
+
+  const { data: activeSubscriptions, error: subscriptionError } = await supabase
+    .from("subscriptions")
+    .select("plan_id, status, created_at")
+    .eq("user_id", userId)
+    .in("status", ["active", "trialing"])
+    .order("created_at", { ascending: false });
+  if (subscriptionError) return json({ error: "Unable to verify your scanner plan." }, 503);
+  const subscription = (activeSubscriptions || []).slice()
+    .sort((a, b) => (planIntervals[a.plan_id] ?? planIntervals.free) - (planIntervals[b.plan_id] ?? planIntervals.free))[0];
   const planId = subscription?.plan_id || profile.plan_id || "free";
   const intervalHours = planIntervals[planId] ?? planIntervals.free;
-  const { data: existing } = await supabase.from("tournament_scans").select("last_checked_at, source_hash, status").eq("user_id", userId).eq("source_url", parsedUrl.toString()).maybeSingle();
+  const { data: existing, error: existingError } = await supabase.from("tournament_scans")
+    .select("last_checked_at, source_hash, status")
+    .eq("user_id", userId)
+    .eq("source_url", parsedUrl.toString())
+    .maybeSingle();
+  if (existingError) return json({ error: "Unable to check this source's scan history." }, 503);
   if (existing?.last_checked_at) {
     const retryIntervalHours = existing.status === "blocked" ? 5 / 60 : intervalHours;
     const earliest = new Date(existing.last_checked_at).getTime() + retryIntervalHours * 60 * 60 * 1000;
@@ -596,6 +616,25 @@ export default async function handler(request) {
     }
   }
 
+  let scanLockClient;
+  try {
+    scanLockClient = createServerSupabaseClient();
+  } catch {
+    return json({ error: "Tournament Scanner concurrency protection is unavailable." }, 503);
+  }
+  const { data: scanClaimToken, error: scanClaimError } = await scanLockClient.rpc("claim_tournament_scan_lock", {
+    p_user_id: userId,
+    p_source_url: parsedUrl.toString()
+  });
+  if (scanClaimError) {
+    console.error("Tournament scan lock claim failed:", scanClaimError);
+    return json({ error: "Unable to safely start this scan. Please retry." }, 503);
+  }
+  if (!scanClaimToken) {
+    return json({ error: "A scan of this source is already running. Wait briefly and retry." }, 429);
+  }
+
+  try {
   let status = "checked";
   let extracted = {};
   let sourceHash;
@@ -633,4 +672,12 @@ export default async function handler(request) {
   const { data, error } = await supabase.from("tournament_scans").upsert({ user_id: userId, source_url: parsedUrl.toString(), ...extracted, source_hash: sourceHash, detected_changes: changed, status, last_checked_at: new Date().toISOString(), next_check_at: nextCheckIso(nextCheckHours) }, { onConflict: "user_id,source_url" }).select().single();
   if (error) return json({ error: "Tournament scan could not be saved." }, 503);
   return json({ scan: data });
+  } finally {
+    const { error: releaseError } = await scanLockClient.rpc("release_tournament_scan_lock", {
+      p_user_id: userId,
+      p_source_url: parsedUrl.toString(),
+      p_claim_token: scanClaimToken
+    });
+    if (releaseError) console.error("Tournament scan lock release failed:", releaseError);
+  }
 }
