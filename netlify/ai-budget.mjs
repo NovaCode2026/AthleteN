@@ -1,8 +1,7 @@
 const PAISE_PER_MILLION=1_000_000;
 const DEFAULT_MONTHLY_BUDGET_PAISE=15_000;
 const DEFAULT_MAX_OUTPUT_TOKENS=600;
-// Conservative, versioned budget rates for the default model. OpenAI's
-// published standard rates (checked 2026-11-13) are $0.10 input / $0.50
+// Conservative, versioned budget rates for the default model. Google's published standard Gemini 2.5 Flash-Lite rates are $0.10 input / $0.40
 // output per 1M tokens. These paise rates use ₹100/USD plus a 10% buffer.
 const DEFAULT_MODEL_PRICING=Object.freeze({
  "gemini-2.5-flash-lite":Object.freeze({inputPricePerMillionPaise:1100,outputPricePerMillionPaise:4400})
