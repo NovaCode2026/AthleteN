@@ -63,16 +63,64 @@ $staff$;
 -- Coach self-service operations are constrained to the Coach's own active Academy membership.
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000012',false);
 DO $coach_ops$
+DECLARE
+  v_attendance_id uuid;
+  v_blocked boolean := false;
 BEGIN
   IF NOT private.user_has_academy_permission(
     '10000000-0000-0000-0000-000000000001','fees.manage'
   ) THEN RAISE EXCEPTION 'Assigned Coach finance permission is not effective'; END IF;
   INSERT INTO public.academy_coach_attendance(academy_id,coach_user_id,attendance_date,status,recorded_by)
-  VALUES('10000000-0000-0000-0000-000000000001',auth.uid(),current_date,'present',auth.uid());
+  VALUES('10000000-0000-0000-0000-000000000001',auth.uid(),current_date,'present','00000000-0000-0000-0000-000000000013')
+  RETURNING id INTO v_attendance_id;
+
+  IF (SELECT recorded_by FROM public.academy_coach_attendance WHERE id=v_attendance_id)<>auth.uid() THEN
+    RAISE EXCEPTION 'Attendance insert trusted client-supplied recorded_by';
+  END IF;
+
+  UPDATE public.academy_coach_attendance
+  SET recorded_by='00000000-0000-0000-0000-000000000013'
+  WHERE id=v_attendance_id;
+  IF (SELECT recorded_by FROM public.academy_coach_attendance WHERE id=v_attendance_id)<>auth.uid() THEN
+    RAISE EXCEPTION 'Attendance update trusted client-supplied recorded_by';
+  END IF;
+
+  BEGIN
+    UPDATE public.academy_coach_attendance
+    SET coach_user_id='00000000-0000-0000-0000-000000000015'
+    WHERE id=v_attendance_id;
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE '%Attendance record identity can only be changed%' THEN
+      v_blocked:=true;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'Coach was able to change attendance record identity';
+  END IF;
+
   INSERT INTO public.academy_coach_availability(academy_id,coach_user_id,weekday,starts_at,ends_at,availability_type)
   VALUES('10000000-0000-0000-0000-000000000001',auth.uid(),1,'16:00','19:00','available');
+  PERFORM set_config('test.attendance_id',v_attendance_id::text,false);
 END
 $coach_ops$;
+
+-- Academy manager may change a record's Coach attribution, but the trigger still
+-- records the manager who performed the write rather than trusting the payload.
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000013',false);
+DO $attendance_manager$
+BEGIN
+  UPDATE public.academy_coach_attendance
+  SET coach_user_id='00000000-0000-0000-0000-000000000015',
+      recorded_by='00000000-0000-0000-0000-000000000012'
+  WHERE id=current_setting('test.attendance_id')::uuid;
+  IF (SELECT recorded_by FROM public.academy_coach_attendance
+      WHERE id=current_setting('test.attendance_id')::uuid)<>auth.uid() THEN
+    RAISE EXCEPTION 'Academy manager attendance write attribution was not server-stamped';
+  END IF;
+END
+$attendance_manager$;
 
 -- A transfer cannot skip either Coach review or Academy approval.
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000011',false);
