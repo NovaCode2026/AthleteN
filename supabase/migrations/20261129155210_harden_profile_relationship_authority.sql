@@ -97,3 +97,41 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.can_view_athlete(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.can_view_athlete(uuid) TO authenticated;
+
+-- Keep the write/manage authorization helper on the same membership source of
+-- truth. Several Coach/team mutation policies call this helper directly.
+CREATE OR REPLACE FUNCTION private.user_can_manage_athlete(p_athlete_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT auth.uid() IS NOT NULL
+    AND public.is_age_approved(auth.uid())
+    AND private.user_age_is_approved(p_athlete_user_id)
+    AND (
+      EXISTS (
+        SELECT 1
+        FROM public.coach_athlete_links l
+        WHERE l.coach_user_id = auth.uid()
+          AND l.athlete_user_id = p_athlete_user_id
+          AND l.status = 'active'
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM public.academy_memberships coach_m
+        JOIN public.academy_memberships athlete_m
+          ON athlete_m.academy_id = coach_m.academy_id
+        WHERE coach_m.user_id = auth.uid()
+          AND coach_m.status = 'active'
+          AND coach_m.role IN ('coach', 'academy_admin')
+          AND athlete_m.user_id = p_athlete_user_id
+          AND athlete_m.role = 'athlete'
+          AND athlete_m.status = 'active'
+      )
+    );
+$function$;
+
+REVOKE ALL ON FUNCTION private.user_can_manage_athlete(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.user_can_manage_athlete(uuid) TO authenticated;
