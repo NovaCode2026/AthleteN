@@ -44,8 +44,7 @@ export default function DateInput({ value, onChange, id, name, placeholder = "DD
     const formatted = digitsToDisplay(next);
     setDraft(formatted);
     const iso = displayToIso(formatted, min, max);
-    if (iso) onChange(iso);
-    else if (!formatted.replace(/\D/g, "")) onChange("");
+    onChange(iso);
   }
   function handleBlur() {
     setDraft("");
