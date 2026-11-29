@@ -50,10 +50,10 @@ CREATE TABLE public.ai_usage_events (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-\ir ../../supabase/migrations/20261124090000_rewarded_ad_credit_ledger.sql
-\ir ../../supabase/migrations/20261124090100_rewarded_ai_credit_consumption.sql
-\ir ../../supabase/migrations/20261124200000_reward_wallet_summary_rpc.sql
-\ir ../../supabase/migrations/20261124210000_rewarded_ad_admin_controls.sql
+\ir ../../supabase/migrations/20261129154910_rewarded_ad_credit_ledger.sql
+\ir ../../supabase/migrations/20261129154942_rewarded_ai_credit_consumption.sql
+\ir ../../supabase/migrations/20261129155035_reward_wallet_summary_rpc.sql
+\ir ../../supabase/migrations/20261129155038_rewarded_ad_admin_controls.sql
 
 INSERT INTO auth.users(id, email) VALUES
  ('30000000-0000-0000-0000-000000000001','athlete-one@athleten.test'),
