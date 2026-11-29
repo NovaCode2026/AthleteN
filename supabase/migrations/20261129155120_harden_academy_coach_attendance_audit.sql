@@ -27,7 +27,10 @@ BEGIN
     IF (NEW.academy_id IS DISTINCT FROM OLD.academy_id
         OR NEW.coach_user_id IS DISTINCT FROM OLD.coach_user_id
         OR NEW.attendance_date IS DISTINCT FROM OLD.attendance_date)
-       AND NOT private.user_has_academy_permission(OLD.academy_id, 'attendance.manage') THEN
+       AND NOT (
+         private.user_has_academy_permission(OLD.academy_id, 'attendance.manage')
+         AND private.user_has_academy_permission(NEW.academy_id, 'attendance.manage')
+       ) THEN
       RAISE EXCEPTION 'Attendance record identity can only be changed by an authorized Academy manager';
     END IF;
 
