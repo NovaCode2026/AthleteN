@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Screen, Header, Section, Card, c, Icon } from '@/components/mobile-ui';
 import { PerformanceBars } from '@/components/performance-chart';
@@ -103,16 +103,34 @@ export default function AnalyticsScreen() {
   const [range, setRange] = useState<RangeKey>('7d');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
+  const activeUserId = useRef<string | null>(null);
+  const requestVersion = useRef(0);
 
   const load = useCallback(async () => {
-    if (!session?.user?.id) {
+    const requestId = ++requestVersion.current;
+    const uid = session?.user?.id || null;
+    if (!uid) {
+      activeUserId.current = null;
+      setLoadedUserId(null);
+      setTraining([]);
+      setMedals([]);
+      setCompetitions([]);
+      setGoals([]);
       setLoading(false);
       setMessage('Sign in to view your athlete analytics.');
       return;
     }
+    if (activeUserId.current !== uid) {
+      activeUserId.current = uid;
+      setLoadedUserId(null);
+      setTraining([]);
+      setMedals([]);
+      setCompetitions([]);
+      setGoals([]);
+    }
     setLoading(true);
     setMessage('');
-    const uid = session.user.id;
     const now = new Date();
     const historyStart = new Date(now);
     historyStart.setMonth(historyStart.getMonth() - 12);
@@ -133,34 +151,51 @@ export default function AnalyticsScreen() {
           return (result.data || []) as GoalRow[];
         }),
       ]);
+      if (requestId !== requestVersion.current || activeUserId.current !== uid) return;
       setTraining(trainingRows);
       setMedals(medalRows);
       setCompetitions(competitionRows);
       setGoals(goalRows);
+      setLoadedUserId(uid);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Analytics data could not be loaded. Retry to try again.');
+      if (requestId === requestVersion.current && activeUserId.current === uid) {
+        setMessage(error instanceof Error ? error.message : 'Analytics data could not be loaded. Retry to try again.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestVersion.current && activeUserId.current === uid) {
+        setLoading(false);
+      }
     }
   }, [session?.user?.id, syncVersion]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => { requestVersion.current += 1; };
+  }, [load]);
+
+  // Never render the previous account's loaded rows during the render before
+  // the next account's fetch effect runs.
+  const dataBelongsToCurrentUser = Boolean(session?.user?.id) && loadedUserId === session?.user?.id;
+  const visibleTraining = dataBelongsToCurrentUser ? training : [];
+  const visibleMedals = dataBelongsToCurrentUser ? medals : [];
+  const visibleCompetitions = dataBelongsToCurrentUser ? competitions : [];
+  const visibleGoals = dataBelongsToCurrentUser ? goals : [];
 
   const now = new Date();
   const currentStart = rangeStart(now, range);
   const previousStart = rangeStart(now, range, true);
-  const currentTraining = training.filter(row => inRange(row.session_date, currentStart, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)));
-  const previousTraining = training.filter(row => inRange(row.session_date, previousStart, currentStart));
+  const currentTraining = visibleTraining.filter(row => inRange(row.session_date, currentStart, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)));
+  const previousTraining = visibleTraining.filter(row => inRange(row.session_date, previousStart, currentStart));
   const currentMinutes = currentTraining.reduce((sum, row) => sum + validMinutes(row.minutes), 0);
   const previousMinutes = previousTraining.reduce((sum, row) => sum + validMinutes(row.minutes), 0);
-  const currentCompetitions = competitions.filter(row => inRange(row.starts_at, currentStart, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))).length;
-  const completedGoals = goals.filter(goal => String(goal.status || '').toLowerCase() === 'completed' || Number(goal.progress || 0) >= 100).length;
-  const chart = buildTrainingChart(training, range, now);
+  const currentCompetitions = visibleCompetitions.filter(row => inRange(row.starts_at, currentStart, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))).length;
+  const completedGoals = visibleGoals.filter(goal => String(goal.status || '').toLowerCase() === 'completed' || Number(goal.progress || 0) >= 100).length;
+  const chart = buildTrainingChart(visibleTraining, range, now);
   const medalBreakdown = useMemo(() => [
-    { label: 'Gold', value: medals.filter(x => String(x.medal_type || '').toLowerCase().includes('gold')).length },
+    { label: 'Gold', value: visibleMedals.filter(x => String(x.medal_type || '').toLowerCase().includes('gold')).length },
     { label: 'Silver', value: medals.filter(x => String(x.medal_type || '').toLowerCase().includes('silver')).length },
     { label: 'Bronze', value: medals.filter(x => String(x.medal_type || '').toLowerCase().includes('bronze')).length },
-  ], [medals]);
+  ], [visibleMedals]);
 
   const rangeLabel = range === '7d' ? 'Last 7 days' : range === '30d' ? 'Last 30 days' : 'Last 6 months';
   const chartSubtitle = range === '7d'
@@ -203,7 +238,7 @@ export default function AnalyticsScreen() {
         <PerformanceBars title="Medal breakdown" subtitle="Medals recorded in the last 12 months" data={medalBreakdown} />
       </Section>
       <Section title="GOAL PROGRESS">
-        {goals.length ? <PerformanceBars title="Saved goal progress" subtitle="Progress values recorded in your goals" data={goals.slice(0, 6).map((goal, index) => ({
+        {visibleGoals.length ? <PerformanceBars title="Saved goal progress" subtitle="Progress values recorded in your goals" data={visibleGoals.slice(0, 6).map((goal, index) => ({
           label: String(goal.title || 'Goal').slice(0, 12) || 'Goal ' + (index + 1),
           value: Math.max(0, Math.min(100, Number(goal.progress) || 0)),
         }))} unit="%" /> : <Card><Text style={{ color: c.muted, fontSize: 11 }}>No goals recorded yet. Add a goal to see progress here.</Text></Card>}
