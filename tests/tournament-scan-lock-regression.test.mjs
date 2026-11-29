@@ -46,3 +46,17 @@ test("Tournament Scanner lock SQL is per-user/source, time-bounded, and service-
   assert.match(sql, /Authenticated user can claim a privileged tournament scan lock/);
   assert.match(workflow, /tournament-scan-lock-integration\.sql/);
 });
+
+test("Tournament Scanner pins outbound sockets to the exact validated public DNS address", () => {
+  const source = read("../netlify/functions/tournament-scan.mjs");
+  assert.match(source, /async function resolvePublicHttpTarget/);
+  assert.match(source, /addresses\.some\(\(entry\) => isBlockedIp\(entry\.address\)\)/);
+  assert.match(source, /return \{ url, address: selected\.address, family: selected\.family \}/);
+  assert.match(source, /function requestPinnedAddress/);
+  assert.match(source, /lookup: pinnedLookup/);
+  assert.match(source, /requestFunction\(url/);
+  assert.match(source, /requestPinnedAddress\([\s\S]*?target\.address[\s\S]*?target\.family/);
+  assert.doesNotMatch(source, /response = await fetch\(checkedUrl/);
+  assert.match(source, /redirects <= 4/);
+  assert.match(source, /new URL\(location, target\.url\)/);
+});
