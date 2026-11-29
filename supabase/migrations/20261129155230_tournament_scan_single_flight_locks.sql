@@ -39,6 +39,9 @@ BEGIN
     RAISE EXCEPTION 'Invalid tournament scan lock details';
   END IF;
 
+  DELETE FROM public.tournament_scan_locks
+  WHERE lease_expires_at < v_now - interval '1 day';
+
   INSERT INTO public.tournament_scan_locks(
     user_id, source_url, claim_token, lease_expires_at, updated_at
   )
