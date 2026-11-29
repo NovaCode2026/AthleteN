@@ -128,3 +128,10 @@ test("Mobile and web Academy workspaces expose the operations module", () => {
     assert.match(web, new RegExp('section==="'+id+'"'));
   }
 });
+
+test("Academy operations uses India-local date defaults and reports partial backend failures", () => {
+  assert.match(mobile, /timeZone:'Asia\/Kolkata'/);
+  assert.match(mobile, /Academy data is partially unavailable/);
+  assert.match(mobile, /Fee payment history could not load/);
+  assert.match(mobile, /Notification preferences could not load/);
+});
