@@ -19,7 +19,11 @@ test("profile Academy and Coach relationship pointers are server-owned", () => {
   assert.match(migration, /athlete_m\.status = 'active'/);
   assert.match(migration, /coach_m\.status = 'active'/);
   assert.match(migration, /a\.owner_user_id = auth\.uid\(\)/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION private\.user_can_manage_athlete/);
+  assert.match(migration, /athlete_m\.status = 'active'/);
   assert.match(sql, /could rewrite profiles\.academy_id/i);
+  assert.match(sql, /gained athlete management access from profiles\.academy_id alone/i);
+  assert.match(sql, /Suspended Academy athlete membership retained Coach management access/i);
   assert.match(sql, /could rewrite profiles\.coach_user_id/i);
   assert.match(sql, /profiles\.academy_id alone/i);
   assert.match(sql, /Suspended Academy athlete membership retained Coach data access/i);
