@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { BadgeCheck, Clock3, ShieldCheck } from "lucide-react";
 import { requireSupabase } from "../../lib/supabase";
 import type { Profile } from "../../types";
+import DateInput from "../ui/DateInput";
 
 type AgeStatus = { date_of_birth: string; parent_email?: string | null; status: "not_required" | "pending" | "approved" | "rejected"; token_expires_at?: string | null; approved_at?: string | null; };
 type Props = { profile: Profile; refresh: () => Promise<void>; children: React.ReactNode };
@@ -104,7 +105,7 @@ export default function AgeVerificationGate({ profile, refresh, children }: Prop
         <button className="btn primary" onClick={() => void startApproval()} disabled={busy}>{busy ? "Sending..." : "Resend approval email"}</button>
       </> : <>
         <p>Enter your date of birth accurately. AthleteN uses it only to determine whether parent/guardian approval is required.</p>
-        <label className="field"><span>Date of birth</span><input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} max={new Date().toISOString().slice(0,10)} readOnly={dateOfBirthLocked} required /></label>{dateOfBirthLocked&&<p className="muted">Date of birth is locked after first submission. Contact support to request a correction.</p>}
+        <label className="field"><span>Date of birth</span><DateInput value={dateOfBirth} onChange={setDateOfBirth} max={new Date().toISOString().slice(0,10)} readOnly={dateOfBirthLocked} required /></label>{dateOfBirthLocked&&<p className="muted">Date of birth is locked after first submission. Contact support to request a correction.</p>}
         {needsParent && <label className="field"><span>Parent / guardian email</span><input type="email" value={parentEmail} onChange={(e) => setParentEmail(e.target.value)} placeholder="parent@example.com" required /></label>}
         {age >= 18 && <p className="notice" role="status"><BadgeCheck size={16} /> You are 18 or older, so parent/guardian approval is not required.</p>}
         <button className="btn primary" onClick={() => void startApproval()} disabled={busy}>{busy ? "Verifying..." : needsParent ? "Send parent approval request" : "Confirm age and continue"}</button>
