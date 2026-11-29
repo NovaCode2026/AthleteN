@@ -8,7 +8,7 @@ test("mobile group creation selects multiple people from recent chats and live s
   const messages = read("../AthleteN-Mobile/src/app/(tabs)/messages.tsx");
   assert.match(messages, /const recentPeople=recentContacts/);
   assert.match(messages, /setRecentContacts\(userIds\.map/);
-  assert.match(messages, /search_messaging_users/);
+  assert.match(messages, /search_athleten_accounts/);
   assert.match(messages, /pickerSearch/);
   assert.match(messages, /selectedCreateUsers/);
   assert.match(messages, /CREATE GROUP · '\+selectedCreateUsers\.length\+' MEMBERS/);
