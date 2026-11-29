@@ -112,7 +112,7 @@ flowchart TD
 - **Mobile:** React Native, Expo SDK 57, Expo Router
 - **Backend:** Supabase Auth, PostgreSQL, Row Level Security, Storage and Realtime
 - **Server:** Netlify Functions
-- **AI:** server-side OpenAI API integration
+- **AI:** server-side Gemini API integration
 - **CI/security:** GitHub Actions, Node tests, build checks, CodeQL and dedicated SQL integration workflows
 
 ## Getting started
@@ -180,7 +180,7 @@ See [Development](./docs/Development.md) and [AthleteN-Mobile README](./AthleteN
 
 ## Environment and secrets
 
-Client-side values are limited to public configuration such as Supabase URL and anon/public key. Server secrets—including Supabase service-role credentials, OpenAI keys, payment secrets, webhook secrets and private signing material—must remain in server environment configuration and never be committed or embedded in client builds.
+Client-side values are limited to public configuration such as Supabase URL and anon/public key. Server secrets—including Supabase service-role credentials, Gemini API keys, payment secrets, webhook secrets and private signing material—must remain in server environment configuration and never be committed or embedded in client builds.
 
 ## Repository layout
 
