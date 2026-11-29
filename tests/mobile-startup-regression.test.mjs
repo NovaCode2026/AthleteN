@@ -34,3 +34,8 @@ test("age-verification and academy startup lookups fail into retry UI instead of
   assert.match(route, /setAgeRetry/);
   assert.match(route, /setAcademyRetry/);
 });
+
+test("messaging screen creates a fresh Realtime channel instance for each subscription", () => {
+  const messages = read("../AthleteN-Mobile/src/app/(tabs)/messages.tsx");
+  assert.match(messages, /athleten-mobile-messages-\+session\.user\.id\+['"]-['"]\+Date\.now\(\)\+['"]-['"]\+Math\.random\(\)/);
+});
