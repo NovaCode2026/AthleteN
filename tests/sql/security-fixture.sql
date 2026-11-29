@@ -89,6 +89,16 @@ AS $function$
   )
 $function$;
 
+CREATE OR REPLACE FUNCTION private.user_age_is_approved(p_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path=''
+AS $function$
+  SELECT public.is_age_approved(p_user_id)
+$function$;
+
 CREATE OR REPLACE FUNCTION public.is_platform_admin()
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
 AS $$ SELECT false $$;
