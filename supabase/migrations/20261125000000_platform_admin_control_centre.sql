@@ -1196,5 +1196,4 @@ grant execute on function public.admin_review_student_verification(uuid,text,tex
 grant execute on function public.admin_set_platform_account_access(uuid,text,text,timestamptz) to authenticated;
 grant execute on function public.get_platform_account_access_controls() to authenticated;
 grant execute on function public.get_my_platform_account_access() to authenticated;
-
-commit;
+-- Transaction boundary is owned by the migration runner.
