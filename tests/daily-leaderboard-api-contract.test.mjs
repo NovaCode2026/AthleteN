@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readMigration } from "./helpers/read-migration.mjs";
 
 const endpoint = readFileSync(new URL("../netlify/functions/daily-leaderboard.mjs", import.meta.url), "utf8");
-const migration = readFileSync(new URL("../supabase/migrations/20261124120000_daily_athlete_leaderboard.sql", import.meta.url), "utf8");
+const migration = readMigration("daily_athlete_leaderboard");
 const mobile = readFileSync(new URL("../AthleteN-Mobile/src/app/leaderboard.tsx", import.meta.url), "utf8");
 const web = readFileSync(new URL("../src/components/leaderboard/DailyLeaderboardPage.tsx", import.meta.url), "utf8");
 const explore = readFileSync(new URL("../AthleteN-Mobile/src/app/explore.tsx", import.meta.url), "utf8");

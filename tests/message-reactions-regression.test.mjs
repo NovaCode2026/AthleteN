@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readMigration } from "./helpers/read-migration.mjs";
 
-const migration = readFileSync(new URL("../supabase/migrations/20261124140000_message_reactions.sql", import.meta.url), "utf8");
+const migration = readMigration("message_reactions");
 const web = readFileSync(new URL("../src/components/messaging/MessagingPage.tsx", import.meta.url), "utf8");
 const mobile = readFileSync(new URL("../AthleteN-Mobile/src/app/(tabs)/messages.tsx", import.meta.url), "utf8");
 

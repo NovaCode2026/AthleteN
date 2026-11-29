@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readMigration } from "./helpers/read-migration.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const migration = read("../supabase/migrations/20261124235000_academy_management_suite.sql");
+const migration = readMigration("academy_management_suite");
 const mobile = read("../AthleteN-Mobile/src/app/academy-operations.tsx");
 const team = read("../AthleteN-Mobile/src/app/team.tsx");
 const web = read("../src/components/coach/AcademyManagementSuite.tsx");

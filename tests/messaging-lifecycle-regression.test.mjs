@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readMigration } from "./helpers/read-migration.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const migration = read("../supabase/migrations/20261124160000_messaging_lifecycle_and_disappearing_messages.sql");
+const migration = readMigration("messaging_lifecycle_and_disappearing_messages");
 const worker = read("../supabase/functions/cleanup-message-attachments/index.ts");
 const web = read("../src/components/messaging/MessagingPage.tsx");
 const mobile = read("../AthleteN-Mobile/src/app/(tabs)/messages.tsx");

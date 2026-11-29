@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readMigration } from "./helpers/read-migration.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const web = read("../src/components/parity/NotificationPages.tsx");
 const mobile = read("../AthleteN-Mobile/src/app/notifications.tsx");
-const migration = read("../supabase/migrations/20261124190000_group_conversation_push_notifications.sql");
+const migration = readMigration("group_conversation_push_notifications");
 
 test("web notification center groups message alerts by authorized conversation", () => {
   assert.match(web, /select\("id,conversation_id"\)/);

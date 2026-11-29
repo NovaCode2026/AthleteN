@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readMigration } from "./helpers/read-migration.mjs";
 
-const sql=readFileSync(new URL('../supabase/migrations/20261127010000_academy_application_approval_workflow.sql',import.meta.url),'utf8');
+const sql=readMigration("academy_application_approval_workflow");
 
 test('Academy application workflow is pending-by-default and tenant scoped',()=>{
   assert.match(sql,/status text NOT NULL DEFAULT 'pending'/);

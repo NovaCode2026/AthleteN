@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { readMigration } from "./helpers/read-migration.mjs";
 
-const migration = await readFile(new URL("../supabase/migrations/20261124220000_athlete_quest_away_mode.sql", import.meta.url), "utf8");
+const migration = readMigration("athlete_quest_away_mode");
 const mobileHome = await readFile(new URL("../AthleteN-Mobile/src/app/home.tsx", import.meta.url), "utf8");
 const mobileMissions = await readFile(new URL("../AthleteN-Mobile/src/app/missions.tsx", import.meta.url), "utf8");
 const mobileAway = await readFile(new URL("../AthleteN-Mobile/src/app/away-mode.tsx", import.meta.url), "utf8");

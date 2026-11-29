@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readMigration } from "./helpers/read-migration.mjs";
 
-const migration = readFileSync(new URL("../supabase/migrations/20261124110000_message_notification_preview_privacy.sql", import.meta.url), "utf8");
+const migration = readMigration("message_notification_preview_privacy");
 const mobileSettings = readFileSync(new URL("../AthleteN-Mobile/src/app/notification-settings.tsx", import.meta.url), "utf8");
 const webSettings = readFileSync(new URL("../src/components/parity/NotificationPages.tsx", import.meta.url), "utf8");
 
@@ -33,7 +34,7 @@ test("web and mobile settings expose the same private-preview preference", () =>
 
 
 test("message preview preferences preserve the central notification-category preference guard", () => {
-  const guard = readFileSync(new URL("../supabase/migrations/20261111112015_filter_notifications_by_user_preferences.sql", import.meta.url), "utf8").toLowerCase();
+  const guard = readMigration("filter_notifications_by_user_preferences").toLowerCase();
   assert.ok(guard.includes("private.notification_preference_allows"));
   assert.ok(guard.includes("create trigger enforce_notification_preferences_before_insert"));
   assert.ok(guard.includes("before insert on public.notifications"));

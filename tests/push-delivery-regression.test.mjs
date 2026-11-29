@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readMigration } from "./helpers/read-migration.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const migration = read("../supabase/migrations/20261124170000_expo_push_ticket_and_receipt_tracking.sql");
-const reliability = read("../supabase/migrations/20261125100000_notification_system_reliability.sql");
+const migration = readMigration("expo_push_ticket_and_receipt_tracking");
+const reliability = readMigration("notification_system_reliability");
 const worker = read("../supabase/functions/process-push-delivery-receipts/index.ts");
 const runbook = read("../docs/MESSAGING_LIFECYCLE_RUNBOOK.md");
 

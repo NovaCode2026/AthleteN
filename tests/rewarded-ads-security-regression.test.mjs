@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readMigration } from "./helpers/read-migration.mjs";
 
-const ledger = readFileSync(new URL("../supabase/migrations/20261124090000_rewarded_ad_credit_ledger.sql", import.meta.url), "utf8");
-const walletSummaryMigration = readFileSync(new URL("../supabase/migrations/20261124200000_reward_wallet_summary_rpc.sql", import.meta.url), "utf8");
-const adminControlsMigration = readFileSync(new URL("../supabase/migrations/20261124210000_rewarded_ad_admin_controls.sql", import.meta.url), "utf8");
+const ledger = readMigration("rewarded_ad_credit_ledger");
+const walletSummaryMigration = readMigration("reward_wallet_summary_rpc");
+const adminControlsMigration = readMigration("rewarded_ad_admin_controls");
 const adminConsole = readFileSync(new URL("../src/components/admin/AdminControlCenter.tsx", import.meta.url), "utf8");
-const consumption = readFileSync(new URL("../supabase/migrations/20261124090100_rewarded_ai_credit_consumption.sql", import.meta.url), "utf8");
+const consumption = readMigration("rewarded_ai_credit_consumption");
 const ssv = readFileSync(new URL("../netlify/functions/admob-reward-ssv.mjs", import.meta.url), "utf8");
 const session = readFileSync(new URL("../netlify/functions/create-reward-ad-session.mjs", import.meta.url), "utf8");
 const wallet = readFileSync(new URL("../netlify/functions/reward-wallet.mjs", import.meta.url), "utf8");

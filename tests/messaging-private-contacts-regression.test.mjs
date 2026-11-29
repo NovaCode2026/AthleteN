@@ -1,11 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readMigration } from "./helpers/read-migration.mjs";
 
-const migration = readFileSync(
-  new URL("../supabase/migrations/20261124100000_private_messaging_contact_preferences.sql", import.meta.url),
-  "utf8",
-);
+const migration = readMigration("private_messaging_contact_preferences");
 
 test("private messaging contact metadata is isolated by owner with row-level security", () => {
   assert.match(migration, /create table if not exists public\.messaging_private_contacts/i);

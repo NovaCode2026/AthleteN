@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readMigration } from "./helpers/read-migration.mjs";
 
 const web = readFileSync(new URL("../src/components/messaging/MessagingPage.tsx", import.meta.url), "utf8");
 const mobile = readFileSync(new URL("../AthleteN-Mobile/src/app/(tabs)/messages.tsx", import.meta.url), "utf8");
-const migration = readFileSync(new URL("../supabase/migrations/20261124150000_rich_media_attachment_limits.sql", import.meta.url), "utf8");
+const migration = readMigration("rich_media_attachment_limits");
 
 const supportedExtensions = ["pdf", "png", "jpg", "jpeg", "webp", "txt", "doc", "docx", "csv", "xlsx", "zip", "mp4", "mp3", "m4a", "aac", "wav"];
 

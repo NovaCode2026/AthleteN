@@ -5,6 +5,7 @@ import path from "node:path";
 import { deflateSync } from "node:zlib";
 import { assertPublicHttpUrl, decodeEntities, extractDate, extractMeta, extractPdfText, extractRelevantLinks, extractStructuredEvent, isBlockedIp, mergeDetails } from "../netlify/functions/tournament-scan.mjs";
 import { eventDatePatterns } from "../netlify/functions/instagram-tournament-scan.mjs";
+import { readMigration } from "./helpers/read-migration.mjs";
 
 const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -245,7 +246,7 @@ test("web-mobile parity exposes essential and role-specific workflows from mobil
 
 test("Taekwondo domain tables participate in Realtime for Web-Mobile synchronization", () => {
   const auth = read("AthleteN-Mobile/src/context/AuthContext.tsx");
-  const migration = read("supabase/migrations/20261125090000_enable_taekwondo_realtime_sync.sql");
+  const migration = readMigration("enable_taekwondo_realtime_sync");
   const tables = [
     "taekwondo_training_logs",
     "taekwondo_kyorugi_bouts",

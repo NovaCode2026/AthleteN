@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readMigration } from "./helpers/read-migration.mjs";
 
-const sql=readFileSync(new URL('../supabase/migrations/20261127000000_academy_assignment_and_self_leave.sql',import.meta.url),'utf8');
+const sql=readMigration("academy_assignment_and_self_leave");
 
 test('only approved Academy Admin can assign an athlete Coach',()=>{
   assert.match(sql,/CREATE OR REPLACE FUNCTION public\.academy_assign_athlete_coach[\s\S]*?private\.user_is_approved_academy_admin\(p_academy_id\)/i);
