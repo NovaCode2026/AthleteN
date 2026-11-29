@@ -10,6 +10,11 @@ const webExtensions = read("../src/components/admin/PlatformAdminExtensions.tsx"
 const mobileAdmin = read("../AthleteN-Mobile/src/app/admin-panel.tsx");
 const mobileOperations = read("../AthleteN-Mobile/src/app/admin-operations.tsx");
 
+test("Platform Admin migration leaves its transaction boundary to the migration runner", () => {
+  assert.doesNotMatch(sql, /^\\s*begin\\s*;/im);
+  assert.doesNotMatch(sql, /^\\s*commit\\s*;/im);
+});
+
 test("platform admin scopes are least-privilege and RLS-enforced", () => {
   assert.match(sql, /create table if not exists public\.platform_admin_assignments/i);
   assert.match(sql, /permission_role text not null check \(permission_role in \('support','verification','finance','operations'\)\)/i);
