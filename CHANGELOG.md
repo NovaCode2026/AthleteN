@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased] — 2026-11-29
+
+### AI provider migration
+- Migrated the shared Netlify AI Coach endpoint from OpenAI to Google Gemini `gemini-2.5-flash-lite`.
+- Added Gemini request/response parsing, usage metadata metering, timeout handling and provider unit tests.
+- Updated model-specific conservative token-cost budgeting and environment documentation; web and Android report clients continue to use the same protected backend endpoint.
+- Kept generation fail-closed when provider secrets, verified pricing or platform budget controls are unavailable.
+
+
 ## [Unreleased] — 2026-11-13
 
 ### Documentation and release communication
