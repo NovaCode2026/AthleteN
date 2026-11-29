@@ -17,7 +17,9 @@ set search_path = ''
 as $$
   select p.user_id,p.username,p.full_name,p.account_code,p.academy,p.role,p.profile_image_path
   from public.profiles p
-  where p.user_id <> (select auth.uid())
+  where (select auth.uid()) is not null
+    and public.is_age_approved((select auth.uid()))
+    and p.user_id <> (select auth.uid())
     and length(btrim(coalesce(p_query,''))) >= 2
     and coalesce(p.username,'') <> ''
     and public.is_age_approved(p.user_id)
