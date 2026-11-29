@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { inflateSync } from "node:zlib";
 import { createClient } from "@supabase/supabase-js";
 
@@ -334,47 +336,120 @@ export function isBlockedIp(address) {
   return true;
 }
 
-export async function assertPublicHttpUrl(value) {
+async function resolvePublicHttpTarget(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error("INVALID_SOURCE_URL"); }
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("UNSUPPORTED_SOURCE_URL");
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+    throw new Error("UNSUPPORTED_SOURCE_URL");
+  }
+
   const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (!hostname || hostname === "localhost" || hostname.endsWith(".localhost") ||
       hostname.endsWith(".local") || hostname.endsWith(".internal") ||
-      hostname.endsWith(".test") || hostname.endsWith(".invalid")) throw new Error("PRIVATE_SOURCE_BLOCKED");
+      hostname.endsWith(".test") || hostname.endsWith(".invalid")) {
+    throw new Error("PRIVATE_SOURCE_BLOCKED");
+  }
+
   if (isIP(hostname)) {
     if (isBlockedIp(hostname)) throw new Error("PRIVATE_SOURCE_BLOCKED");
-    return url;
+    return { url, address: hostname, family: isIP(hostname) };
   }
+
   let addresses;
   try { addresses = await lookup(hostname, { all: true, verbatim: true }); }
   catch { throw new Error("HOST_LOOKUP_FAILED"); }
-  if (!addresses.length || addresses.some((entry) => isBlockedIp(entry.address))) throw new Error("PRIVATE_SOURCE_BLOCKED");
-  return url;
+  if (!addresses.length || addresses.some((entry) => isBlockedIp(entry.address))) {
+    throw new Error("PRIVATE_SOURCE_BLOCKED");
+  }
+
+  // Prefer IPv4 for broad serverless-runtime compatibility. This exact
+  // validated address is pinned into the socket lookup callback below.
+  const selected = addresses.find((entry) => entry.family === 4) || addresses[0];
+  return { url, address: selected.address, family: selected.family };
 }
 
-async function readBoundedBody(response, maxBytes) {
-  const declared = Number(response.headers.get("content-length") || 0);
-  if (declared > maxBytes) throw new Error("SOURCE_TOO_LARGE");
-  if (!response.body) return Buffer.alloc(0);
-  const reader = response.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new Error("SOURCE_TOO_LARGE");
+export async function assertPublicHttpUrl(value) {
+  return (await resolvePublicHttpTarget(value)).url;
+}
+
+function requestPinnedAddress(url, address, family, timeoutMs, signal) {
+  return new Promise((resolve, reject) => {
+    const requestFunction = url.protocol === "https:" ? httpsRequest : httpRequest;
+    const pinnedLookup = (_hostname, options, callback) => {
+      if (typeof options === "function") {
+        callback = options;
+        options = {};
       }
-      chunks.push(Buffer.from(value));
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks, total);
+      if (options?.all) {
+        callback(null, [{ address, family }]);
+      } else {
+        callback(null, address, family);
+      }
+    };
+
+    let settled = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+
+    const outgoing = requestFunction(url, {
+      method: "GET",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 AthleteN-TournamentScanner/2.2",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain,application/pdf,*/*;q=0.8",
+        "Accept-Language": "en-IN,en;q=0.9"
+      },
+      lookup: pinnedLookup,
+      signal
+    }, (incoming) => {
+      const status = Number(incoming.statusCode || 0);
+      const headers = incoming.headers;
+      if ([301, 302, 303, 307, 308].includes(status)) {
+        incoming.resume();
+        incoming.once("end", () => {
+          if (settled) return;
+          settled = true;
+          resolve({ status, headers, body: Buffer.alloc(0) });
+        });
+        incoming.once("error", fail);
+        return;
+      }
+
+      const declaredLength = Number(headers["content-length"] || 0);
+      const maxBytes = 15 * 1024 * 1024;
+      if (declaredLength > maxBytes) {
+        incoming.destroy();
+        outgoing.destroy();
+        fail(new Error("SOURCE_TOO_LARGE"));
+        return;
+      }
+
+      const chunks = [];
+      let total = 0;
+      incoming.on("data", (chunk) => {
+        total += chunk.length;
+        if (total > maxBytes) {
+          incoming.destroy();
+          outgoing.destroy();
+          fail(new Error("SOURCE_TOO_LARGE"));
+          return;
+        }
+        chunks.push(Buffer.from(chunk));
+      });
+      incoming.once("end", () => {
+        if (settled) return;
+        settled = true;
+        resolve({ status, headers, body: Buffer.concat(chunks, total) });
+      });
+      incoming.once("error", fail);
+    });
+
+    outgoing.setTimeout(timeoutMs, () => outgoing.destroy(new Error("SOURCE_TIMEOUT")));
+    outgoing.once("error", fail);
+    outgoing.end();
+  });
 }
 
 async function fetchText(url, timeoutMs = MAX_PAGE_FETCH_MS) {
@@ -384,33 +459,45 @@ async function fetchText(url, timeoutMs = MAX_PAGE_FETCH_MS) {
     let current = url;
     let response;
     for (let redirects = 0; redirects <= 4; redirects += 1) {
-      const checkedUrl = await assertPublicHttpUrl(current);
-      response = await fetch(checkedUrl, {
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 AthleteN-TournamentScanner/2.2",
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain,application/pdf,*/*;q=0.8",
-          "Accept-Language": "en-IN,en;q=0.9"
-        },
-        signal: controller.signal,
-        redirect: "manual"
-      });
-      if (![301, 302, 303, 307, 308].includes(response.status)) break;
-      const location = response.headers.get("location");
+      const target = await resolvePublicHttpTarget(current);
+      // The socket uses the same IP answer that passed private-range checks.
+      // The URL hostname is unchanged, preserving the original Host header,
+      // TLS SNI, and certificate hostname verification.
+      response = await requestPinnedAddress(
+        target.url,
+        target.address,
+        target.family,
+        timeoutMs,
+        controller.signal
+      );
+
+      if (![301, 302, 303, 307, 308].includes(response.status)) {
+        current = target.url.toString();
+        break;
+      }
+      const location = response.headers.location;
       if (!location) throw new Error("REDIRECT_WITHOUT_LOCATION");
       if (redirects === 4) throw new Error("TOO_MANY_REDIRECTS");
-      current = new URL(location, checkedUrl).toString();
+      current = new URL(location, target.url).toString();
     }
-    if (!response || !response.ok) throw new Error(`HTTP_${response?.status || 0}`);
-    const contentType = (response.headers.get("content-type") || "").toLowerCase();
+
+    if (!response || response.status < 200 || response.status >= 300) {
+      throw new Error(`HTTP_${response?.status || 0}`);
+    }
+    const rawContentType = response.headers["content-type"];
+    const contentType = (Array.isArray(rawContentType) ? rawContentType.join(";") : rawContentType || "").toLowerCase();
     const finalUrl = new URL(current);
     const isPdf = /application\/pdf/i.test(contentType) || /\.pdf$/i.test(finalUrl.pathname);
     if (isPdf) {
-      const pdfText = extractPdfText(await readBoundedBody(response, 15 * 1024 * 1024));
+      const pdfText = extractPdfText(response.body);
       if (!pdfText) throw new Error("PDF_TEXT_UNAVAILABLE");
       return pdfText;
     }
-    if (!contentType.includes("text/html") && !contentType.includes("text/plain") && !contentType.includes("xml")) throw new Error("UNSUPPORTED_CONTENT");
-    return new TextDecoder("utf-8").decode(await readBoundedBody(response, 5 * 1024 * 1024));
+    if (!contentType.includes("text/html") && !contentType.includes("text/plain") && !contentType.includes("xml")) {
+      throw new Error("UNSUPPORTED_CONTENT");
+    }
+    if (response.body.length > 5 * 1024 * 1024) throw new Error("SOURCE_TOO_LARGE");
+    return response.body.toString("utf8");
   } finally {
     clearTimeout(timer);
   }
