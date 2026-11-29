@@ -10,6 +10,13 @@ export const ATHLETEN_NOTIFICATION_CHANNEL_ID = 'athleten-default-v2';
 let registeredPushToken: string | null = null;
 let registeredPushUserId: string | null = null;
 let pushRegistrationGeneration = 0;
+let pushTokenWriteQueue: Promise<void> = Promise.resolve();
+
+function serializePushTokenWrite<T>(operation: () => Promise<T>): Promise<T> {
+  const result = pushTokenWriteQueue.then(operation);
+  pushTokenWriteQueue = result.then(() => undefined, () => undefined);
+  return result;
+}
 
 function isFirebaseConfigurationError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error ?? '');
@@ -77,30 +84,40 @@ export async function registerForPushNotifications(
     return { token: null, reason: 'registration-cancelled' as const };
   }
 
-  const { error } = await supabase.from('device_push_tokens').upsert(
-    {
-      user_id: userId,
-      token,
-      platform: Platform.OS,
-      app_version: Constants.expoConfig?.version ?? null,
-      last_seen_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'token' }
-  );
+  // Serialize token writes and stale-write cleanup. Otherwise an older
+  // upsert can finish after a newer registration and delete the newer row
+  // (especially when Android returns the same token for both requests).
+  const persisted = await serializePushTokenWrite(async () => {
+    if (generation !== pushRegistrationGeneration) return false;
 
-  if (error) throw error;
+    const { error } = await supabase.from('device_push_tokens').upsert(
+      {
+        user_id: userId,
+        token,
+        platform: Platform.OS,
+        app_version: Constants.expoConfig?.version ?? null,
+        last_seen_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'token' }
+    );
+    if (error) throw error;
 
-  // Sign-out or account switching may happen while the upsert is in flight.
-  // Remove a late write for the previous account instead of leaving a stale
-  // token that could receive that account's notifications on a shared device.
-  if (generation !== pushRegistrationGeneration) {
-    const cleanup = await supabase
-      .from('device_push_tokens')
-      .delete()
-      .eq('user_id', userId)
-      .eq('token', token);
-    if (cleanup.error) throw cleanup.error;
+    // If account switching/sign-out happened during the database write, remove
+    // only this stale owner row before allowing a newer queued registration.
+    if (generation !== pushRegistrationGeneration) {
+      const cleanup = await supabase
+        .from('device_push_tokens')
+        .delete()
+        .eq('user_id', userId)
+        .eq('token', token);
+      if (cleanup.error) throw cleanup.error;
+      return false;
+    }
+    return true;
+  });
+
+  if (!persisted || generation !== pushRegistrationGeneration) {
     return { token: null, reason: 'registration-cancelled' as const };
   }
 
@@ -112,8 +129,10 @@ export async function registerForPushNotifications(
 export async function unregisterPushNotifications(userId: string) {
   if (!userId) return;
 
-  // Invalidate any registration request that has not completed yet.
-  pushRegistrationGeneration += 1;
+  // Invalidate any registration request that has not completed yet. A later
+  // sign-in/registration supersedes this cleanup if it starts while token
+  // discovery is still in flight.
+  const generation = ++pushRegistrationGeneration;
 
   let token = registeredPushUserId === userId ? registeredPushToken : null;
   if (!token && Device.isDevice) {
@@ -130,15 +149,18 @@ export async function unregisterPushNotifications(userId: string) {
   }
 
   if (token) {
-    const { error } = await supabase
-      .from('device_push_tokens')
-      .delete()
-      .eq('user_id', userId)
-      .eq('token', token);
-    if (error) throw error;
+    await serializePushTokenWrite(async () => {
+      if (generation !== pushRegistrationGeneration) return;
+      const { error } = await supabase
+        .from('device_push_tokens')
+        .delete()
+        .eq('user_id', userId)
+        .eq('token', token);
+      if (error) throw error;
+    });
   }
 
-  if (registeredPushUserId === userId) {
+  if (generation === pushRegistrationGeneration && registeredPushUserId === userId) {
     registeredPushToken = null;
     registeredPushUserId = null;
   }
