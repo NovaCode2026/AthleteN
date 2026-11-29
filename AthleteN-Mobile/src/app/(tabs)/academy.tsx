@@ -13,7 +13,7 @@ import PlanSection from '@/components/plan-section';
 import { ACADEMY_NAV_KEY, ACADEMY_NAV_DEFAULT, ACADEMY_NAV_AVAILABLE } from '@/lib/academy-navigation';
 
 type Tab='Dashboard'|'People'|'Coaches'|'Training'|'Attendance'|'Events'|'Calendar'|'Intelligence'|'Achievements'|'Approvals'|'Communication'|'Documents'|'Finance';
-type Member={user_id:string;role:string;status:string;full_name?:string|null;belt?:string|null;discipline?:string|null;username?:string|null;weight_kg?:number|null;competition_weight_category?:string|null};
+type Member={user_id:string;role:string;status:string;full_name?:string|null;belt?:string|null;discipline?:string|null;username?:string|null;weight_kg?:number|null;competition_weight_category?:string|null;[key:string]:any};
 type Session={id:string;session_date:string;start_time:string;title:string};
 type Event={id:string;user_id?:string;name:string;starts_at:string;location?:string|null;status?:string|null;result?:string|null;coach_user_id?:string|null;discipline?:string|null;verification_status?:string|null};
 
@@ -50,7 +50,7 @@ export default function Academy(){
  const router=useRouter();
  const [navOrder,setNavOrder]=useState<string[]>([...ACADEMY_NAV_DEFAULT]);
  const [academy,setAcademy]=useState<any>(null);
- const [members,setMembers]=useState<Member[]>([]);
+ const [members,setMembers]=useState<Member[]>([]); const [expandedMember,setExpandedMember]=useState<string|null>(null);
  const [sessions,setSessions]=useState<Session[]>([]); const [activeGroupCount,setActiveGroupCount]=useState(0);
  const [groupRows,setGroupRows]=useState<any[]>([]);
  const [attendanceRows,setAttendanceRows]=useState<any[]>([]);
@@ -87,7 +87,7 @@ export default function Academy(){
   setDataError('');
   const [a,m,cc,usage]=await Promise.all([
    supabase.from('academies').select('id,name,city,state,country,status').eq('id',profile.academy_id).maybeSingle(),
-   supabase.from('academy_memberships').select('user_id,role,status').eq('academy_id',profile.academy_id).order('created_at',{ascending:false}),
+   supabase.from('academy_memberships').select('*').eq('academy_id',profile.academy_id).order('created_at',{ascending:false}),
    supabase.rpc('get_my_connection_code'),
    supabase.from('subscription_usage').select('ai_requests_used,ai_requests_limit').eq('user_id',session?.user?.id||'').eq('usage_month',monthStart.toISOString().slice(0,10)).maybeSingle()
   ]);
@@ -100,7 +100,7 @@ export default function Academy(){
   const base=(m.data||[]) as any[];
   const ids=base.map(x=>x.user_id);
   if(ids.length){
-   const p=await supabase.from('profiles').select('user_id,full_name,belt,discipline,username,weight_kg,competition_weight_category').in('user_id',ids);
+   const p=await supabase.from('profiles').select('*').in('user_id',ids);
    const map=new Map((p.data||[]).map((x:any)=>[x.user_id,x]));
    setMembers(base.map(x=>({...x,...(map.get(x.user_id)||{})})));
   }else setMembers([]);
@@ -319,14 +319,34 @@ export default function Academy(){
    <Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>People</Text>
    <Text style={{color:c.muted,fontSize:10}}>Manage academy athletes and coaches. Tap an athlete to open their complete performance record.</Text>
    <Card><Text style={{color:c.text,fontSize:14,fontWeight:'900'}}>Invite coaches with your academy code</Text><Text style={{color:c.muted,fontSize:10,marginTop:5}}>Share this code with a coach. They join the academy from their own Coach Profile by entering the code. This prevents an academy from linking a coach without that coach's action.</Text><Text selectable style={{color:c.accentBright,fontSize:20,fontWeight:'900',marginTop:10}}>{savedCode||'ACADEMY CODE NOT SET'}</Text></Card>
-   {members.length?members.map(m=><Card key={m.user_id} style={{padding:13}}><View style={{flexDirection:'row',alignItems:'center',gap:10}}>
-    <Pressable disabled={m.role!=='athlete'} onPress={()=>router.push({pathname:'/academy-athlete-detail',params:{athleteId:m.user_id}})} style={{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:10}}>
-     <View style={{width:40,height:40,borderRadius:12,backgroundColor:c.accentSoft,alignItems:'center',justifyContent:'center'}}><Icon name={m.role==='coach'?'coaches':'athletes'} size={18}/></View>
-     <View style={{flex:1,minWidth:0}}><Text style={{color:c.text,fontSize:12,fontWeight:'900'}}>{m.full_name||m.username||'Member'}</Text><Text style={{color:c.muted,fontSize:9,marginTop:3}}>{m.role.toUpperCase()} · {m.status.toUpperCase()} · {m.discipline||'Taekwondo'}{m.belt?' · '+m.belt:''}</Text>{m.role==='athlete'?<Text style={{color:c.accentBright,fontSize:8,fontWeight:'900',marginTop:4}}>{m.weight_kg?Number(m.weight_kg).toFixed(1)+' kg':'Weight not set'} · {m.competition_weight_category||'Category not set'} · VIEW PROFILE ›</Text>:null}</View>
-     {m.role==='athlete'?<Icon name="arrow" size={17} color={c.accentBright}/>:null}
-    </Pressable>
-    {m.role==='academy_admin'?<Text style={{color:c.muted,fontSize:7,fontWeight:'900'}}>ADMIN</Text>:m.status==='active'||m.status==='suspended'?<Pressable disabled={busy} onPress={()=>void setMemberStatus(m.user_id,m.status==='active'?'suspended':'active')} style={{borderWidth:1,borderColor:m.status==='active'?'#8b3a45':c.accent,borderRadius:9,paddingHorizontal:8,paddingVertical:6}}><Text style={{color:m.status==='active'?'#ff8f9f':c.accentBright,fontSize:7,fontWeight:'900'}}>{m.status==='active'?'SUSPEND':'REACTIVATE'}</Text></Pressable>:null}
-   </View></Card>):<Card><Text style={{color:c.text,fontWeight:'900'}}>No connected people yet</Text><Text style={{color:c.muted,fontSize:10,marginTop:4}}>Share the academy code so coaches and athletes can join from their own accounts.</Text></Card>}
+   {members.length?members.map(m=>{
+    const displayName=m.full_name?.trim()||m.username?.trim()||m.name?.trim()||`AthleteN account · ${m.user_id.slice(0,8)}`;
+    const expanded=expandedMember===m.user_id;
+    const coachAthleteIds=coachLinks.filter((x:any)=>x.coach_user_id===m.user_id&&x.status==='active').map((x:any)=>x.athlete_user_id);
+    const coachGroups=groupRows.filter((x:any)=>x.coach_user_id===m.user_id);
+    return <Card key={m.user_id} style={{padding:13}}>
+     <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+      <Pressable onPress={()=>setExpandedMember(expanded?null:m.user_id)} style={{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:10}}>
+       <View style={{width:40,height:40,borderRadius:12,backgroundColor:c.accentSoft,alignItems:'center',justifyContent:'center'}}><Icon name={m.role==='coach'?'coaches':'athletes'} size={18}/></View>
+       <View style={{flex:1,minWidth:0}}><Text style={{color:c.text,fontSize:12,fontWeight:'900'}}>{displayName}</Text><Text style={{color:c.muted,fontSize:9,marginTop:3}}>{m.role.toUpperCase()} · {m.status.toUpperCase()}{m.discipline?' · '+m.discipline:''}{m.belt?' · '+m.belt:''}</Text><Text style={{color:c.accentBright,fontSize:8,fontWeight:'900',marginTop:4}}>{m.username?'@'+m.username+' · ':''}{m.role==='coach'?coachAthleteIds.length+' linked athletes · '+coachGroups.length+' groups':m.weight_kg?Number(m.weight_kg).toFixed(1)+' kg · '+(m.competition_weight_category||'Category not set'):'Tap to view full details'}</Text></View>
+       <Icon name="chevron" size={16} color={c.accentBright}/>
+      </Pressable>
+      {m.role==='academy_admin'?<Text style={{color:c.muted,fontSize:7,fontWeight:'900'}}>ADMIN</Text>:m.status==='active'||m.status==='suspended'?<Pressable disabled={busy} onPress={()=>void setMemberStatus(m.user_id,m.status==='active'?'suspended':'active')} style={{borderWidth:1,borderColor:m.status==='active'?'#8b3a45':c.accent,borderRadius:9,paddingHorizontal:8,paddingVertical:6}}><Text style={{color:m.status==='active'?'#ff8f9f':c.accentBright,fontSize:7,fontWeight:'900'}}>{m.status==='active'?'SUSPEND':'REACTIVATE'}</Text></Pressable>:null}
+     </View>
+     {expanded?<View style={{marginTop:12,paddingTop:11,borderTopWidth:1,borderTopColor:c.border,gap:7}}>
+      <Text style={{color:c.accentBright,fontSize:9,fontWeight:'900',letterSpacing:1}}>ACCOUNT DETAILS</Text>
+      <Text style={{color:c.text,fontSize:10}}>Full name: {m.full_name||'Not provided'}</Text>
+      <Text style={{color:c.text,fontSize:10}}>Username: {m.username?'@'+m.username:'Not set'}</Text>
+      <Text style={{color:c.text,fontSize:10}}>Account ID: {m.user_id}</Text>
+      <Text style={{color:c.text,fontSize:10}}>Academy role: {m.role} · Membership: {m.status}</Text>
+      <Text style={{color:c.text,fontSize:10}}>Discipline: {m.discipline||'Not set'}</Text>
+      {m.role==='athlete'?<><Text style={{color:c.text,fontSize:10}}>Belt: {m.belt||'Not set'}</Text><Text style={{color:c.text,fontSize:10}}>Weight: {m.weight_kg!=null?Number(m.weight_kg).toFixed(1)+' kg':'Not set'}</Text><Text style={{color:c.text,fontSize:10}}>Competition category: {m.competition_weight_category||'Not set'}</Text><Text style={{color:c.text,fontSize:10}}>Active coach links: {coachLinks.filter((x:any)=>x.athlete_user_id===m.user_id&&x.status==='active').length}</Text></>:null}
+      {m.role==='coach'?<><Text style={{color:c.text,fontSize:10}}>Linked athletes: {coachAthleteIds.length}</Text><Text style={{color:c.text,fontSize:10}}>Training groups: {coachGroups.length}</Text>{coachGroups.length?coachGroups.map((g:any)=><Text key={g.id} style={{color:c.muted,fontSize:9}}>• {g.name}{g.focus_area?' · '+g.focus_area:''}</Text>):null}</>:null}
+      <Text style={{color:c.muted,fontSize:9}}>Membership created: {m.created_at?new Date(m.created_at).toLocaleDateString('en-IN'):'Date unavailable'}</Text>
+      {m.role==='athlete'?<Pressable onPress={()=>router.push({pathname:'/academy-athlete-detail',params:{athleteId:m.user_id}})} style={{alignSelf:'flex-start',backgroundColor:c.accent,borderRadius:10,paddingHorizontal:12,paddingVertical:8}}><Text style={{color:'#fff',fontSize:9,fontWeight:'900'}}>OPEN FULL ATHLETE RECORD</Text></Pressable>:null}
+     </View>:null}
+    </Card>;
+   }):<Card><Text style={{color:c.text,fontWeight:'900'}}>No connected people yet</Text><Text style={{color:c.muted,fontSize:10,marginTop:4}}>Share the academy code so coaches and athletes can join from their own accounts.</Text></Card>}
   </View>:null}
 
   {tab==='Training'?<View style={{gap:9}}><Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>Training</Text><Text style={{color:c.muted,fontSize:10}}>Create academy groups, assign coaches and athletes, and manage the generated schedule.</Text><Card style={{paddingBottom:92}}><Text style={{color:c.text,fontSize:14,fontWeight:'900'}}>Create training group</Text><Field label="GROUP NAME" value={groupName} onChangeText={setGroupName} placeholder="Elite Kyorugi"/><Field label="FOCUS" value={groupFocus} onChangeText={setGroupFocus} placeholder="Beginners / Intermediate / Advanced · Kyorugi"/><Field label="COACH USERNAME / NAME" value={groupCoach} onChangeText={setGroupCoach} placeholder="coach_username"/><Field label="ATHLETES (COMMA-SEPARATED, OPTIONAL)" value={groupAthletes} onChangeText={setGroupAthletes} placeholder="athlete1, athlete2"/><Field label="DAYS" value={groupDays} onChangeText={setGroupDays} placeholder="Mon,Wed,Fri"/><Field label="START TIME (HH:MM)" value={groupTime} onChangeText={setGroupTime} placeholder="17:00"/><Field label="DURATION (MINUTES)" value={groupDuration} onChangeText={setGroupDuration} keyboardType="number-pad" placeholder="90"/><Button title="CREATE TRAINING GROUP" onPress={()=>void createTrainingGroup()} busy={busy}/></Card>{sessions.length?sessions.map(s=><Card key={s.id}><Text style={{color:c.text,fontWeight:'900'}}>{s.title}</Text><Text style={{color:c.muted,fontSize:9,marginTop:4}}>{new Date(s.session_date).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})} · {s.start_time?.slice(0,5)}</Text></Card>):<Card><Text style={{color:c.text,fontWeight:'900'}}>No sessions yet</Text><Text style={{color:c.muted,fontSize:10,marginTop:4}}>Create a group above to generate the academy schedule.</Text></Card>}</View>:null}
