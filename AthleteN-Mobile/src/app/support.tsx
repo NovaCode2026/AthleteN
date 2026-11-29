@@ -14,9 +14,9 @@ export default function SupportScreen(){
  const [publicTickets,setPublicTickets]=useState<any[]>([]);
  const [subject,setSubject]=useState(roleLabel?roleLabel+' account role review':'');
  const [body,setBody]=useState(roleRequest==='coach'
-  ? 'I am requesting a Coach account role review. Please review my eligibility and any required verification. I understand approval is separate from purchasing a Coach subscription.\\n\\nRelevant coaching experience / qualifications (do not include sensitive documents or IDs here):\\n\\n'
+  ? 'I am requesting a Coach account role review. Please review my eligibility and any required verification. I understand approval is separate from purchasing a Coach subscription.\n\nRelevant coaching experience / qualifications (do not include sensitive documents or IDs here):\n\n'
   : roleRequest==='academy_admin'
-   ? 'I am requesting an Academy Admin account role review. Please review my eligibility and any required verification. I understand approval is separate from purchasing the Academy subscription.\\n\\nAcademy name and general location:\\n\\nMy role in the academy:\\n\\n'
+   ? 'I am requesting an Academy Admin account role review. Please review my eligibility and any required verification. I understand approval is separate from purchasing the Academy subscription.\n\nAcademy name and general location:\n\nMy role in the academy:\n\n'
    : '');
  const [visibility,setVisibility]=useState<'private'|'public'>('private');
  const [priority,setPriority]=useState<'low'|'normal'|'high'|'urgent'>('normal');
@@ -45,7 +45,7 @@ export default function SupportScreen(){
  async function create(){
   if(!subject.trim()||!body.trim())return;
   setBusy(true);setError('');
-  const {data,error:e}=await supabase.rpc('create_support_ticket',{p_subject:subject.trim(),p_body:body.trim(),p_visibility:visibility,p_priority:priority});
+  const {data,error:e}=await supabase.rpc('create_support_ticket',{p_subject:subject.trim(),p_body:body.trim(),p_visibility:roleRequest?'private':visibility,p_priority:priority});
   setBusy(false);
   if(e){setError(e.message);return;}
   setSubject('');setBody('');setVisibility('private');setPriority('normal');await load();
