@@ -111,7 +111,7 @@ test("Expo ticket reconciliation uses bounded exponential retry delay", () => {
   const ticketProcessor = reliability.slice(start, end);
   assert.match(ticketProcessor, /p\.send_attempt_count/);
   assert.ok(ticketProcessor.includes("v_delay_seconds := least("));
-  assert.ok(ticketProcessor.includes("power(2, greatest(v_attempt.send_attempt_count - 1, 0))::integer, 1800"));
+  assert.ok(ticketProcessor.includes("power(2, greatest(v_attempt.send_attempt_count - 1, 0)))::integer, 1800"));
   assert.match(ticketProcessor, /next_attempt_at = now\(\) \+ make_interval\(secs => v_delay_seconds\)/);
   assert.doesNotMatch(ticketProcessor, /next_attempt_at = now\(\) \+ interval '1 minute'/);
 });
