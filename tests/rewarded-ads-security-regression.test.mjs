@@ -53,6 +53,8 @@ test("reward ad session creation fails closed and permits only approved teens 13
   assert.match(session, /randomBytes\(32\)/);
   assert.match(session, /createHash\("sha256"\)/);
   assert.match(session, /custom_data_hash: customDataHash/);
+  assert.match(session, /admin\.rpc\("create_reward_ad_session"/);
+  assert.doesNotMatch(session, /\.select\("id", \{ count: "exact", head: true \}\)/);
   assert.doesNotMatch(session, /request\.json\(\).*user_id/s);
   assert.match(session, /get_age_verification_status/);
   assert.match(session, /ageYears < 13/);
@@ -137,4 +139,18 @@ test("mobile Rewards Centre shows wallet history and clearly discloses that ads 
   assert.match(mobileRewards, /Rewarded ads are not live yet/);
   assert.match(mobileRewards, /Your existing AthleteN access is not affected/);
   assert.match(mobileExplore, /router\.push\('\/rewards'\)/);
+});
+
+test("hourly rewarded-ad session cap is checked and inserted atomically by a service-only RPC", () => {
+  const migration = readMigration("atomic_reward_ad_session_rate_limit");
+  const integration = readFileSync(new URL("../tests/sql/rewarded-ad-ledger-integration.sql", import.meta.url), "utf8");
+  assert.match(migration, /auth\.role\(\).*service_role/s);
+  assert.match(migration, /pg_advisory_xact_lock/);
+  assert.match(migration, /count\(\*\)::integer/);
+  assert.match(migration, /v_session_count >= 5/);
+  assert.match(migration, /INSERT INTO public\.reward_ad_sessions/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.create_reward_ad_session\(uuid,text,timestamptz\)\s+TO service_role/i);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.create_reward_ad_session\(uuid,text,timestamptz\)\s+FROM PUBLIC, anon, authenticated/i);
+  assert.match(integration, /Five session claims per user\/hour are accepted/);
+  assert.match(integration, /sixth rewarded-ad session bypassed the hourly cap/);
 });
