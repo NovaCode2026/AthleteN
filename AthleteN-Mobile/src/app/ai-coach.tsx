@@ -14,7 +14,7 @@ export default function AICoachScreen(){
  const {session,profile}=useAuth();const router=useRouter();
  const [busy,setBusy]=useState(false);const [loadingUsage,setLoadingUsage]=useState(true);
  const [topic,setTopic]=useState<(typeof TOPICS)[number]>('Training Coach');
- const [prompt,setPrompt]=useState('');const [answer,setAnswer]=useState('');
+ const [prompt,setPrompt]=useState('');const [messages,setMessages]=useState<{role:'user'|'assistant';content:string}[]>([]);
  const [error,setError]=useState('');const [usage,setUsage]=useState({used:0,limit:AI_LIMITS[(profile?.plan_id||'free') as PlanId]||0});
  const planId=String(profile?.plan_id||'free') as PlanId;
  const planLimit=AI_LIMITS[planId]??0;
@@ -42,18 +42,18 @@ export default function AICoachScreen(){
   if(!session){setError('Sign in to use AI Coach.');return}
   if(!usage.limit){setError('AI Coach is not included in the Free plan. View Plans & Usage for available allowances.');return}
   if(remaining<=0){setError('You have reached this plan’s monthly AI request limit.');return}
-  setBusy(true);setError('');setAnswer('');
+  setBusy(true);setError('');
   try{
    const baseUrl=(process.env.EXPO_PUBLIC_ATHLETEN_API_URL||'https://athleten.netlify.app').replace(/\/$/,'');
    const response=await fetch(baseUrl+'/.netlify/functions/ai-coach',{
     method:'POST',
     headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
-    body:JSON.stringify({topic,prompt:question})
+    body:JSON.stringify({topic,prompt:question,history:messages.slice(-10)})
    });
    const payload=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(payload?.error||'AI Coach is unavailable right now. Please try again later.');
    if(typeof payload?.answer!=='string'||!payload.answer.trim())throw new Error('AI Coach returned an empty response. Please try again.');
-   setAnswer(payload.answer.trim());setPrompt('');
+   setMessages(current=>[...current,{role:'user',content:question},{role:'assistant',content:payload.answer.trim()}]);setPrompt('');
    await loadUsage();
    if(payload.usageRecorded===false)setError('Your answer arrived, but usage metering did not confirm. Contact support before sending repeated requests.');
   }catch(e){
@@ -83,7 +83,7 @@ export default function AICoachScreen(){
     {busy?<ActivityIndicator color="#fff"/>:<Text style={s.askText}>ASK AI COACH</Text>}
    </Pressable>
    {error?<View style={s.errorBox}><Text style={s.errorText}>{error}</Text></View>:null}
-   {answer?<View style={s.answer}><Text style={s.answerLabel}>ATHLETEN AI COACH</Text><Text style={s.answerText}>{answer}</Text></View>:null}
+   {messages.map((m,i)=><View key={i} style={[s.chatBubble,m.role==='user'?s.userBubble:s.assistantBubble]}><Text style={s.answerLabel}>{m.role==='user'?'YOU':'ATHLETEN AI COACH'}</Text><Text style={s.answerText}>{m.content}</Text></View>)}
   </View>
   <View style={s.distinction}>
    <Text style={s.distinctionTitle}>AI COACH ≠ ATHLETE INTELLIGENCE</Text>
