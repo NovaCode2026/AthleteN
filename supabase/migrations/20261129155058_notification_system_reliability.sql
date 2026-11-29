@@ -432,6 +432,7 @@ DECLARE
   v_ticket jsonb;
   v_error_code text;
   v_error_message text;
+  v_delay_seconds integer;
   v_processed integer := 0;
   v_limit integer := least(greatest(coalesce(p_batch_size, 200), 1), 500);
 BEGIN
@@ -455,11 +456,13 @@ BEGIN
     LIMIT v_limit
     FOR UPDATE OF p SKIP LOCKED
   LOOP
+    v_delay_seconds := least((60 * power(2, greatest(v_attempt.send_attempt_count - 1, 0)))::integer, 1800);
+
     IF v_attempt.status_code IS NULL AND v_attempt.error_msg IS NULL THEN
       UPDATE public.push_delivery_attempts
       SET delivery_status = CASE WHEN send_attempt_count >= 5 THEN 'failed' ELSE 'request_error' END,
           ticket_error_message = 'No pg_net response was available within 15 minutes',
-          next_attempt_at = now() + interval '1 minute',
+          next_attempt_at = now() + make_interval(secs => v_delay_seconds),
           updated_at = now()
       WHERE id = v_attempt.id;
       v_processed := v_processed + 1;
@@ -473,7 +476,7 @@ BEGIN
       SET delivery_status = CASE WHEN send_attempt_count >= 5 THEN 'failed' ELSE 'request_error' END,
           last_http_status = v_attempt.status_code,
           ticket_error_message = left(coalesce(v_attempt.error_msg, 'Expo push service temporarily unavailable'), 500),
-          next_attempt_at = now() + interval '1 minute',
+          next_attempt_at = now() + make_interval(secs => v_delay_seconds),
           updated_at = now()
       WHERE id = v_attempt.id;
       v_processed := v_processed + 1;
