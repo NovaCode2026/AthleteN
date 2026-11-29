@@ -61,14 +61,15 @@ INSERT INTO auth.users(id, email) VALUES
  ('30000000-0000-0000-0000-000000000002','athlete-two@athleten.test'),
  ('30000000-0000-0000-0000-000000000003','student@athleten.test'),
  ('30000000-0000-0000-0000-000000000004','long-ledger@athleten.test'),
- ('30000000-0000-0000-0000-000000000005','admin@athleten.test');
+ ('30000000-0000-0000-0000-000000000005','admin@athleten.test'),
  ('30000000-0000-0000-0000-000000000006','rate-limit@athleten.test');
 INSERT INTO public.profiles(user_id, role, plan_id) VALUES
  ('30000000-0000-0000-0000-000000000001','athlete','pro'),
  ('30000000-0000-0000-0000-000000000002','athlete','free'),
  ('30000000-0000-0000-0000-000000000003','athlete','student'),
  ('30000000-0000-0000-0000-000000000004','athlete','free'),
- ('30000000-0000-0000-0000-000000000005','admin','free');
+ ('30000000-0000-0000-0000-000000000005','admin','free'),
+ ('30000000-0000-0000-0000-000000000006','athlete','free');
 INSERT INTO public.student_verifications(user_id,status)
 VALUES ('30000000-0000-0000-0000-000000000003','pending');
 
