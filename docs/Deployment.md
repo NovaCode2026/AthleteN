@@ -40,7 +40,7 @@ For a Git-based deployment, select `NovaCode2026/AthleteN` and deploy branch `ma
 
 ## Required Netlify environment variables
 
-The existing production site was checked and the core values below are present in Production context: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `OPENAI_API_KEY`. The optional `SUPABASE_URL` and `OPENAI_MODEL` overrides were not present and are not required by the current code defaults. Verify scopes remain correct before deploying:
+The existing production site was checked and the core values below are present in Production context: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `GEMINI_API_KEY`. The optional `SUPABASE_URL` and `AI_MODEL` overrides were not present and are not required by the current code defaults. Verify scopes remain correct before deploying:
 
 | Variable | Purpose | Exposure |
 |---|---|---|
@@ -49,9 +49,9 @@ The existing production site was checked and the core values below are present i
 | `SUPABASE_URL` | Optional canonical URL for server functions; current functions fall back to `VITE_SUPABASE_URL` | Server only |
 | `SUPABASE_ANON_KEY` | Optional explicit public key for server-side user-scoped Supabase clients | Server only |
 | `SUPABASE_SERVICE_ROLE_KEY` | Privileged server-side tasks and payment webhooks | **Secret — server only** |
-| `OPENAI_API_KEY` | AI Coach and AI report requests | **Secret — server only** |
-| `OPENAI_MODEL` | Optional model override; the function has a code default | Server only |
-| `ATHLETEN_AI_PRICING_MODEL` | Exact model ID covered by verified prices; must equal `OPENAI_MODEL` | Server only |
+| `GEMINI_API_KEY` | Gemini AI Coach and AI report requests | **Secret — server only** |
+| `AI_MODEL` | Model override; defaults to `gemini-2.5-flash-lite` | Server only |
+| `ATHLETEN_AI_PRICING_MODEL` | Exact model ID covered by verified prices; must equal `AI_MODEL` | Server only |
 | `ATHLETEN_AI_INPUT_PRICE_PER_1M_TOKENS_PAISE` | Verified input cost per 1M tokens, in paise | Server only |
 | `ATHLETEN_AI_OUTPUT_PRICE_PER_1M_TOKENS_PAISE` | Verified output cost per 1M tokens, in paise | Server only |
 | `ATHLETEN_AI_MONTHLY_BUDGET_PAISE` | Platform-wide AI budget per calendar month; defaults to 15000 (₹150) | Server only |
@@ -61,9 +61,9 @@ The existing production site was checked and the core values below are present i
 
 The server functions currently accept `VITE_SUPABASE_URL` as a fallback for `SUPABASE_URL`; setting `SUPABASE_URL` as well makes the server configuration explicit.
 
-The budgeted AI Coach defaults to `gpt-6-luna` with conservative, versioned source rates and a ₹150 monthly platform budget. No model-price variables are required for that pinned default. When selecting another model, configure `OPENAI_MODEL`, `ATHLETEN_AI_PRICING_MODEL` (exact match), and both positive input/output price variables together. The live Production site was audited on 2026-11-13 and these optional overrides were absent. The AI Coach remains paused until the budget-ledger migration is safely applied and the production API key is verified against the selected model; no unmetered provider calls are allowed.
+The AI Coach now defaults to `gemini-2.5-flash-lite` with conservative budget rates of ₹11 / 1M input tokens and ₹44 / 1M output tokens (planning conversion plus buffer), and a ₹150 monthly platform budget. No model-price variables are required for this pinned default. For a model change, configure `AI_MODEL`, `ATHLETEN_AI_PRICING_MODEL` (exact match), and both positive input/output price variables together. Gemini credentials must remain in server environment only. AI generation remains fail-closed if provider configuration or the protected monthly budget ledger is unavailable.
 
-Use the current publishable/anon key from Supabase Project API Keys. Never put the service-role key, OpenAI key, payment secret, Instagram app secret, or webhook secret in a `VITE_*` variable, source file, or client bundle.
+Use the current publishable/anon key from Supabase Project API Keys. Never put the service-role key, Gemini key, payment secret, Instagram app secret, or webhook secret in a `VITE_*` variable, source file, or client bundle.
 
 Optional Instagram integration variables already configured on the site include the app ID, app secret, callback URLs and webhook verification token. Keep secret values server-side.
 
