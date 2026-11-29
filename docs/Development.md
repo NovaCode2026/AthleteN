@@ -81,7 +81,7 @@ VITE_SUPABASE_ANON_KEY=
 
 Mobile public configuration is described in `AthleteN-Mobile/.env.example`.
 
-Server-only configuration may include Supabase service-role credentials, OpenAI API keys, payment-provider secrets, webhook-signing secrets, ad-verification secrets and other provider credentials. Configure these in the server environment (for example, Netlify's environment settings). Never put them in `VITE_*`, `EXPO_PUBLIC_*`, source code, screenshots or commits.
+Server-only configuration may include Supabase service-role credentials, Gemini API keys, payment-provider secrets, webhook-signing secrets, ad-verification secrets and other provider credentials. Configure these in the server environment (for example, Netlify's environment settings). Never put them in `VITE_*`, `EXPO_PUBLIC_*`, source code, screenshots or commits.
 
 Do not copy production secrets into local logs or issue reports.
 
