@@ -5,8 +5,8 @@ on:
     branches: [main]
     paths:
       - "supabase/security/**"
-      - "supabase/migrations/20261124235000_academy_management_suite.sql"
-      - "supabase/migrations/20261125000000_platform_admin_control_centre.sql"
+      - "supabase/migrations/*_academy_management_suite.sql"
+      - "supabase/migrations/*_platform_admin_control_centre.sql"
       - "tests/platform-admin-control-centre.test.mjs"
       - "tests/sql/platform-admin-control-centre-*.sql"
       - "tests/sql/**"
@@ -62,7 +62,7 @@ jobs:
       - name: Apply November 30 candidate security migration
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d athleten_security_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261118000400_harden_team_finance_and_checkout_eligibility.sql
+        run: psql -h 127.0.0.1 -U postgres -d athleten_security_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_harden_team_finance_and_checkout_eligibility.sql' -print -quit)
       - name: Run DOB, guardian, Coach and Academy authorization assertions
         env:
           PGPASSWORD: postgres
@@ -76,7 +76,7 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d athleten_message_reactions_test -v ON_ERROR_STOP=1 -f tests/sql/message-reactions-integration.sql
-          psql -h 127.0.0.1 -U postgres -d athleten_message_reactions_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261124140000_message_reactions.sql
+          psql -h 127.0.0.1 -U postgres -d athleten_message_reactions_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_message_reactions.sql' -print -quit)
       - name: Verify reaction conversation membership, ownership and allowed values
         env:
           PGPASSWORD: postgres
@@ -98,7 +98,7 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d athleten_academy_management_test -v ON_ERROR_STOP=1 -f tests/sql/academy-management-fixture.sql
-          psql -h 127.0.0.1 -U postgres -d athleten_academy_management_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261124233000_harden_academy_workspace_management.sql
+          psql -h 127.0.0.1 -U postgres -d athleten_academy_management_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_harden_academy_workspace_management.sql' -print -quit)
       - name: Verify Coach consent, Academy Admin role and membership permissions
         env:
           PGPASSWORD: postgres
@@ -113,12 +113,12 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d athleten_academy_suite_test -v ON_ERROR_STOP=1 -f tests/sql/academy-management-fixture.sql
-          psql -h 127.0.0.1 -U postgres -d athleten_academy_suite_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261124233000_harden_academy_workspace_management.sql
+          psql -h 127.0.0.1 -U postgres -d athleten_academy_suite_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_harden_academy_workspace_management.sql' -print -quit)
           psql -h 127.0.0.1 -U postgres -d athleten_academy_suite_test -v ON_ERROR_STOP=1 -f tests/sql/academy-management-suite-fixture.sql
       - name: Apply Academy Management Suite candidate migration
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d athleten_academy_suite_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261124235000_academy_management_suite.sql
+        run: psql -h 127.0.0.1 -U postgres -d athleten_academy_suite_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_academy_management_suite.sql' -print -quit)
       - name: Verify Academy fees, Coach ops, transfer consent, guardian scope, seats and audit
         env:
           PGPASSWORD: postgres
@@ -133,7 +133,7 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f tests/sql/platform-admin-control-centre-fixture.sql
-          psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261125000000_platform_admin_control_centre.sql
+          psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_platform_admin_control_centre.sql' -print -quit)
       - name: Verify scoped admin access, Student proof reviews, payment safety and account restrictions
         env:
           PGPASSWORD: postgres

@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "supabase/migrations/20261124120000_daily_athlete_leaderboard.sql"
+      - "supabase/migrations/*_daily_athlete_leaderboard.sql"
       - "tests/sql/daily-leaderboard-migration-integration.sql"
       - ".github/workflows/daily-leaderboard-sql-integration.yml"
   workflow_dispatch:
@@ -51,7 +51,7 @@ jobs:
       - name: Apply candidate leaderboard migration
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d athleten_leaderboard_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261124120000_daily_athlete_leaderboard.sql
+        run: psql -h 127.0.0.1 -U postgres -d athleten_leaderboard_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_daily_athlete_leaderboard.sql' -print -quit)
       - name: Verify privacy defaults and alias constraints
         env:
           PGPASSWORD: postgres

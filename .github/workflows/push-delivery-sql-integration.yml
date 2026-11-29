@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "supabase/migrations/20261124170000_expo_push_ticket_and_receipt_tracking.sql"
+      - "supabase/migrations/*_expo_push_ticket_and_receipt_tracking.sql"
       - "tests/sql/push-delivery-integration.sql"
       - "tests/sql/push-delivery-assertions.sql"
       - ".github/workflows/push-delivery-sql-integration.yml"
@@ -44,7 +44,7 @@ jobs:
       - name: Apply candidate push-delivery migration
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d athleten_push_delivery_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261124170000_expo_push_ticket_and_receipt_tracking.sql
+        run: psql -h 127.0.0.1 -U postgres -d athleten_push_delivery_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_expo_push_ticket_and_receipt_tracking.sql' -print -quit)
       - name: Verify tickets, receipts, preview privacy and invalid token cleanup
         env:
           PGPASSWORD: postgres

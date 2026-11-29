@@ -4,9 +4,9 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "supabase/migrations/20261124170000_expo_push_ticket_and_receipt_tracking.sql"
-      - "supabase/migrations/20261124190000_group_conversation_push_notifications.sql"
-      - "supabase/migrations/20261125100000_notification_system_reliability.sql"
+      - "supabase/migrations/*_expo_push_ticket_and_receipt_tracking.sql"
+      - "supabase/migrations/*_group_conversation_push_notifications.sql"
+      - "supabase/migrations/*_notification_system_reliability.sql"
       - "tests/sql/notification-system-integration.sql"
       - "tests/sql/notification-system-assertions.sql"
       - ".github/workflows/notification-system-sql-integration.yml"
@@ -46,15 +46,15 @@ jobs:
       - name: Apply push ticket and receipt ledger migration
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d athleten_notifications_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261124170000_expo_push_ticket_and_receipt_tracking.sql
+        run: psql -h 127.0.0.1 -U postgres -d athleten_notifications_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_expo_push_ticket_and_receipt_tracking.sql' -print -quit)
       - name: Apply conversation push grouping migration
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d athleten_notifications_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261124190000_group_conversation_push_notifications.sql
+        run: psql -h 127.0.0.1 -U postgres -d athleten_notifications_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_group_conversation_push_notifications.sql' -print -quit)
       - name: Apply notification event and worker reliability migration
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d athleten_notifications_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261125100000_notification_system_reliability.sql
+        run: psql -h 127.0.0.1 -U postgres -d athleten_notifications_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_notification_system_reliability.sql' -print -quit)
       - name: Assert event coverage, privacy-safe push, retries and receipt handoff
         env:
           PGPASSWORD: postgres

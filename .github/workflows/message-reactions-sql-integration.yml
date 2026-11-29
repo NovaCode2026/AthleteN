@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "supabase/migrations/20261124140000_message_reactions.sql"
+      - "supabase/migrations/*_message_reactions.sql"
       - "tests/sql/message-reactions-integration.sql"
       - "tests/sql/message-reactions-assertions.sql"
       - ".github/workflows/message-reactions-sql-integration.yml"
@@ -44,7 +44,7 @@ jobs:
       - name: Apply candidate message reactions migration
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d athleten_message_reactions_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261124140000_message_reactions.sql
+        run: psql -h 127.0.0.1 -U postgres -d athleten_message_reactions_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_message_reactions.sql' -print -quit)
       - name: Verify reaction RLS and allowed values
         env:
           PGPASSWORD: postgres
