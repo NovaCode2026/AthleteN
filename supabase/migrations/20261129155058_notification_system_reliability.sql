@@ -441,6 +441,7 @@ BEGIN
       p.id,
       p.device_push_token_id,
       p.pg_net_request_id,
+      p.send_attempt_count,
       r.status_code,
       r.content,
       r.error_msg
