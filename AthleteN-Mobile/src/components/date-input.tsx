@@ -33,5 +33,5 @@ export default function DateInput({ value, onChangeText, ...props }: Props) {
     setDraft(formatted);
     const iso = parseDate(formatted);
     onChangeText(iso);
-  }} onBlur={() => { setDraft(''); props.onBlur?.(); }} placeholder={props.placeholder || 'DD-MM-YYYY'} autoCorrect={false} />;
+  }} onBlur={event => { setDraft(''); props.onBlur?.(event); }} placeholder={props.placeholder || 'DD-MM-YYYY'} autoCorrect={false} />;
 }
