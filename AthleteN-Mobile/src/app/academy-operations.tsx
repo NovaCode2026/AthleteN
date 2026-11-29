@@ -12,7 +12,7 @@ const sections = [
   {id:'seats',label:'Seats'},{id:'notifications',label:'Notifications'},{id:'roles',label:'Roles'},{id:'audit',label:'Audit Log'}
 ];
 const money=(v:any)=>'₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2});
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>{const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const values=Object.fromEntries(parts.map(p=>[p.type,p.value]));return `${values.year}-${values.month}-${values.day}`;};
 const permissionSets:any={
   manager:['fees.manage','coaches.manage','attendance.manage','transfers.review','announcements.publish','guardians.manage','reports.export','seats.manage','members.manage','audit.read','notifications.manage'],
   operations:['coaches.manage','attendance.manage','transfers.review','announcements.publish','reports.export','notifications.manage'],
@@ -43,11 +43,11 @@ export default function AcademyOperations(){
     setError('');
     if(!userId){setError('Sign in to use Academy operations.');return;}
     const membershipQuery=academyId?await supabase.from('academy_memberships').select('user_id,role,status').eq('academy_id',academyId).eq('status','active'):{data:[],error:null};
-    if(membershipQuery.error)setError(membershipQuery.error.message);
+    if(membershipQuery.error)setError(`Academy membership could not load: ${membershipQuery.error.message}`);
     const raw=membershipQuery.data||[];
     if(raw.length){
       const profileQuery=await supabase.from('profiles').select('user_id,full_name,username').in('user_id',raw.map((x:any)=>x.user_id));
-      const profileMap=new Map((profileQuery.data||[]).map((x:any)=>[x.user_id,x]));
+      if(profileQuery.error)setError(`Academy member profiles could not load: ${profileQuery.error.message}`); const profileMap=new Map((profileQuery.data||[]).map((x:any)=>[x.user_id,x]));
       setMembers(raw.map((x:any)=>({...x,...(profileMap.get(x.user_id)||{})})));
     }else setMembers([]);
     if(!academyId){
@@ -68,17 +68,17 @@ export default function AcademyOperations(){
     add('staff',supabase.from('academy_staff_assignments').select('*').eq('academy_id',academyId).order('created_at',{ascending:false}));
     add('audit',supabase.from('academy_audit_log').select('*').eq('academy_id',academyId).order('created_at',{ascending:false}).limit(150));
     const pref=await supabase.from('academy_notification_preferences').select('announcements,fees,transfers,seat_updates,reports,staff_updates').eq('academy_id',academyId).eq('user_id',userId).maybeSingle();
-    if(pref.data)setNotificationPrefs(pref.data);
+    if(pref.error)setError(`Notification preferences could not load: ${pref.error.message}`); if(pref.data)setNotificationPrefs(pref.data);
     const invoiceIds=await supabase.from('academy_fee_invoices').select('id').eq('academy_id',academyId);
-    if(invoiceIds.data?.length){
+    if(invoiceIds.error)setError(`Fee invoices could not load: ${invoiceIds.error.message}`); if(invoiceIds.data?.length){
       const paymentQuery=await supabase.from('academy_fee_payments').select('id,invoice_id,amount,method,reference,received_at').in('invoice_id',invoiceIds.data.map((x:any)=>x.id));
-      setPayments(paymentQuery.data||[]);
+      if(paymentQuery.error)setError(`Fee payment history could not load: ${paymentQuery.error.message}`); setPayments(paymentQuery.data||[]);
     }else setPayments([]);
     const results=await Promise.all(requests); const map:any=Object.fromEntries(results.map(x=>[x.key,x.data]));
     setInvoices(map.invoices||[]);setCoachAttendance(map.attendance||[]);setAvailability(map.availability||[]);setTransfers(map.transfers||[]);
     setAnnouncements(map.announcements||[]);setGuardianLinks(map.guardians||[]);setReportExports(map.reports||[]);setSeatRequests(map.seats||[]);
     setStaffAssignments(map.staff||[]);setAuditRows(map.audit||[]);
-    const firstError=results.find(x=>x.error);if(firstError)setError(firstError.error);
+    const failedRequests=results.filter(x=>x.error);if(failedRequests.length)setError(`Academy data is partially unavailable: ${failedRequests.map(x=>`${x.key}: ${x.error}`).join(' | ')}`);
     const inbound=await supabase.from('academy_guardian_links').select('*').eq('guardian_user_id',userId).order('created_at',{ascending:false}).limit(50);
     if(inbound.data?.length)setGuardianLinks(prev=>[...inbound.data,...prev.filter((x:any)=>!inbound.data.some((y:any)=>y.id===x.id))]);
   },[academyId,userId]);
