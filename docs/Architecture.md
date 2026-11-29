@@ -14,7 +14,7 @@ AthleteN is a multi-client athlete platform. Web and Android clients share ident
 - **Database:** PostgreSQL, Row Level Security, functions, migrations and Realtime.
 - **Private files:** Supabase Storage with access governed by authorization.
 - **Server APIs:** Netlify Functions for protected operations, AI, billing and external provider workflows.
-- **External services:** OpenAI and approved integrations; provider secrets remain server-side.
+- **External services:** Gemini and approved integrations; provider secrets remain server-side.
 
 ## Conceptual data flow
 
