@@ -173,6 +173,54 @@ BEGIN
 END
 $transfer_approve$;
 
+-- The trigger protects active Coach assignments even if a privileged server
+-- write bypasses RLS: duplicate active links and identity rewrites are rejected.
+RESET ROLE;
+DO $assignment_guard$
+DECLARE
+  v_blocked boolean := false;
+  v_active_link uuid;
+BEGIN
+  BEGIN
+    INSERT INTO public.coach_athlete_links(coach_user_id,athlete_user_id,academy_id,status)
+    VALUES('00000000-0000-0000-0000-000000000012',
+           '00000000-0000-0000-0000-000000000011',
+           '10000000-0000-0000-0000-000000000001','active');
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE '%Athlete already has an active Coach in this Academy%' THEN
+      v_blocked:=true;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'A second active Academy Coach assignment was not blocked';
+  END IF;
+
+  SELECT id INTO v_active_link FROM public.coach_athlete_links
+  WHERE academy_id='10000000-0000-0000-0000-000000000001'
+    AND athlete_user_id='00000000-0000-0000-0000-000000000011'
+    AND status='active';
+  v_blocked:=false;
+  BEGIN
+    UPDATE public.coach_athlete_links
+    SET coach_user_id='00000000-0000-0000-0000-000000000012'
+    WHERE id=v_active_link;
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE '%identity fields are immutable%' THEN
+      v_blocked:=true;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'Active Coach link identity fields were mutable';
+  END IF;
+END
+$assignment_guard$;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000013',false);
+
 -- Guardian invitations need guardian acceptance and athlete approval. Only
 -- explicitly selected scopes are returned, and the athlete can revoke afterwards.
 DO $guardian_create$
