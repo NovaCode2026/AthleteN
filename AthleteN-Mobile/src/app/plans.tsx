@@ -251,7 +251,7 @@ export default function PlansScreen() {
     <View style={s.productSection}>
       <Text style={s.sectionKicker}>PROFESSIONAL PRODUCTS</Text>
       <Text style={s.productTitle}>Coach & Academy</Text>
-      <Text style={s.meta}>Coach and Academy pricing is listed below. Purchase requires the matching existing verified account role.</Text>
+      <Text style={s.meta}>Coach and Academy are separate workspaces. If you do not have the required role, request a private Admin review directly here. After approval, your account can switch to the approved workspace; subscription activation remains a separate verified billing step.</Text>
       {(['coach','academy_admin'] as const).map((productRole) => {
         const p = productPlans[productRole];
         const owned = activeProducts.has(productRole === 'coach' ? 'coach' : 'academy');
@@ -272,11 +272,13 @@ export default function PlansScreen() {
           <View style={s.aiPill}><Text style={s.aiText}>{p.ai.toLocaleString('en-IN')} AI Coach requests per month</Text></View>
           {p.features.map((feature)=><View key={feature} style={s.feature}><Icon name="check" size={14} color={c.accentBright}/><Text style={s.featureText}>{feature}</Text></View>)}
           <Pressable
-            disabled={!!busyPlan || (isCurrent && owned) || !PAID_CHECKOUT_ENABLED}
+            disabled={!!busyPlan || (isCurrent && owned) || (isCurrent && !PAID_CHECKOUT_ENABLED)}
             style={[s.planButton, isCurrent && owned && s.planButtonActive, busyPlan ? s.planButtonBusy : null]}
-            onPress={() => void startCheckout(productRole === 'coach' ? 'coach' : 'academy')}
+            onPress={() => isCurrent
+              ? void startCheckout(productRole === 'coach' ? 'coach' : 'academy')
+              : router.push(productRole === 'coach' ? '/support?role=coach' : '/support?role=academy_admin')}
           >
-            <Text style={s.planButtonText}>{busyPlan === (productRole === 'coach' ? 'coach' : 'academy') ? 'VERIFYING…' : isCurrent && owned ? 'CURRENT PLAN' : !PAID_CHECKOUT_ENABLED ? 'PAID LAUNCH PENDING' : productRole === 'coach' ? 'VERIFY COACH & CONTINUE' : 'VERIFY ACADEMY & CONTINUE'}</Text>
+            <Text style={s.planButtonText}>{busyPlan === (productRole === 'coach' ? 'coach' : 'academy') ? 'VERIFYING…' : isCurrent && owned ? 'CURRENT PLAN' : !isCurrent ? 'REQUEST ROLE REVIEW' : !PAID_CHECKOUT_ENABLED ? 'PAID LAUNCH PENDING' : productRole === 'coach' ? 'VERIFY COACH & CONTINUE' : 'VERIFY ACADEMY & CONTINUE'}</Text>
           </Pressable>
         </View>;
       })}
