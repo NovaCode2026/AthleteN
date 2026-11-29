@@ -6,7 +6,7 @@ import {
   readAiBudgetConfig
 } from "../netlify/ai-budget.mjs";
 
-const lunaPricing = {
+const geminiPricing = {
   ATHLETEN_AI_PRICING_MODEL: "gemini-2.5-flash-lite",
   ATHLETEN_AI_INPUT_PRICE_PER_1M_TOKENS_PAISE: "1100",
   ATHLETEN_AI_OUTPUT_PRICE_PER_1M_TOKENS_PAISE: "4400"
@@ -23,11 +23,11 @@ test("uses versioned conservative defaults for the pinned Gemini Flash-Lite mode
 });
 
 test("fails closed when an alternate model has no exact matching prices", () => {
-  assert.equal(readAiBudgetConfig({ AI_MODEL: "gpt-6.1-sol" }), null);
+  assert.equal(readAiBudgetConfig({ AI_MODEL: "gemini-2.5-pro" }), null);
   assert.equal(readAiBudgetConfig({
     AI_MODEL: "gemini-2.5-flash-lite",
-    ...lunaPricing,
-    ATHLETEN_AI_PRICING_MODEL: "gpt-6.1-sol"
+    ...geminiPricing,
+    ATHLETEN_AI_PRICING_MODEL: "gemini-2.5-pro"
   }), null);
 });
 
@@ -45,7 +45,7 @@ test("requires both rates and an exact model ID for pricing overrides", () => {
 });
 
 test("defaults to Gemini Flash-Lite and ₹150 monthly budget with explicit reviewed override", () => {
-  const config = readAiBudgetConfig(lunaPricing);
+  const config = readAiBudgetConfig(geminiPricing);
   assert.ok(config);
   assert.equal(config.model, "gemini-2.5-flash-lite");
   assert.equal(config.inputPricePerMillionPaise, 1100);
@@ -56,11 +56,11 @@ test("defaults to Gemini Flash-Lite and ₹150 monthly budget with explicit revi
 
 test("rejects unsafe budget and output token values", () => {
   assert.equal(readAiBudgetConfig({
-    ...lunaPricing,
+    ...geminiPricing,
     ATHLETEN_AI_MONTHLY_BUDGET_PAISE: "0"
   }), null);
   assert.equal(readAiBudgetConfig({
-    ...lunaPricing,
+    ...geminiPricing,
     ATHLETEN_AI_MAX_OUTPUT_TOKENS: "1501"
   }), null);
 });
