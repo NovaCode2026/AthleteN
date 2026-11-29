@@ -8,6 +8,7 @@ on:
       - "supabase/migrations/*_academy_management_suite.sql"
       - "supabase/migrations/*_harden_academy_coach_attendance_audit.sql"
       - "supabase/migrations/*_harden_academy_active_coach_assignment.sql"
+      - "supabase/migrations/*_harden_profile_relationship_authority.sql"
       - "supabase/migrations/*_platform_admin_control_centre.sql"
       - "tests/platform-admin-control-centre.test.mjs"
       - "tests/sql/platform-admin-control-centre-*.sql"
@@ -25,6 +26,7 @@ on:
       - "supabase/migrations/*_academy_management_suite.sql"
       - "supabase/migrations/*_harden_academy_coach_attendance_audit.sql"
       - "supabase/migrations/*_harden_academy_active_coach_assignment.sql"
+      - "supabase/migrations/*_harden_profile_relationship_authority.sql"
       - "supabase/migrations/*_platform_admin_control_centre.sql"
       - "tests/platform-admin-control-centre.test.mjs"
       - "tests/sql/platform-admin-control-centre-*.sql"
@@ -84,10 +86,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d athleten_security_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_harden_team_finance_and_checkout_eligibility.sql' -print -quit)
+      - name: Apply profile relationship authority migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d athleten_security_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261129155210_harden_profile_relationship_authority.sql
       - name: Run DOB, guardian, Coach and Academy authorization assertions
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d athleten_security_test -v ON_ERROR_STOP=1 -f tests/sql/security-authorization-integration.sql
+      - name: Verify profile relationship spoofing cannot grant Academy access
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d athleten_security_test -v ON_ERROR_STOP=1 -f tests/sql/profile-relationship-authority-assertions.sql
       - name: Create isolated messaging reactions database
         env:
           PGPASSWORD: postgres
