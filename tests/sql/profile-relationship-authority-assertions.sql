@@ -64,6 +64,9 @@ BEGIN
   IF public.can_view_athlete('00000000-0000-0000-0000-000000000006') THEN
     RAISE EXCEPTION 'Coach gained Academy athlete access from profiles.academy_id alone';
   END IF;
+  IF private.user_can_manage_athlete('00000000-0000-0000-0000-000000000006') THEN
+    RAISE EXCEPTION 'Coach gained athlete management access from profiles.academy_id alone';
+  END IF;
   SELECT count(*) INTO visible_count FROM public.hydration_logs
    WHERE user_id='00000000-0000-0000-0000-000000000006';
   IF visible_count <> 0 THEN
@@ -103,6 +106,9 @@ BEGIN
   IF NOT public.can_view_athlete('00000000-0000-0000-0000-000000000006') THEN
     RAISE EXCEPTION 'Active Academy Coach could not view an active Academy athlete';
   END IF;
+  IF NOT private.user_can_manage_athlete('00000000-0000-0000-0000-000000000006') THEN
+    RAISE EXCEPTION 'Active Academy Coach could not manage an active Academy athlete';
+  END IF;
   SELECT count(*) INTO visible_count FROM public.hydration_logs
    WHERE user_id='00000000-0000-0000-0000-000000000006';
   IF visible_count <> 1 THEN
@@ -136,6 +142,9 @@ DO $membership_revocation$
 BEGIN
   IF public.can_view_athlete('00000000-0000-0000-0000-000000000006') THEN
     RAISE EXCEPTION 'Suspended Academy athlete membership retained Coach data access';
+  END IF;
+  IF private.user_can_manage_athlete('00000000-0000-0000-0000-000000000006') THEN
+    RAISE EXCEPTION 'Suspended Academy athlete membership retained Coach management access';
   END IF;
 END
 $membership_revocation$;
