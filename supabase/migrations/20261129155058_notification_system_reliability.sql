@@ -547,7 +547,7 @@ BEGIN
           ticket_status = coalesce(v_ticket->>'status', 'error'),
           ticket_error_code = v_error_code,
           ticket_error_message = left(v_error_message, 500),
-          next_attempt_at = now() + interval '1 minute',
+          next_attempt_at = now() + make_interval(secs => v_delay_seconds),
           updated_at = now()
       WHERE id = v_attempt.id;
 
