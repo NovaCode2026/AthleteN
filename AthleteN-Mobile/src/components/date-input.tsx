@@ -32,7 +32,6 @@ export default function DateInput({ value, onChangeText, ...props }: Props) {
     const formatted = formatDigits(raw);
     setDraft(formatted);
     const iso = parseDate(formatted);
-    if (iso) onChangeText(iso);
-    else if (!formatted.replace(/\D/g, '')) onChangeText('');
+    onChangeText(iso);
   }} onBlur={() => { setDraft(''); props.onBlur?.(); }} placeholder={props.placeholder || 'DD-MM-YYYY'} autoCorrect={false} />;
 }
