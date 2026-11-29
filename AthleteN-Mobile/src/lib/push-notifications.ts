@@ -132,7 +132,8 @@ export async function unregisterPushNotifications(userId: string) {
   // Invalidate any registration request that has not completed yet. A later
   // sign-in/registration supersedes this cleanup if it starts while token
   // discovery is still in flight.
-  const generation = ++pushRegistrationGeneration;
+  pushRegistrationGeneration += 1;
+  const generation = pushRegistrationGeneration;
 
   let token = registeredPushUserId === userId ? registeredPushToken : null;
   if (!token && Device.isDevice) {
