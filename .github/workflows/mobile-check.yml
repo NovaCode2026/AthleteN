@@ -3,7 +3,7 @@ name: AthleteN Mobile Check
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feat/rewarded-ads-rewards-centre-20261124]
     paths:
       - "AthleteN-Mobile/**"
       - ".github/workflows/mobile-check.yml"

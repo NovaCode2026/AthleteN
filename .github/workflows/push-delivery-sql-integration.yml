@@ -1,6 +1,13 @@
 name: Push Delivery SQL Integration
 
 on:
+  push:
+    branches: [feat/rewarded-ads-rewards-centre-20261124]
+    paths:
+      - "supabase/migrations/*_expo_push_ticket_and_receipt_tracking.sql"
+      - "tests/sql/push-delivery-integration.sql"
+      - "tests/sql/push-delivery-assertions.sql"
+      - ".github/workflows/push-delivery-sql-integration.yml"
   pull_request:
     branches: [main]
     paths:

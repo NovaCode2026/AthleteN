@@ -1,6 +1,14 @@
 name: Messaging Lifecycle SQL Integration
 
 on:
+  push:
+    branches: [feat/rewarded-ads-rewards-centre-20261124]
+    paths:
+      - "supabase/migrations/*_messaging_lifecycle_and_disappearing_messages.sql"
+      - "supabase/migrations/*_private_saved_messages.sql"
+      - "tests/sql/messaging-lifecycle-integration.sql"
+      - "tests/sql/messaging-lifecycle-assertions.sql"
+      - ".github/workflows/messaging-lifecycle-sql-integration.yml"
   pull_request:
     branches: [main]
     paths:

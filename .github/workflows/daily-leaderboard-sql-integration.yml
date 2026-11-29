@@ -1,6 +1,12 @@
 name: Daily Leaderboard SQL Integration
 
 on:
+  push:
+    branches: [feat/rewarded-ads-rewards-centre-20261124]
+    paths:
+      - "supabase/migrations/*_daily_athlete_leaderboard.sql"
+      - "tests/sql/daily-leaderboard-migration-integration.sql"
+      - ".github/workflows/daily-leaderboard-sql-integration.yml"
   pull_request:
     branches: [main]
     paths:

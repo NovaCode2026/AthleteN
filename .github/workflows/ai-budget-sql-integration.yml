@@ -1,6 +1,14 @@
 name: AI Budget and Reward Ledger SQL Integration
 
 on:
+  push:
+    branches: [feat/rewarded-ads-rewards-centre-20261124]
+    paths:
+      - "supabase/migrations/**"
+      - "netlify/ai-budget.mjs"
+      - "tests/sql/ai-budget-ledger-integration.sql"
+      - "tests/sql/rewarded-ad-ledger-integration.sql"
+      - ".github/workflows/ai-budget-sql-integration.yml"
   pull_request:
     branches: [main]
     paths:

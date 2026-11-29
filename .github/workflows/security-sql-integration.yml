@@ -1,6 +1,19 @@
 name: Security SQL Draft Integration
 
 on:
+  push:
+    branches: [feat/rewarded-ads-rewards-centre-20261124]
+    paths:
+      - "supabase/security/**"
+      - "supabase/migrations/*_academy_management_suite.sql"
+      - "supabase/migrations/*_platform_admin_control_centre.sql"
+      - "tests/platform-admin-control-centre.test.mjs"
+      - "tests/sql/platform-admin-control-centre-*.sql"
+      - "tests/sql/**"
+      - "tests/academy-management-suite.test.mjs"
+      - "docs/MIGRATION_HISTORY_DRIFT_2026-11-13.md"
+      - "docs/PRODUCTION_READINESS_GATE_2026-11-12.md"
+      - ".github/workflows/security-sql-integration.yml"
   pull_request:
     branches: [main]
     paths:

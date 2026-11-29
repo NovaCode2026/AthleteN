@@ -1,6 +1,15 @@
 name: Notification System SQL Integration
 
 on:
+  push:
+    branches: [feat/rewarded-ads-rewards-centre-20261124]
+    paths:
+      - "supabase/migrations/*_expo_push_ticket_and_receipt_tracking.sql"
+      - "supabase/migrations/*_group_conversation_push_notifications.sql"
+      - "supabase/migrations/*_notification_system_reliability.sql"
+      - "tests/sql/notification-system-integration.sql"
+      - "tests/sql/notification-system-assertions.sql"
+      - ".github/workflows/notification-system-sql-integration.yml"
   pull_request:
     branches: [main]
     paths:

@@ -1,6 +1,13 @@
 name: Messaging Reactions SQL Integration
 
 on:
+  push:
+    branches: [feat/rewarded-ads-rewards-centre-20261124]
+    paths:
+      - "supabase/migrations/*_message_reactions.sql"
+      - "tests/sql/message-reactions-integration.sql"
+      - "tests/sql/message-reactions-assertions.sql"
+      - ".github/workflows/message-reactions-sql-integration.yml"
   pull_request:
     branches: [main]
     paths:
