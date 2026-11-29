@@ -17,7 +17,7 @@ test("parent approval email sends use an atomic per-athlete service-only cooldow
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.claim_parent_approval_email_send\(uuid\)[\s\S]*?TO service_role/i);
   assert.match(edgeFunction, /claim_parent_approval_email_send/);
   assert.match(edgeFunction, /if \(!sendClaim\)/);
-  assert.match(edgeFunction, /wait five minutes/);
+  assert.match(edgeFunction, /wait five minutes/i);
   assert.match(sql, /A second parent approval email send bypassed the cooldown/);
   assert.match(sql, /Authenticated user can invoke the service-only parent email limiter/);
   assert.match(workflow, /parent-approval-email-rate-limit-integration\.sql/);
