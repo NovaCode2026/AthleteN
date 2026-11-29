@@ -34,10 +34,16 @@ BEGIN
         AND m.user_id=p_coach_user_id
         AND m.role='coach' AND m.status='active'
     )
-    OR private.user_is_approved_academy_admin(p_academy_id)
-       AND p_coach_user_id = (
-         SELECT a.owner_user_id FROM public.academies a WHERE a.id=p_academy_id
-       )
+    OR EXISTS (
+      SELECT 1 FROM public.academy_memberships m
+      WHERE m.academy_id=p_academy_id
+        AND m.user_id=p_coach_user_id
+        AND m.role='academy_admin' AND m.status='active'
+    )
+    OR EXISTS (
+      SELECT 1 FROM public.academies a
+      WHERE a.id=p_academy_id AND a.owner_user_id=p_coach_user_id
+    )
   ) THEN
     RAISE EXCEPTION 'Target must be an active Academy Coach or the Academy Admin acting as Coach';
   END IF;
