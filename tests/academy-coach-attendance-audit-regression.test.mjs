@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { readMigration } from "./helpers/read-migration.mjs";
 
 const migration = readMigration("harden_academy_coach_attendance_audit");
+const workflow = readFileSync(new URL("../.github/workflows/security-sql-integration.yml", import.meta.url), "utf8");
+const assertions = readFileSync(new URL("./sql/academy-management-suite-assertions.sql", import.meta.url), "utf8");
 
 test("coach attendance audit attribution is server-stamped, never client-trusted", () => {
   assert.match(migration, /NEW\.recorded_by := v_actor/);
@@ -28,4 +31,13 @@ test("record id and creation timestamp are immutable and update timestamp is ser
 test("trusted server maintenance without auth context is allowed without overwriting attribution", () => {
   assert.match(migration, /IF v_actor IS NULL THEN/);
   assert.match(migration, /RETURN NEW/);
+});
+
+test("attendance audit guard is exercised by PostgreSQL security integration", () => {
+  assert.match(workflow, /harden_academy_coach_attendance_audit\.sql/);
+  assert.match(workflow, /academy-coach-attendance-audit-regression\.test\.mjs/);
+  assert.match(assertions, /Attendance insert trusted client-supplied recorded_by/);
+  assert.match(assertions, /Attendance update trusted client-supplied recorded_by/);
+  assert.match(assertions, /Coach was able to change attendance record identity/);
+  assert.match(assertions, /Academy manager attendance write attribution was not server-stamped/);
 });
