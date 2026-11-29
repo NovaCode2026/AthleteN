@@ -1,9 +1,7 @@
 -- AthleteN Platform Admin Control Centre.
 -- Additive candidate migration: do not apply to production until migration
 -- history is reconciled and the complete chain is replayed in isolated staging.
-
-begin;
-
+-- Transaction boundary is owned by the migration runner.
 create table if not exists public.platform_admin_assignments (
   admin_user_id uuid primary key references auth.users(id) on delete cascade,
   permission_role text not null check (permission_role in ('support','verification','finance','operations')),
