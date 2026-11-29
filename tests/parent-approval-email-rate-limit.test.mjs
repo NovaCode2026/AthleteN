@@ -10,7 +10,7 @@ test("parent approval email sends use an atomic per-athlete service-only cooldow
   const sql = read("../tests/sql/parent-approval-email-rate-limit-integration.sql");
   const workflow = read("../.github/workflows/security-sql-integration.yml");
 
-  assert.match(migration, /PRIMARY KEY \(user_id\)/);
+  assert.match(migration, /user_id uuid PRIMARY KEY/);
   assert.match(migration, /next_allowed_at <= v_now/);
   assert.match(migration, /interval '5 minutes'/);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.claim_parent_approval_email_send\(uuid\)[\s\S]*?FROM PUBLIC, anon, authenticated/i);
