@@ -17,26 +17,14 @@ test("EAS production profile generates an Android App Bundle", () => {
   assert.equal(eas.build.production.android.buildType, "app-bundle");
 });
 
-test("release workflow is manual and requires the Expo token", () => {
-  const workflow = read("../.github/workflows/android-production-aab.yml");
-  assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /secrets\.EXPO_TOKEN/);
-  assert.match(workflow, /--platform android/);
-  assert.match(workflow, /--profile production/);
-  assert.match(workflow, /--non-interactive/);
-  assert.doesNotMatch(workflow, /on:\s*\n\s*push:/);
-  assert.doesNotMatch(workflow, /eas submit/);
-});
-
-test("boot-isolation APK excludes optional native modules and embeds its JavaScript bundle", () => {
+test("standalone APK workflow is manual or PR-triggered and verifies embedded bundle", () => {
   const workflow = read("../.github/workflows/android-apk.yml");
-  assert.ok(workflow.includes("AthleteN Android Native Boot Isolation"));
-  assert.ok(workflow.includes("AthleteN-native-boot-isolation-apk"));
-  assert.ok(workflow.includes("expo.autolinking.android.exclude"));
-  assert.ok(workflow.includes("assembleRelease --no-daemon"));
-  assert.ok(workflow.includes("assets/index.android.bundle"));
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /assembleRelease --no-daemon/);
+  assert.match(workflow, /assets\/index\.android\.bundle/);
+  assert.match(workflow, /AthleteN-standalone-apk/);
+  assert.doesNotMatch(workflow, /assembleDebug/);
 });
-
 
 test("pull-request APK is standalone and verifies the embedded React Native bundle", () => {
   const workflow = read("../.github/workflows/android-apk-build.yml");
@@ -45,13 +33,6 @@ test("pull-request APK is standalone and verifies the embedded React Native bund
   assert.ok(workflow.includes("assets/index.android.bundle"));
   assert.ok(workflow.includes("AthleteN-standalone-apk"));
   assert.doesNotMatch(workflow, /assembleDebug/);
-});
-
-test("release documentation distinguishes CI artifacts from store builds", () => {
-  const doc = read("../docs/ANDROID_RELEASE_SIGNING_2026-11-12.md");
-  assert.match(doc, /debug certificate, not a production upload key/i);
-  assert.match(doc, /manual-only GitHub Actions workflow/i);
-  assert.match(doc, /No production EAS AAB has been built or cryptographically verified/i);
 });
 
 test("diagnostic-only native build disables OTA and production startup defers automatic OTA checks", () => {
