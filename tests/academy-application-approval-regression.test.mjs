@@ -19,6 +19,9 @@ test('only Academy Admin may accept/reject and acceptance activates membership',
   assert.match(sql,/p_decision NOT IN \('accepted','rejected'\)/);
   assert.match(sql,/INSERT INTO public\.academy_memberships/);
   assert.match(sql,/UPDATE public\.profiles SET academy_id=v_req\.academy_id/);
+  assert.match(sql,/FOR UPDATE/);
+  assert.match(sql,/Athlete is already linked to another active Academy/);
+  assert.match(sql,/Already linked to an active Academy/);
   assert.match(sql,/reviewed_by=v_user,reviewed_at=now/);
 });
 
