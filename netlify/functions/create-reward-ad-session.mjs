@@ -90,31 +90,23 @@ export default async function handler(request) {
     return json("Adult age eligibility could not be verified. Rewarded ads are unavailable.", 403);
   }
 
-  const windowStart = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { count, error: rateLimitError } = await admin.from("reward_ad_sessions")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", data.user.id)
-    .gte("created_at", windowStart);
-  if (rateLimitError) {
-    console.error("Reward ad session rate check failed:", rateLimitError);
-    return json("Unable to prepare a rewarded ad. Please try again later.", 503);
-  }
-  if ((count || 0) >= 5) return json("Too many ad sessions were requested. Try again later.", 429);
-
   const customData = randomBytes(32).toString("base64url");
   const customDataHash = createHash("sha256").update(customData).digest("hex");
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
 
-  const { error: insertError } = await admin.from("reward_ad_sessions").insert({
-    user_id: data.user.id,
-    provider: "admob",
-    custom_data_hash: customDataHash,
-    expires_at: expiresAt
+  // The database serializes each user's session claims and enforces the hourly
+  // cap in the same transaction as the insert. Do not split this into a count
+  // query plus insert: concurrent requests could otherwise exceed the limit.
+  const { data: sessionId, error: sessionError } = await admin.rpc("create_reward_ad_session", {
+    p_user_id: data.user.id,
+    p_custom_data_hash: customDataHash,
+    p_expires_at: expiresAt
   });
-  if (insertError) {
-    console.error("Reward ad session creation failed:", insertError);
+  if (sessionError) {
+    console.error("Reward ad session creation failed:", sessionError);
     return json("Unable to prepare a rewarded ad. Please try again later.", 503);
   }
+  if (!sessionId) return json("Too many ad sessions were requested. Try again later.", 429);
 
   return Response.json({
     provider: "admob",
