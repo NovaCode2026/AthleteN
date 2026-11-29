@@ -30,3 +30,11 @@ test("AI Coach context excludes sensitive health/weight fields and adds safe ath
   assert.match(endpoint, /dangerous weight-cutting, dehydration/);
   assert.match(endpoint, /qualified healthcare professional/);
 });
+
+test("AI Coach accepts bounded conversation history and sends it in order", () => {
+  assert.match(endpoint, /rawHistory\.length > 10/);
+  assert.match(endpoint, /message\.role\)/);
+  assert.match(endpoint, /message\.content\.length > 2000/);
+  assert.match(endpoint, /\.\.\.history/);
+  assert.match(endpoint, /Current athlete request:/);
+});
