@@ -7,6 +7,7 @@ on:
       - "supabase/security/**"
       - "supabase/migrations/*_academy_management_suite.sql"
       - "supabase/migrations/*_harden_academy_coach_attendance_audit.sql"
+      - "supabase/migrations/*_harden_academy_active_coach_assignment.sql"
       - "supabase/migrations/*_platform_admin_control_centre.sql"
       - "tests/platform-admin-control-centre.test.mjs"
       - "tests/sql/platform-admin-control-centre-*.sql"
@@ -138,6 +139,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d athleten_academy_suite_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_harden_academy_coach_attendance_audit.sql' -print -quit)
+      - name: Apply Academy active Coach assignment guard
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d athleten_academy_suite_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_harden_academy_active_coach_assignment.sql' -print -quit)
       - name: Verify Academy fees, Coach ops, transfer consent, guardian scope, seats and audit
         env:
           PGPASSWORD: postgres
