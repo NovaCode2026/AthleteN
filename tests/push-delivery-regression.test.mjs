@@ -104,3 +104,13 @@ test("push retry workers and receipt ledgers are restricted to service role", ()
   assert.match(reliability, /GRANT EXECUTE ON FUNCTION public.run_push_delivery_cycle/i);
   assert.match(reliability, /REVOKE ALL ON FUNCTION public.run_push_delivery_cycle/i);
 });
+
+test("Expo ticket reconciliation uses bounded exponential retry delay", () => {
+  const start = reliability.indexOf("CREATE OR REPLACE FUNCTION public.process_expo_push_ticket_responses");
+  const end = reliability.indexOf("-- Bounded exponential retry", start);
+  const ticketProcessor = reliability.slice(start, end);
+  assert.match(ticketProcessor, /p\.send_attempt_count/);
+  assert.match(ticketProcessor, /v_delay_seconds := least\(\(60 \* power\(2, greatest\(v_attempt\.send_attempt_count - 1, 0\)\)::integer, 1800\)/);
+  assert.match(ticketProcessor, /next_attempt_at = now\(\) \+ make_interval\(secs => v_delay_seconds\)/);
+  assert.doesNotMatch(ticketProcessor, /next_attempt_at = now\(\) \+ interval '1 minute'/);
+});
