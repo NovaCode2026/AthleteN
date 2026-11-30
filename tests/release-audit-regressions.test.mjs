@@ -45,3 +45,11 @@ test("edited release CSS files have balanced braces", async () => {
     assert.equal(depth, 0, `unclosed CSS block in ${path}`);
   }
 });
+
+test("admin panel typography keeps labels at a readable minimum", async () => {
+  for (const path of ["src/components/admin/AdminControlCenter.css", "src/components/admin/PlatformAdminExtensions.css"]) {
+    const source = await readFile(path, "utf8");
+    const sizes = [...source.matchAll(/font-size:\\s*(\\d+(?:\\.\\d+)?)(px|rem|em)/g)].map(m => Number(m[1]) * (m[2] === "px" ? 1 : 16));
+    assert.ok(sizes.every(size => size >= 10), `sub-10px admin text remains in ${path}`);
+  }
+});
