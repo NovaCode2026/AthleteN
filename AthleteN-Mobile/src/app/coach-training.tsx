@@ -11,7 +11,7 @@ type Group={id:string;name:string;focus_area?:string|null;recurrence_days:string
 type Session={id:string;group_id:string;session_date:string;start_time?:string|null;title:string;status:string;training_type?:string|null;locked?:boolean};
 
 export default function CoachTraining(){
- const {profile}=useAuth();
+ const {profile,syncVersion}=useAuth();
  const [athletes,setAthletes]=useState<Athlete[]>([]);
  const [groups,setGroups]=useState<Group[]>([]);
  const [sessions,setSessions]=useState<Session[]>([]);
@@ -40,7 +40,7 @@ export default function CoachTraining(){
    const s=await supabase.from('training_group_sessions').select('id,group_id,session_date,start_time,title,status,training_type,venue,notes,locked').in('group_id',gids).order('session_date',{ascending:false}).limit(100);
    setSessions((s.data||[]) as Session[]);
   } else setSessions([]);
- },[profile?.user_id]);
+ },[profile?.user_id,syncVersion]);
 
  useEffect(()=>{void load()},[load]);
 
