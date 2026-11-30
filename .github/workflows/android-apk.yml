@@ -85,8 +85,8 @@ jobs:
           PY
       - name: Generate native Android project
         run: npx expo prebuild --platform android --clean --no-install
-      - name: Build standalone release APK with real AthleteN entry point
-        run: cd android && ./gradlew assembleRelease --no-daemon -x lintVitalAnalyzeRelease
+      - name: Build standalone release APK with bounded Gradle memory and workers
+        run: cd android && ./gradlew assembleRelease --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" -x lintVitalAnalyzeRelease
       - name: Verify APK contains embedded app bundle
         run: |
           APK="android/app/build/outputs/apk/release/app-release.apk"
