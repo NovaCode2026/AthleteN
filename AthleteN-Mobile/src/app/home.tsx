@@ -39,6 +39,7 @@ export default function HomeScreen(){
   let nextGroupSessions:any[]=[];
   if(profile?.role==='athlete'){
    const membership=await supabase.from('training_group_members').select('group_id').eq('athlete_user_id',uid).eq('status','active');
+   const todayKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
    const linkedGroupIds=[...new Set((membership.data||[]).map((row:any)=>String(row.group_id)))];
    if(linkedGroupIds.length){
     const groupsResult=await supabase.from('training_groups').select('id,name,academy_id').in('id',linkedGroupIds);
@@ -49,7 +50,7 @@ export default function HomeScreen(){
     const preferredGroups=academyGroups.length?academyGroups:visibleGroups.filter((row:any)=>!row.academy_id);
     const preferredIds=preferredGroups.map((row:any)=>String(row.id));
     if(preferredIds.length){
-     const sessionsResult=await supabase.from('training_group_sessions').select('id,group_id,session_date,start_time,title,status,venue').in('group_id',preferredIds).gte('session_date',new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(now)).neq('status','cancelled').order('session_date',{ascending:true}).order('start_time',{ascending:true}).limit(6);
+     const sessionsResult=await supabase.from('training_group_sessions').select('id,group_id,session_date,start_time,title,status,venue').in('group_id',preferredIds).gte('session_date',todayKey).neq('status','cancelled').order('session_date',{ascending:true}).order('start_time',{ascending:true}).limit(6);
      const groupNames=new Map(preferredGroups.map((row:any)=>[String(row.id),row.name]));
      nextGroupSessions=(sessionsResult.data||[]).map((row:any)=>({...row,group_name:groupNames.get(String(row.group_id))||'Coach training'}));
     }
