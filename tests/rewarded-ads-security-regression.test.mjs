@@ -138,7 +138,8 @@ test("mobile Rewards Centre shows wallet history and clearly discloses that ads 
   assert.match(mobileRewards, /REWARD HISTORY/);
   assert.match(mobileRewards, /Rewarded ads are not live yet/);
   assert.match(mobileRewards, /Your existing AthleteN access is not affected/);
-  assert.match(mobileExplore, /router\.push\('\/rewards'\)/);
+  assert.match(mobileExplore, /title: 'Rewards Centre'[^\n]+route: '\/rewards'/);
+  assert.match(mobileExplore, /router\.push\(item\.route as never\)/);
 });
 
 test("hourly rewarded-ad session cap is checked and inserted atomically by a service-only RPC", () => {
