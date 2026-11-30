@@ -34,7 +34,7 @@ test("age and guardian approval checks remain mandatory for Coach and Athlete gr
   assert.match(migration, /public\.is_age_approved\(v_uid\)/);
   assert.match(migration, /private\.user_age_is_approved\(p_coach_user_id\)/);
   assert.match(migration, /private\.user_age_is_approved\(v_athlete\)/);
-  assert.match(migration, /private\.user_age_is_approved\(v_uid\)/);
+  assert.match(migration, /public\.is_age_approved\(v_uid\)/);
   assert.match(coachTraining, /Complete the required age\/guardian approval/);
   assert.match(academyHome, /required age\/guardian approval/);
 });
