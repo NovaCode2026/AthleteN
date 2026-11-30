@@ -27,6 +27,7 @@ CREATE TABLE public.tournaments(
   user_id uuid NOT NULL,
   coach_user_id uuid
 );
+GRANT SELECT ON public.profiles, public.academies, public.academy_memberships TO authenticated;
 ALTER TABLE public.tournaments ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Academy staff can view academy competitions"
 ON public.tournaments FOR SELECT TO authenticated
