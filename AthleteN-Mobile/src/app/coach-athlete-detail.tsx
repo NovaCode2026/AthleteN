@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
 
 export default function CoachAthleteDetail() {
   const { athleteId } = useLocalSearchParams<{ athleteId?: string }>();
-  const { profile } = useAuth();
+  const { profile, syncVersion } = useAuth();
   const router = useRouter();
   const [athlete, setAthlete] = useState<any>(null);
   const [sessions, setSessions] = useState<any[]>([]);
@@ -28,7 +28,7 @@ export default function CoachAthleteDetail() {
     setSessions(s.data || []);
     setMatches(m.data || []);
     setMedals(md.data || []);
-  }, [profile?.user_id, athleteId]);
+  }, [profile?.user_id, athleteId, syncVersion]);
 
   useEffect(() => { void load(); }, [load]);
 
