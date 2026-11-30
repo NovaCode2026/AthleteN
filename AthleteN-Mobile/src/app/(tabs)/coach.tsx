@@ -57,7 +57,7 @@ function TrainingChart({ points }: { points: DayPoint[] }) {
 }
 
 export default function Coach() {
-  const { profile } = useAuth();
+  const { profile, syncVersion } = useAuth();
   const router = useRouter();
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [events, setEvents] = useState(0);
@@ -117,7 +117,7 @@ export default function Coach() {
       const signed = await supabase.storage.from('avatars').createSignedUrl(String(profile.profile_image_path), 3600);
       setAvatar(signed.data?.signedUrl || null);
     } else setAvatar(null);
-  }, [profile?.user_id, profile?.profile_image_path]);
+  }, [profile?.user_id, profile?.profile_image_path, syncVersion]);
 
   const refresh=async()=>{setRefreshing(true);try{await load()}finally{setRefreshing(false)}};
 
