@@ -50,7 +50,8 @@ test("poster URLs are not accepted as registration links without registration co
 
 test("generic source URLs are not promoted to registration links", () => {
   assert.match(backend, /registrationContext = text\.match/);
-  assert.doesNotMatch(backend, /text\.match\(\/https\?:\\\/\\\/\[\^\\s\)\]\+\/i\)/);
+  assert.match(backend, /\(\?:registration\|register\|entry\|entries\|application\|apply\|form\)[^.;\|\]{0,260}\(https\?:\\\/\\\/\[\^\\s\)\]\+\|www\.[^\\s\)\]\+\)/i);
+  assert.match(backend, /const registrationLink = registrationContext\?\.\[1\] \|\| ""/);
 });
 
 test("reporting/check-in dates cannot silently become tournament dates", () => {
