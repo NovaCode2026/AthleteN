@@ -161,7 +161,45 @@ VALUES ('00000000-0000-0000-0000-000000000012','Kyorugi Group',true);
 INSERT INTO public.training_group_members(group_id,athlete_user_id,status)
 SELECT id,'00000000-0000-0000-0000-000000000011','active'
 FROM public.training_groups WHERE name='Kyorugi Group';
-GRANT SELECT ON public.training_groups,public.training_group_members TO authenticated;
+CREATE OR REPLACE FUNCTION private.is_training_group_coach(p_group_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
+AS $function$
+  SELECT EXISTS(SELECT 1 FROM public.training_groups g WHERE g.id=p_group_id AND g.coach_user_id=auth.uid());
+$function$;
+CREATE OR REPLACE FUNCTION private.is_active_training_group_member(p_group_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
+AS $function$
+  SELECT EXISTS(SELECT 1 FROM public.training_group_members m WHERE m.group_id=p_group_id AND m.athlete_user_id=auth.uid() AND m.status='active');
+$function$;
+
+ALTER TABLE public.training_groups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.training_group_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.training_group_sessions ENABLE ROW LEVEL SECURITY;
+CREATE POLICY test_training_groups_read ON public.training_groups
+  FOR SELECT TO authenticated
+  USING (coach_user_id=auth.uid() OR private.is_active_training_group_member(id));
+CREATE POLICY test_training_groups_coach_write ON public.training_groups
+  FOR ALL TO authenticated
+  USING (coach_user_id=auth.uid())
+  WITH CHECK (coach_user_id=auth.uid());
+CREATE POLICY test_training_group_members_read ON public.training_group_members
+  FOR SELECT TO authenticated
+  USING (athlete_user_id=auth.uid() OR private.is_training_group_coach(group_id));
+CREATE POLICY test_training_group_members_coach_write ON public.training_group_members
+  FOR ALL TO authenticated
+  USING (private.is_training_group_coach(group_id))
+  WITH CHECK (private.is_training_group_coach(group_id));
+CREATE POLICY test_training_group_sessions_read ON public.training_group_sessions
+  FOR SELECT TO authenticated
+  USING (private.is_training_group_coach(group_id) OR private.is_active_training_group_member(group_id));
+CREATE POLICY test_training_group_sessions_coach_write ON public.training_group_sessions
+  FOR ALL TO authenticated
+  USING (private.is_training_group_coach(group_id))
+  WITH CHECK (private.is_training_group_coach(group_id));
+
+GRANT EXECUTE ON FUNCTION private.is_training_group_coach(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.is_active_training_group_member(uuid) TO authenticated;
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.training_groups,public.training_group_members,public.training_group_sessions TO authenticated;
 
 INSERT INTO public.attendance_records(user_id,academy_id,status,attended_at)
 VALUES ('00000000-0000-0000-0000-000000000011',
