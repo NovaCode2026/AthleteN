@@ -12,3 +12,10 @@ test("Messaging clears account-specific state and invalidates in-flight requests
   assert.match(source,/const isCurrent=\(\)=>currentUserRef\.current===ownerUserId&&conversationLoadRequest\.current===requestId/);
   assert.match(source,/if\(!isCurrent\(\)\)return/);
 });
+
+test("Web Messaging updates username and account code through the server identity RPC",()=>{
+  const saveBlock=source.slice(source.indexOf("async function saveUsername"),source.indexOf("async function loadConversations"));
+  assert.match(saveBlock,/supabase\.rpc\("set_my_username"/);
+  assert.doesNotMatch(saveBlock,/\.from\("profiles"\)\.update\(\{username/);
+  assert.match(saveBlock,/setAccountCode\(saved\)/);
+});
