@@ -6,7 +6,7 @@ CREATE TABLE public.coach_athlete_links (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   coach_user_id uuid NOT NULL REFERENCES auth.users(id),
   athlete_user_id uuid NOT NULL REFERENCES auth.users(id),
-  academy_id uuid NOT NULL REFERENCES public.academies(id),
+  academy_id uuid REFERENCES public.academies(id) ON DELETE SET NULL,
   status text NOT NULL CHECK (status IN ('pending','active','suspended','ended')),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -19,7 +19,12 @@ CREATE TABLE public.training_groups (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   coach_user_id uuid NOT NULL REFERENCES auth.users(id),
   name text NOT NULL,
-  active boolean NOT NULL DEFAULT true
+  focus_area text,
+  recurrence_days text[] NOT NULL DEFAULT '{}',
+  start_time time,
+  duration_minutes integer NOT NULL DEFAULT 90,
+  active boolean NOT NULL DEFAULT true,
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE public.training_group_members (
@@ -30,6 +35,46 @@ CREATE TABLE public.training_group_members (
   UNIQUE(group_id,athlete_user_id)
 );
 
+ALTER TABLE public.profiles ADD COLUMN coach_user_id uuid REFERENCES auth.users(id);
+CREATE TABLE public.training_group_sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  group_id uuid NOT NULL REFERENCES public.training_groups(id) ON DELETE CASCADE,
+  session_date date NOT NULL,
+  start_time time,
+  title text NOT NULL,
+  status text NOT NULL DEFAULT 'scheduled',
+  training_type text,
+  venue text,
+  notes text,
+  locked boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.training_group_attendance (
+  session_id uuid NOT NULL REFERENCES public.training_group_sessions(id) ON DELETE CASCADE,
+  athlete_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  status text NOT NULL DEFAULT 'present',
+  marked_at timestamptz NOT NULL DEFAULT now(),
+  note text,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(session_id,athlete_user_id)
+);
+CREATE TABLE public.test_age_approval_flags (
+  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  approved boolean NOT NULL
+);
+CREATE OR REPLACE FUNCTION public.is_age_approved(p_user_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
+AS $function$
+  SELECT coalesce((SELECT f.approved FROM public.test_age_approval_flags f WHERE f.user_id=p_user_id),false);
+$function$;
+CREATE OR REPLACE FUNCTION private.user_age_is_approved(p_user_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
+AS $function$
+  SELECT public.is_age_approved(p_user_id);
+$function$;
+GRANT EXECUTE ON FUNCTION public.is_age_approved(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.user_age_is_approved(uuid) TO authenticated;
 CREATE TABLE public.calendar_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES auth.users(id),
@@ -68,7 +113,10 @@ CREATE TABLE public.notification_preferences (
 );
 
 INSERT INTO auth.users(id,email,email_confirmed_at) VALUES
- ('00000000-0000-0000-0000-000000000016','guardian@example.test','2026-11-01T00:00:00Z');
+ ('00000000-0000-0000-0000-000000000016','guardian@example.test','2026-11-01T00:00:00Z'),
+ ('00000000-0000-0000-0000-000000000017','fallback-athlete@example.test','2026-11-01T00:00:00Z'); 
+INSERT INTO public.profiles(user_id,role) VALUES
+ ('00000000-0000-0000-0000-000000000017','athlete');
 
 INSERT INTO public.academies(id,owner_user_id,name,city,state,country,status,setup_completed)
 VALUES ('10000000-0000-0000-0000-000000000001',
@@ -82,6 +130,12 @@ VALUES
  ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000012','coach','active',now()),
  ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000015','coach','active',now());
 
+INSERT INTO public.test_age_approval_flags(user_id,approved) VALUES
+ ('00000000-0000-0000-0000-000000000011',true),
+ ('00000000-0000-0000-0000-000000000012',true),
+ ('00000000-0000-0000-0000-000000000013',true),
+ ('00000000-0000-0000-0000-000000000015',false),
+ ('00000000-0000-0000-0000-000000000017',true);
 INSERT INTO public.academy_coach_seats(academy_id,coach_user_id,seat_type,activation_fee,monthly_fee,status)
 VALUES
  ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000013','included',0,0,'active'),
@@ -90,7 +144,10 @@ VALUES
 INSERT INTO public.coach_athlete_links(coach_user_id,athlete_user_id,academy_id,status)
 VALUES ('00000000-0000-0000-0000-000000000012',
         '00000000-0000-0000-0000-000000000011',
-        '10000000-0000-0000-0000-000000000001','active');
+        '10000000-0000-0000-0000-000000000001','active'),
+       ('00000000-0000-0000-0000-000000000012',
+        '00000000-0000-0000-0000-000000000017',
+        NULL,'active');
 
 INSERT INTO public.training_groups(coach_user_id,name,active)
 VALUES ('00000000-0000-0000-0000-000000000012','Kyorugi Group',true);
