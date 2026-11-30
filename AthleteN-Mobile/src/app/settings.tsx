@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { useCallback,useEffect,useState } from 'react';
-import { Alert,Pressable,ScrollView,Text,View } from 'react-native';
+import { Alert,Pressable,Text,View } from 'react-native';
 import { router } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -12,7 +12,7 @@ export default function SettingsScreen(){
  useEffect(()=>{void load()},[load]);
  async function unblock(id:string){const {error}=await supabase.rpc('unblock_messaging_user',{p_user_id:id});if(error)setMessage(error.message);else await load();}
  return <Screen><Header back eyebrow="ATHLETEN SETTINGS" title="Settings" subtitle="Account, privacy, communication and app controls in one place."/>
- <ScrollView contentContainerStyle={{paddingBottom:40}}>
+ <View style={{gap:8,paddingBottom:24}}>
   <Text style={section}>ACCOUNT</Text>
   <Card><Row title="Profile & athlete identity" desc="Name, sport, club, coach, discipline and profile photo." onPress={()=>router.push('/profile')}/><Row title="Plan & billing" desc="Subscription, features and AI usage." onPress={()=>router.push('/plans')}/><Row title="Change password" desc="Update your account password." onPress={()=>router.push('/change-password')}/></Card>
   <Text style={section}>MESSAGING & PRIVACY</Text>
@@ -26,7 +26,7 @@ export default function SettingsScreen(){
   <Text style={section}>ACCOUNT ACTION</Text>
   <Pressable onPress={()=>Alert.alert('Sign out?','You can sign back in anytime.',[{text:'Cancel',style:'cancel'},{text:'Sign out',style:'destructive',onPress:()=>void signOut()}])} style={signout}><Text style={signoutText}>SIGN OUT</Text></Pressable>
   {message?<Text style={error}>{message}</Text>:null}
- </ScrollView></Screen>
+ </View></Screen>
 }
 function Row({title,desc,onPress}:{title:string;desc:string;onPress:()=>void}){return <Pressable onPress={onPress} style={row}><View style={{flex:1}}><Text style={name}>{title}</Text><Text style={muted}>{desc}</Text></View><Text style={arrow}>›</Text></Pressable>}
 const section:any={color:c.muted,fontSize:9,fontWeight:'900',letterSpacing:1.3,marginTop:14,marginBottom:7};
