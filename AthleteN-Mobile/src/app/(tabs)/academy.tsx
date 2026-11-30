@@ -196,7 +196,13 @@ export default function Academy(){
   setBusy(true);
   const {error}=await supabase.rpc('academy_create_training_group',{p_name:name,p_focus:groupFocus.trim(),p_recurrence_days:groupDays,p_start_time:startTime,p_duration_minutes:duration,p_coach_user_id:coach.user_id,p_athlete_ids:validAthletes});
   setBusy(false);
-  if(error){alert(error.message);return}
+  if(error){
+    const message=String(error.message||'');
+    if(/Coach account approval|account approval/i.test(message))alert('Coach approval required. The selected Coach must complete the required age/guardian approval before the Academy can publish a training schedule for them. This protection cannot be skipped.');
+    else if(/active member of this academy|active Academy Coach/i.test(message))alert('The selected Coach does not currently have an active Coach membership/seat in this Academy. Activate the Coach membership first.');
+    else alert(message);
+    return;
+   }
   setGroupName('');setGroupFocus('');setGroupCoach('');setGroupAthleteIds([]);setGroupDays(['mon','wed','fri']);
   await load();
  }
