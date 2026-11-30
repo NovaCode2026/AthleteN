@@ -70,6 +70,35 @@ export default function AcademyManagementSuite({profile,setToast}:Props){
     if(requests[10].data)setPrefs(requests[10].data);
   },[academyId,userId]);
   useEffect(()=>{void load().catch(e=>setToast({type:"error",message:e instanceof Error?e.message:"Academy operations could not load."}))},[load,setToast]);
+  useEffect(()=>{
+    if(!academyId)return;
+    const channel=supabase.channel(`academy-operations-sync-${academyId}-${userId}`);
+    const sources=[
+      {table:"academy_memberships",filter:`academy_id=eq.${academyId}`},
+      {table:"coach_athlete_links",filter:`academy_id=eq.${academyId}`},
+      {table:"academy_fee_invoices",filter:`academy_id=eq.${academyId}`},
+      {table:"academy_fee_payments",filter:`academy_id=eq.${academyId}`},
+      {table:"academy_coach_attendance",filter:`academy_id=eq.${academyId}`},
+      {table:"academy_coach_availability",filter:`academy_id=eq.${academyId}`},
+      {table:"academy_athlete_transfer_requests",filter:`academy_id=eq.${academyId}`},
+      {table:"academy_announcements",filter:`academy_id=eq.${academyId}`},
+      {table:"academy_guardian_links",filter:`academy_id=eq.${academyId}`},
+      {table:"academy_report_exports",filter:`academy_id=eq.${academyId}`},
+      {table:"academy_seat_requests",filter:`academy_id=eq.${academyId}`},
+      {table:"academy_staff_assignments",filter:`academy_id=eq.${academyId}`},
+      {table:"academy_audit_log",filter:`academy_id=eq.${academyId}`},
+      {table:"academy_notification_preferences",filter:`academy_id=eq.${academyId}`},
+      {table:"training_groups",filter:`academy_id=eq.${academyId}`},
+      {table:"training_group_members",filter:null},
+      {table:"training_group_sessions",filter:null},
+      {table:"training_group_attendance",filter:null}
+    ];
+    sources.forEach(source=>channel.on("postgres_changes",{event:"*",schema:"public",table:source.table,...(source.filter?{filter:source.filter}:{})},()=>{
+      void load().catch(e=>setToast({type:"error",message:e instanceof Error?e.message:"Academy operations could not refresh."}));
+    }));
+    channel.subscribe();
+    return()=>{void supabase.removeChannel(channel);};
+  },[academyId,userId,load,setToast]);
 
   async function run(action:()=>Promise<any>,message:string){
     setBusy(true);
