@@ -549,7 +549,16 @@ BEGIN
       'training_group_attendance',
       'academy_coach_attendance',
       'academy_coach_availability',
-      'academy_notification_preferences'
+      'academy_notification_preferences',
+      'academy_fee_invoices',
+      'academy_fee_payments',
+      'academy_athlete_transfer_requests',
+      'academy_announcements',
+      'academy_guardian_links',
+      'academy_report_exports',
+      'academy_seat_requests',
+      'academy_staff_assignments',
+      'academy_audit_log'
     ] LOOP
       IF to_regclass('public.' || v_table) IS NOT NULL
          AND NOT EXISTS (
