@@ -206,13 +206,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       );
     }
+    // Shared relationship/schedule tables are intentionally unfiltered here:
+    // Realtime still applies each subscriber's SELECT RLS policy, and a Coach
+    // must receive changes to their athletes' memberships/attendance, not only
+    // rows whose athlete_user_id happens to equal the Coach's own id.
     const relationshipTables = [
       { table: 'coach_athlete_links', filter: `coach_user_id=eq.${userId}` },
       { table: 'coach_athlete_links', filter: `athlete_user_id=eq.${userId}` },
-      { table: 'training_groups', filter: `coach_user_id=eq.${userId}` },
-      { table: 'training_group_members', filter: `athlete_user_id=eq.${userId}` },
-      { table: 'training_group_attendance', filter: `athlete_user_id=eq.${userId}` },
-      { table: 'training_group_sessions', filter: null }
+      { table: 'academy_memberships', filter: `user_id=eq.${userId}` },
+      { table: 'training_groups', filter: null },
+      { table: 'training_group_members', filter: null },
+      { table: 'training_group_sessions', filter: null },
+      { table: 'training_group_attendance', filter: null },
+      { table: 'academy_coach_attendance', filter: `coach_user_id=eq.${userId}` },
+      { table: 'academy_coach_availability', filter: `coach_user_id=eq.${userId}` },
+      { table: 'academy_notification_preferences', filter: `user_id=eq.${userId}` }
     ];
     for (const item of relationshipTables) {
       channel.on(
