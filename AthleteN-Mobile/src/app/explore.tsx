@@ -1,88 +1,144 @@
-import { useCallback,useEffect,useState } from 'react';
-import { Text } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { Screen,Header,Section,Card,FeatureRow,c } from '@/components/mobile-ui';
+import { Screen, Header, Section, Card, FeatureRow, Icon, c } from '@/components/mobile-ui';
 
-export default function ExploreScreen(){
- const router=useRouter(); const {session,profile}=useAuth(); const [counts,setCounts]=useState({docs:0,check:0,roadmap:0,notices:0});
- const load=useCallback(async()=>{if(!session)return;const uid=session.user.id;const [d,ch,r,n]=await Promise.all([
-  supabase.from('documents').select('id',{count:'exact',head:true}).eq('user_id',uid),
-  supabase.from('competition_checklists').select('id,completed').eq('user_id',uid),
-  supabase.from('roadmap_items').select('id',{count:'exact',head:true}),
-  supabase.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',uid).is('read_at',null)
- ]);setCounts({docs:d.count||0,check:(ch.data||[]).filter((x:any)=>!x.completed).length,roadmap:r.count||0,notices:n.count||0})},[session]);
- useEffect(()=>{void load()},[load]);
- return <Screen><Header eyebrow="ATHLETEN V2" title="More" subtitle="The rest of the AthleteN command center, rebuilt for mobile."/>
+type HubItem = { title: string; text: string; route: string; icon?: string; badge?: string };
 
-  <Section title="PERSONALIZATION">
-   <FeatureRow title="Customize Navigation" text="Choose and reorder five shortcuts. More stays pinned as the sixth item." onPress={()=>router.push({pathname:'/navigation-settings'})}/>
-  </Section>
-  <Section title="ACCOUNT & SUBSCRIPTION">
-   <FeatureRow title="Rewards Centre" text="View bonus AI credits, reward limits and reward history" icon="gift" onPress={()=>router.push('/rewards')}/>
-   <FeatureRow title="Plans & Usage" text="Review your plan, feature access and AI usage" icon="credit-card" onPress={()=>router.push('/plans')}/>
-   <FeatureRow title="Notifications & Settings" text="Manage account preferences and notifications" icon="settings" onPress={()=>router.push('/settings')}/>
-   <FeatureRow title="Notification Preferences" text="Control training, competition, messages, team and system alerts" icon="bell" onPress={()=>router.push('/notification-settings')}/>
-   <FeatureRow title="Support & Safety" text="Get help, review policies, or report a safety concern" icon="shield" onPress={()=>router.push('/support')}/>
-  </Section>
-  <Section title="TRAVEL & COMPETITION">
-   <FeatureRow title="Away Mode" text="Plan competition travel, packing tasks and your personal itinerary." icon="calendar" onPress={()=>router.push('/away-mode')}/>
-  </Section>
-  <Section title="TAEKWONDO">
-   <FeatureRow title="Taekwondo Hub" text={profile?.discipline?profile.discipline+' performance, bouts and training':'Kyorugi & Poomsae performance'} onPress={()=>router.push({pathname:'/taekwondo'})}/>
-   <FeatureRow title="Competition Checklist" text="Gear, documents and pre-event preparation" badge={String(counts.check)} onPress={()=>router.push({pathname:'/checklist'})}/>
-   <FeatureRow title="Weight & Category" text="Weight history and competition context" onPress={()=>router.push({pathname:'/weight'})}/>
-  </Section>
-  <Section title="ATHLETE CENTER">
-   <FeatureRow title="Attendance" text="Your attendance percentage and session history" onPress={()=>router.push({pathname:'/attendance'})}/>
-   <FeatureRow title="Calendar" text="Training and competition timeline" onPress={()=>router.push({pathname:'/calendar'})}/>
-   <FeatureRow title="Medals" text="Full medal record" onPress={()=>router.push({pathname:'/medals'})}/>
-   <FeatureRow title="Documents" text="Private athlete documents" badge={String(counts.docs)} onPress={()=>router.push({pathname:'/documents'})}/>
-   <FeatureRow title="Verification" text="Athlete/student verification status" onPress={()=>router.push({pathname:'/verification'})}/>
-  </Section>
-  <Section title="ATHLETEN COMMUNITY">
-   <FeatureRow title="Daily Leaderboard" text="Compare today's verified athlete activity; rankings reset at midnight IST." icon="trophy" onPress={()=>router.push('/leaderboard')}/>
-  </Section>
-  <Section title="ATHLETE OPERATING SYSTEM">
-   <FeatureRow title="Today's Command Center" text="See the next useful action across training, competition and missions." icon="dashboard" onPress={()=>router.push('/athlete-command')}/>
-   <FeatureRow title="Training Session Mode" text="Run a timed session and save it to the same training history." icon="training" onPress={()=>router.push('/training-session')}/>
-   <FeatureRow title="Competition Mode" text="Preparation, checklist, intelligence and post-event review." icon="event" onPress={()=>router.push('/competition-mode')}/>
-   <FeatureRow title="Athlete Passport" text="A compact share-ready identity and achievement record." icon="shield" onPress={()=>router.push('/athlete-passport')}/>
-   <FeatureRow title="AthleteN Quest & Missions" text="Complete optional daily, weekly and monthly check-ins, and manage personal missions." icon="check" onPress={()=>router.push('/missions')}/>
-   <FeatureRow title="Athlete Journey" text="Seasons, Fight IQ, techniques, challenges, records and milestones." icon="chart" onPress={()=>router.push('/athlete-journey')}/>
-  </Section>
-  {profile?.role==='coach'?<Section title="COACH WORKSPACE">
-   <FeatureRow title="Coach Dashboard" text="Roster, athlete activity, attendance and coaching overview" icon="people" onPress={()=>router.push('/coach')}/>
-   <FeatureRow title="Coach Notifications" text="Connection requests, competition alerts and coaching activity" icon="bell" onPress={()=>router.push('/coach-notifications')}/>
-   <FeatureRow title="Coach More" text="Competition center, reports, profile and tools" icon="dashboard" onPress={()=>router.push('/coach-more')}/>
-  </Section>:null}
-  {profile?.role==='academy_admin'?<Section title="ACADEMY WORKSPACE">
-   <FeatureRow title="Academy Management" text="Athletes, staff, attendance, fees, announcements and operations" icon="school-outline" onPress={()=>router.push('/academy')}/>
-   <FeatureRow title="Academy Settings" text="Academy profile, navigation, plan and account controls" icon="settings" onPress={()=>router.push('/academy-settings')}/>
-   <FeatureRow title="Academy Setup" text="Complete or review academy onboarding" icon="check" onPress={()=>router.push('/academy-setup')}/>
-  </Section>:null}
-  {['admin','super_admin','support_admin'].includes(String(profile?.role||''))?<Section title="ADMINISTRATION">
-   <FeatureRow title="Admin Control Center" text="Users, roles, plans, feature flags, badges and audit activity." icon="shield" onPress={()=>router.push('/admin-panel')}/>
-   <FeatureRow title="Admin Operations & Verification" text="Verification queues, platform operations and scoped controls" icon="check" onPress={()=>router.push('/admin-operations')}/>
-   <FeatureRow title="Admin Support" text="Review tickets, assign, respond and resolve" icon="message" onPress={()=>router.push('/admin-support')}/>
-   <FeatureRow title="Badge Management" text="Review badge definitions and award verified badges" icon="trophy" onPress={()=>router.push('/admin-badges')}/>
-   {profile?.role==='super_admin'?<FeatureRow title="Mobile Release Management" text="Upload and publish approved Android releases" icon="download" onPress={()=>router.push('/admin-releases')}/>:null}
-  </Section>:null}
-  <Section title="TEAM"><FeatureRow title="My Team" text="Connect or change your Coach and Academy" onPress={()=>router.push({pathname:'/team'})}/></Section>
-  <Section title="PERFORMANCE & INTELLIGENCE">
-   <FeatureRow title="Performance Analytics" text="Training load, weight history, medals and goals" icon="chart" onPress={()=>router.push('/analytics')}/>
-   <FeatureRow title="Athlete Reports" text="Generate a shareable snapshot of your athlete record" icon="file-document-outline" onPress={()=>router.push('/reports')}/>
-   <FeatureRow title="Tournament Scanner" text="Scan official event pages and accessible public Instagram sources" icon="scan" onPress={()=>router.push('/scanner')}/>
-   <FeatureRow title="Athlete Intelligence" text="Charts and performance signals calculated from your saved training, competition, weight and goal records." icon="chart" onPress={()=>router.push('/ai')}/>
-   <FeatureRow title="AI Coach" text="Ask a coaching question and receive a separate AI-generated answer, subject to your plan and service availability." icon="ai" onPress={()=>router.push('/ai-coach')}/>
-  </Section>
-  <Section title="ATHLETEN COMMUNITY">
-   <FeatureRow title="Messages" text="Secure athlete, coach and team messaging" onPress={()=>router.push({pathname:'/messages'})}/>
-   <FeatureRow title="Roadmap" text="Vote on what AthleteN should build next" badge={String(counts.roadmap)} onPress={()=>router.push({pathname:'/roadmap'})}/>
-   <FeatureRow title="Feedback" text="Report a problem or suggest an improvement" onPress={()=>router.push({pathname:'/feedback'})}/>
-   <FeatureRow title="Notifications" text="Account and competition updates" badge={String(counts.notices)} onPress={()=>router.push({pathname:'/notifications'})}/>
-  </Section>
-  <Card accent><Text style={{color:c.accentBright,fontSize:9,fontWeight:'900',letterSpacing:1.2}}>ATHLETEN MOBILE</Text><Text style={{color:c.text,fontSize:18,fontWeight:'900'}}>One athlete record. Every important workflow.</Text><Text style={{color:'#BBD6FF',fontSize:11,lineHeight:17}}>The mobile app now exposes the same core athlete operating system as the web app, while keeping navigation touch-first.</Text></Card>
- </Screen>
+export default function ExploreScreen() {
+  const router = useRouter();
+  const { session, profile } = useAuth();
+  const [query, setQuery] = useState('');
+  const [counts, setCounts] = useState({ docs: 0, check: 0, roadmap: 0, notices: 0 });
+
+  const load = useCallback(async () => {
+    if (!session) return;
+    const uid = session.user.id;
+    const [docs, checklist, roadmap, notifications] = await Promise.all([
+      supabase.from('documents').select('id', { count: 'exact', head: true }).eq('user_id', uid),
+      supabase.from('competition_checklists').select('id,completed').eq('user_id', uid),
+      supabase.from('roadmap_items').select('id', { count: 'exact', head: true }),
+      supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', uid).is('read_at', null),
+    ]);
+    setCounts({
+      docs: docs.count || 0,
+      check: (checklist.data || []).filter((item: any) => !item.completed).length,
+      roadmap: roadmap.count || 0,
+      notices: notifications.count || 0,
+    });
+  }, [session]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const groups = useMemo(() => {
+    const athleteGroups: { title: string; items: HubItem[] }[] = [
+      { title: 'Training & Taekwondo', items: [
+        { title: 'Taekwondo Hub', text: profile?.discipline ? profile.discipline + ' performance and technique tools' : 'Kyorugi and Poomsae performance tools', route: '/taekwondo', icon: 'event' },
+        { title: 'Training Session Mode', text: 'Start a timed session and save it to your training history', route: '/training-session', icon: 'training' },
+        { title: 'Attendance', text: 'Attendance percentage and session history', route: '/attendance', icon: 'check' },
+        { title: 'Weight & Category', text: 'Competition-category context and personal records', route: '/weight', icon: 'chart' },
+      ]},
+      { title: 'Competition', items: [
+        { title: 'Competition Mode', text: 'Preparation, checklist, event intelligence and review', route: '/competition-mode', icon: 'event' },
+        { title: 'Competition Checklist', text: 'Gear, documents and preparation tasks', route: '/checklist', icon: 'check', badge: String(counts.check) },
+        { title: 'Away Mode', text: 'Travel plans, packing and event itinerary', route: '/away-mode', icon: 'calendar' },
+        { title: 'Tournament Scanner', text: 'Find and review tournament information', route: '/scanner', icon: 'scan' },
+        { title: 'Calendar', text: 'Training and competition timeline', route: '/calendar', icon: 'calendar' },
+      ]},
+      { title: 'Athlete Records', items: [
+        { title: 'Athlete Passport', text: 'Share-ready athlete identity and achievements', route: '/athlete-passport', icon: 'shield' },
+        { title: 'Athlete Journey', text: 'Milestones, seasons, records and development', route: '/athlete-journey', icon: 'chart' },
+        { title: 'Medals', text: 'Your complete medal record', route: '/medals', icon: 'trophy' },
+        { title: 'Documents', text: 'Private athlete documents', route: '/documents', icon: 'file-document-outline', badge: String(counts.docs) },
+        { title: 'Verification', text: 'Athlete and student verification status', route: '/verification', icon: 'shield' },
+        { title: 'Missions & Quests', text: 'Optional daily, weekly and personal goals', route: '/missions', icon: 'target' },
+      ]},
+      { title: 'Performance & AI', items: [
+        { title: 'Performance Analytics', text: 'Training, progress and saved performance trends', route: '/analytics', icon: 'chart' },
+        { title: 'Athlete Intelligence', text: 'Signals and insights from your saved records', route: '/ai', icon: 'chart' },
+        { title: 'Athlete Reports', text: 'Generate a shareable performance summary', route: '/reports', icon: 'file-document-outline' },
+        { title: 'AI Coach', text: 'Ask questions and get AI-generated guidance', route: '/ai-coach', icon: 'ai' },
+        { title: 'Daily Leaderboard', text: 'Opt-in verified activity rankings; resets at midnight IST', route: '/leaderboard', icon: 'trophy' },
+        { title: "Today's Command Center", text: 'Your next useful action across the athlete workflow', route: '/athlete-command', icon: 'dashboard' },
+      ]},
+      { title: 'Team & Community', items: [
+        { title: 'My Team', text: 'Connect or manage your Coach and Academy', route: '/team', icon: 'people' },
+        { title: 'Messages', text: 'Athlete, Coach and team conversations', route: '/messages', icon: 'message' },
+        { title: 'Notifications', text: 'Updates and activity alerts', route: '/notifications', icon: 'bell', badge: String(counts.notices) },
+        { title: 'Roadmap', text: 'Vote on what AthleteN builds next', route: '/roadmap', icon: 'chart', badge: String(counts.roadmap) },
+        { title: 'Feedback', text: 'Report a problem or suggest an improvement', route: '/feedback', icon: 'message' },
+      ]},
+      { title: 'Account & Preferences', items: [
+        { title: 'Plans & Usage', text: 'Subscription, feature access and AI usage', route: '/plans', icon: 'credit-card' },
+        { title: 'Rewards Centre', text: 'Bonus AI credits and reward history', route: '/rewards', icon: 'gift' },
+        { title: 'Settings', text: 'Account preferences and app settings', route: '/settings', icon: 'settings' },
+        { title: 'Notification Preferences', text: 'Choose which alerts you receive', route: '/notification-settings', icon: 'bell' },
+        { title: 'Customize Navigation', text: 'Reorder shortcuts on your bottom navigation', route: '/navigation-settings', icon: 'menu' },
+        { title: 'Support & Safety', text: 'Help, policies and safety reporting', route: '/support', icon: 'shield' },
+      ]},
+    ];
+
+    if (profile?.role === 'coach') athleteGroups.push({ title: 'Coach Workspace', items: [
+      { title: 'Coach Dashboard', text: 'Roster, activity and coaching overview', route: '/coach', icon: 'people' },
+      { title: 'Coach Notifications', text: 'Requests and coaching updates', route: '/coach-notifications', icon: 'bell' },
+      { title: 'Coach Tools', text: 'Competition centre, reports and profile', route: '/coach-more', icon: 'dashboard' },
+    ]});
+    if (profile?.role === 'academy_admin') athleteGroups.push({ title: 'Academy Workspace', items: [
+      { title: 'Academy Management', text: 'Athletes, staff, attendance, fees and operations', route: '/academy', icon: 'school-outline' },
+      { title: 'Academy Settings', text: 'Academy profile, plan and controls', route: '/academy-settings', icon: 'settings' },
+      { title: 'Academy Setup', text: 'Review academy onboarding', route: '/academy-setup', icon: 'check' },
+    ]});
+    if (['admin', 'super_admin', 'support_admin'].includes(String(profile?.role || ''))) athleteGroups.push({ title: 'Administration', items: [
+      { title: 'Admin Control Center', text: 'Users, plans, roles and platform controls', route: '/admin-panel', icon: 'shield' },
+      { title: 'Admin Operations', text: 'Verification and scoped operations', route: '/admin-operations', icon: 'check' },
+      { title: 'Admin Support', text: 'Review and manage support tickets', route: '/admin-support', icon: 'message' },
+      { title: 'Badge Management', text: 'Review and award verified badges', route: '/admin-badges', icon: 'trophy' },
+      ...(profile?.role === 'super_admin' ? [{ title: 'Mobile Release Management', text: 'Manage approved Android releases', route: '/admin-releases', icon: 'download' }] : []),
+    ]});
+    return athleteGroups;
+  }, [profile?.role, profile?.discipline, counts]);
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const visibleGroups = groups.map(group => ({
+    ...group,
+    items: group.items.filter(item => !normalizedQuery || [item.title, item.text, group.title].some(value => value.toLowerCase().includes(normalizedQuery))),
+  })).filter(group => group.items.length > 0);
+
+  return (
+    <Screen>
+      <Header eyebrow="ATHLETEN HUB" title="More" subtitle="Everything else, organised by what you need to do." />
+      <Card accent>
+        <Text style={{ color: c.accentBright, fontSize: 10, fontWeight: '900', letterSpacing: 1.1 }}>QUICK ACCESS</Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+          {[
+            { title: 'Training', route: '/training', icon: 'training' },
+            { title: 'Compete', route: '/compete', icon: 'event' },
+            { title: 'Profile', route: '/profile', icon: 'person' },
+          ].map(item => (
+            <View key={item.title} style={{ flex: 1 }}>
+              <FeatureRow title={item.title} onPress={() => router.push(item.route as never)} icon={item.icon} />
+            </View>
+          ))}
+        </View>
+      </Card>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 14, paddingHorizontal: 12, marginTop: 14, marginBottom: 4 }}>
+        <Icon name="search" size={18} color={c.muted} />
+        <TextInput value={query} onChangeText={setQuery} placeholder="Search tools and pages" placeholderTextColor={c.muted} returnKeyType="search" style={{ flex: 1, minHeight: 44, color: c.text, fontSize: 13 }} />
+        {query.length > 0 ? <Text onPress={() => setQuery('')} style={{ color: c.accentBright, fontWeight: '800', padding: 6 }}>Clear</Text> : null}
+      </View>
+      {visibleGroups.map(group => (
+        <Section key={group.title} title={group.title}>
+          {group.items.map(item => <FeatureRow key={item.route} title={item.title} text={item.text} icon={item.icon} badge={item.badge} onPress={() => router.push(item.route as never)} />)}
+        </Section>
+      ))}
+      {visibleGroups.length === 0 ? <Card><Text style={{ color: c.text, fontWeight: '800' }}>No matching tools</Text><Text style={{ color: c.muted, fontSize: 12, marginTop: 5 }}>Try a different search term.</Text></Card> : null}
+      <Card accent>
+        <Text style={{ color: c.accentBright, fontSize: 9, fontWeight: '900', letterSpacing: 1.2 }}>ATHLETEN MOBILE</Text>
+        <Text style={{ color: c.text, fontSize: 18, fontWeight: '900', marginTop: 5 }}>One athlete record. Every workflow.</Text>
+        <Text style={{ color: '#BBD6FF', fontSize: 11, lineHeight: 17, marginTop: 5 }}>Tools are grouped by training, competition, records, intelligence, team and account—use search when you need something fast.</Text>
+      </Card>
+    </Screen>
+  );
 }
