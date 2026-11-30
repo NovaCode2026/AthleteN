@@ -28,6 +28,9 @@ CREATE TABLE public.training_groups (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE public.training_groups
+  ADD COLUMN IF NOT EXISTS academy_id uuid REFERENCES public.academies(id) ON DELETE SET NULL;
+
 CREATE TABLE public.training_group_members (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   group_id uuid NOT NULL REFERENCES public.training_groups(id) ON DELETE CASCADE,
