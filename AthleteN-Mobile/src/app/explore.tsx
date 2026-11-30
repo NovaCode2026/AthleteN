@@ -92,7 +92,7 @@ export default function ExploreScreen() {
     ]});
     if (['admin', 'super_admin', 'support_admin'].includes(String(profile?.role || ''))) athleteGroups.push({ title: 'Administration', items: [
       { title: 'Admin Control Center', text: 'Users, plans, roles and platform controls', route: '/admin-panel', icon: 'shield' },
-      { title: 'Admin Operations', text: 'Verification and scoped operations', route: '/admin-operations', icon: 'check' },
+      { title: 'Admin Operations & Verification', text: 'Verification and scoped operations', route: '/admin-operations', icon: 'check' },
       { title: 'Admin Support', text: 'Review and manage support tickets', route: '/admin-support', icon: 'message' },
       { title: 'Badge Management', text: 'Review and award verified badges', route: '/admin-badges', icon: 'trophy' },
       ...(profile?.role === 'super_admin' ? [{ title: 'Mobile Release Management', text: 'Manage approved Android releases', route: '/admin-releases', icon: 'download' }] : []),
