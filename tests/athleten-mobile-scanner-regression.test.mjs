@@ -238,9 +238,9 @@ test("web-mobile parity exposes essential and role-specific workflows from mobil
     "Badge Management",
     "Mobile Release Management",
   ]) assert.ok(more.includes(label), label);
-  assert.match(more, /profile\?\.role==='coach'/);
-  assert.match(more, /profile\?\.role==='academy_admin'/);
-  assert.match(more, /profile\?\.role==='super_admin'/);
+  assert.match(more, /profile\?\.role\s*===\s*'coach'/);
+  assert.match(more, /profile\?\.role\s*===\s*'academy_admin'/);
+  assert.match(more, /profile\?\.role\s*===\s*'super_admin'/);
 });
 
 
