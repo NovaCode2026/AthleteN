@@ -26,16 +26,16 @@ export default function CalendarScreen(){
     const membership=await supabase.from('training_group_members').select('group_id,status').eq('athlete_user_id',session.user.id).eq('status','active');
     const linkedIds=[...new Set((membership.data||[]).map((row:any)=>String(row.group_id)))];
     if(linkedIds.length){
-      const groupResult=await supabase.from('training_groups').select('id,academy_id').in('id',linkedIds);
+      const groupResult=await supabase.from('training_groups').select('id,academy_id,schedule_source').in('id',linkedIds);
       const visibleGroups=groupResult.data||[];
-      const academyGroups=visibleGroups.filter((row:any)=>Boolean(row.academy_id)&&(!profile?.academy_id||String(row.academy_id)===String(profile.academy_id)));
-      const preferredGroups=academyGroups.length?academyGroups:visibleGroups.filter((row:any)=>!row.academy_id);
+      const academyGroups=visibleGroups.filter((row:any)=>row.schedule_source==='academy'&&Boolean(row.academy_id)&&(!profile?.academy_id||String(row.academy_id)===String(profile.academy_id)));
+      const preferredGroups=academyGroups.length?academyGroups:visibleGroups.filter((row:any)=>row.schedule_source!=='academy');
       groupIds=preferredGroups.map((row:any)=>String(row.id));
     }
   }else if(['academy_admin','academy'].includes(String(profile?.role||''))){
     // Academy Admins see Academy-owned groups and Coach fallback groups that
     // RLS confirms belong to Coaches in their Academy.
-    const groupQuery=await supabase.from('training_groups').select('id,coach_user_id,academy_id').eq('active',true);
+    const groupQuery=await supabase.from('training_groups').select('id,coach_user_id,academy_id,schedule_source').eq('active',true);
     groupIds=(groupQuery.data||[]).map((row:any)=>String(row.id));
   }else{
     // A Coach's own calendar includes both Academy-owned assigned groups and
