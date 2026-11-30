@@ -1,29 +1,29 @@
 /* Dashboard lower-section fix: preserve the interactive command center above. */
-.app-shell main > .hero.card {
+.app-shell main:has(.athlete-command-center) > .hero.card {
   display: none !important;
 }
 
 /* The old metric row stays, but only its AI usage tracker remains. */
-.app-shell main > .metrics > .metric:not(:last-child) {
+.app-shell main:has(.athlete-command-center) > .metrics > .metric:not(:last-child) {
   display: none !important;
 }
 
-.app-shell main > .metrics {
+.app-shell main:has(.athlete-command-center) > .metrics {
   grid-template-columns: minmax(0, 1fr) !important;
   min-width: 0;
 }
 
 /* Keep the old lower weight graph; remove the duplicate Goals panel. */
-.app-shell main > .grid.two > .panel:nth-child(2) {
+.app-shell main:has(.athlete-command-center) > .grid.two > .panel:nth-child(2) {
   display: none !important;
 }
 
-.app-shell main > .grid.two {
+.app-shell main:has(.athlete-command-center) > .grid.two {
   grid-template-columns: minmax(0, 1fr) !important;
   min-width: 0;
 }
 
-.app-shell main > .grid.two > .panel {
+.app-shell main:has(.athlete-command-center) > .grid.two > .panel {
   min-width: 0;
   overflow: hidden;
 }
@@ -46,7 +46,7 @@
 }
 
 @media (max-width: 900px) {
-  .app-shell main > .grid.two {
+  .app-shell main:has(.athlete-command-center) > .grid.two {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
