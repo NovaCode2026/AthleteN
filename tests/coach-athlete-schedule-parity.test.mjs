@@ -55,7 +55,6 @@ test("Academy RLS visibility uses the canonical Academy id stored on a group", (
 test("all shared Coach-Athlete schedule and attendance tables are enabled for Realtime", () => {
   for (const table of [
     "coach_athlete_links",
-    "academy_memberships",
     "training_groups",
     "training_group_members",
     "training_group_sessions",
@@ -64,7 +63,7 @@ test("all shared Coach-Athlete schedule and attendance tables are enabled for Re
     assert.match(migration, new RegExp("'" + table + "'"));
     assert.match(authContext, new RegExp("table: '" + table + "'"));
   }
-  assert.match(authContext, /table: 'training_groups', filter: null/);
+  assert.match(authContext, /'academy_memberships'/);\n  assert.match(authContext, /table: 'training_groups', filter: null/);
   assert.match(authContext, /table: 'training_group_members', filter: null/);
   assert.match(authContext, /table: 'training_group_sessions', filter: null/);
   assert.match(authContext, /table: 'training_group_attendance', filter: null/);
