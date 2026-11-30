@@ -143,6 +143,28 @@ BEGIN
   RETURNING id INTO v_group;
 
   FOREACH v_athlete IN ARRAY coalesce(p_athlete_ids, '{}'::uuid[]) LOOP
+    -- The Academy assignment is the authoritative Coach–Athlete relationship.
+    -- End the prior Coach link within this Academy before activating the target.
+    UPDATE public.coach_athlete_links
+    SET status = 'ended', updated_at = now()
+    WHERE academy_id = v_academy
+      AND athlete_user_id = v_athlete
+      AND status = 'active'
+      AND coach_user_id <> p_coach_user_id;
+
+    INSERT INTO public.coach_athlete_links(
+      coach_user_id, athlete_user_id, academy_id, status
+    )
+    VALUES(p_coach_user_id, v_athlete, v_academy, 'active')
+    ON CONFLICT (coach_user_id, athlete_user_id, academy_id)
+    DO UPDATE SET status = 'active', updated_at = now();
+
+    UPDATE public.profiles
+    SET coach_user_id = p_coach_user_id,
+        academy_id = v_academy,
+        updated_at = now()
+    WHERE user_id = v_athlete;
+
     INSERT INTO public.training_group_members(group_id, athlete_user_id, status)
     VALUES(v_group, v_athlete, 'active')
     ON CONFLICT (group_id, athlete_user_id)
@@ -543,3 +565,48 @@ BEGIN
   END IF;
 END;
 $migration$;
+
+
+-- Academy read helpers must use the canonical group academy id first; relying
+-- only on a Coach profile's denormalized academy_id can hide attendance and
+-- schedules if that profile field is stale.
+CREATE OR REPLACE FUNCTION private.is_academy_admin_for_training_group(p_group_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT (SELECT auth.uid()) IS NOT NULL
+    AND EXISTS (
+      SELECT 1
+      FROM public.training_groups g
+      JOIN public.profiles coach_profile
+        ON coach_profile.user_id = g.coach_user_id
+      WHERE g.id = p_group_id
+        AND private.user_is_academy_admin(
+          coalesce(g.academy_id, coach_profile.academy_id)
+        )
+    );
+$function$;
+
+CREATE OR REPLACE FUNCTION private.is_academy_admin_for_training_session(p_session_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT (SELECT auth.uid()) IS NOT NULL
+    AND EXISTS (
+      SELECT 1
+      FROM public.training_group_sessions s
+      JOIN public.training_groups g ON g.id = s.group_id
+      JOIN public.profiles coach_profile
+        ON coach_profile.user_id = g.coach_user_id
+      WHERE s.id = p_session_id
+        AND private.user_is_academy_admin(
+          coalesce(g.academy_id, coach_profile.academy_id)
+        )
+    );
+$function$;
