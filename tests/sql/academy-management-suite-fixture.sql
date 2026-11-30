@@ -24,6 +24,7 @@ CREATE TABLE public.training_groups (
   start_time time,
   duration_minutes integer NOT NULL DEFAULT 90,
   active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
