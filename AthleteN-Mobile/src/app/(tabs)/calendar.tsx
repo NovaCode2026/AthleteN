@@ -32,10 +32,15 @@ export default function CalendarScreen(){
       const preferredGroups=academyGroups.length?academyGroups:visibleGroups.filter((row:any)=>!row.academy_id);
       groupIds=preferredGroups.map((row:any)=>String(row.id));
     }
+  }else if(['academy_admin','academy'].includes(String(profile?.role||''))){
+    // Academy Admins see Academy-owned groups and Coach fallback groups that
+    // RLS confirms belong to Coaches in their Academy.
+    const groupQuery=await supabase.from('training_groups').select('id,coach_user_id,academy_id').eq('active',true);
+    groupIds=(groupQuery.data||[]).map((row:any)=>String(row.id));
   }else{
-    const groupQuery=profile?.academy_id
-      ?await supabase.from('training_groups').select('id,coach_user_id,academy_id').eq('academy_id',profile.academy_id).eq('active',true)
-      :await supabase.from('training_groups').select('id,coach_user_id,academy_id').eq('coach_user_id',session.user.id).is('academy_id',null).eq('active',true);
+    // A Coach's own calendar includes both Academy-owned assigned groups and
+    // Coach fallback groups; Academy ownership is shown, not filtered away.
+    const groupQuery=await supabase.from('training_groups').select('id,coach_user_id,academy_id').eq('coach_user_id',session.user.id).eq('active',true);
     groupIds=(groupQuery.data||[]).map((row:any)=>String(row.id));
   }
   let groupSessions:any[]=[];
