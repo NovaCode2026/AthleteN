@@ -74,7 +74,7 @@ REVOKE ALL ON FUNCTION public.sync_profile_coach_from_active_link() FROM PUBLIC,
 
 DROP TRIGGER IF EXISTS coach_link_profile_sync ON public.coach_athlete_links;
 CREATE TRIGGER coach_link_profile_sync
-AFTER INSERT OR UPDATE OF status,coach_user_id,academy_id OR DELETE
+AFTER INSERT OR UPDATE OR DELETE
 ON public.coach_athlete_links
 FOR EACH ROW
 EXECUTE FUNCTION public.sync_profile_coach_from_active_link();
