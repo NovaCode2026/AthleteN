@@ -122,6 +122,13 @@ INSERT INTO public.academies(id,owner_user_id,name,city,state,country,status,set
 VALUES ('10000000-0000-0000-0000-000000000001',
         '00000000-0000-0000-0000-000000000013',
         'Suite Test Academy','Noida','Uttar Pradesh','India','active',true);
+UPDATE public.profiles
+SET academy_id='10000000-0000-0000-0000-000000000001'
+WHERE user_id IN (
+ '00000000-0000-0000-0000-000000000013',
+ '00000000-0000-0000-0000-000000000012',
+ '00000000-0000-0000-0000-000000000015'
+);
 
 INSERT INTO public.academy_memberships(academy_id,user_id,role,status,joined_at)
 VALUES
