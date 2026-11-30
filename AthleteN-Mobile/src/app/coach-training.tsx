@@ -7,8 +7,8 @@ import { supabase } from '@/lib/supabase';
 
 const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const todayIST=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-const validDate=(v:string)=>/^\\d{4}-\\d{2}-\\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'));
-const validTime=(v:string)=>/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v);
+const validDate=(v:string)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;};
+const validTime=(v:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 type Athlete={user_id:string;full_name?:string|null};
 type Group={id:string;name:string;academy_id?:string|null;focus_area?:string|null;recurrence_days:string[];start_time?:string|null;duration_minutes:number;active:boolean};
 type Session={id:string;group_id:string;session_date:string;start_time?:string|null;title:string;status:string;training_type?:string|null;locked?:boolean};
