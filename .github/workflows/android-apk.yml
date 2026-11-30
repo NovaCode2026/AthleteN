@@ -7,12 +7,20 @@ on:
     paths:
       - "AthleteN-Mobile/**"
       - ".github/workflows/android-apk.yml"
+      - "tests/**"
+      - "netlify/functions/**"
+      - "supabase/**"
+      - "src/**"
   pull_request:
     branches: [main]
     paths:
       - "AthleteN-Mobile/**"
       - ".github/workflows/android-apk.yml"
       - ".github/workflows/mobile-check.yml"
+      - "tests/**"
+      - "netlify/functions/**"
+      - "supabase/**"
+      - "src/**"
 
 permissions:
   contents: read
@@ -40,7 +48,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Install dependencies
-        run: npm install
+        run: npm ci
       - name: TypeScript validation
         run: npx tsc --noEmit --pretty false
       - name: ESLint validation
