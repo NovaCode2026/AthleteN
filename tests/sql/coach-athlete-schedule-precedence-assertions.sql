@@ -1,5 +1,62 @@
 \set ON_ERROR_STOP on
 
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000013',false);
+DO $academy_schedule$
+DECLARE
+  v_group uuid;
+  v_session_count integer;
+BEGIN
+  v_group := public.academy_create_training_group(
+    'Academy Kyorugi Schedule','Kyorugi',ARRAY['Mon','Wed','Fri']::text[],
+    '17:00',90,'00000000-0000-0000-0000-000000000012'::uuid,
+    ARRAY['00000000-0000-0000-0000-000000000011']::uuid[]
+  );
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.training_groups
+    WHERE id=v_group
+      AND academy_id='10000000-0000-0000-0000-000000000001'
+      AND coach_user_id='00000000-0000-0000-0000-000000000012'
+  ) THEN
+    RAISE EXCEPTION 'Academy-created group was not recorded as Academy-owned';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.coach_athlete_links
+    WHERE coach_user_id='00000000-0000-0000-0000-000000000012'
+      AND athlete_user_id='00000000-0000-0000-0000-000000000011'
+      AND academy_id='10000000-0000-0000-0000-000000000001'
+      AND status='active'
+  ) THEN
+    RAISE EXCEPTION 'Academy group creation did not establish the canonical Coach-Athlete link';
+  END IF;
+
+  IF (SELECT coach_user_id FROM public.profiles WHERE user_id='00000000-0000-0000-0000-000000000011')
+      IS DISTINCT FROM '00000000-0000-0000-0000-000000000012'::uuid THEN
+    RAISE EXCEPTION 'Athlete profile coach pointer did not follow the Academy assignment';
+  END IF;
+
+  SELECT count(*) INTO v_session_count
+  FROM public.training_group_sessions
+  WHERE group_id=v_group AND status='scheduled';
+  IF v_session_count=0 THEN
+    RAISE EXCEPTION 'Academy weekly training dates were not generated';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.training_group_members
+    WHERE group_id=v_group
+      AND athlete_user_id='00000000-0000-0000-0000-000000000011'
+      AND status='active'
+  ) THEN
+    RAISE EXCEPTION 'Academy schedule was not propagated to the selected Athlete';
+  END IF;
+
+  PERFORM set_config('test.academy_group_id',v_group::text,false);
+END
+$academy_schedule$;
+
 -- Coach fallback: a Coach may publish a schedule for a directly connected
 -- athlete only when no Academy-owned schedule exists for that athlete.
 SET ROLE authenticated;
@@ -72,61 +129,7 @@ $age_guard$;
 
 -- Academy schedule creation atomically writes the canonical Coach-Athlete link,
 -- updates the profile pointer, and materializes the shared group calendar.
-SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000013',false);
-DO $academy_schedule$
-DECLARE
-  v_group uuid;
-  v_session_count integer;
-BEGIN
-  v_group := public.academy_create_training_group(
-    'Academy Kyorugi Schedule','Kyorugi',ARRAY['Mon','Wed','Fri']::text[],
-    '17:00',90,'00000000-0000-0000-0000-000000000012'::uuid,
-    ARRAY['00000000-0000-0000-0000-000000000011']::uuid[]
-  );
 
-  IF NOT EXISTS (
-    SELECT 1 FROM public.training_groups
-    WHERE id=v_group
-      AND academy_id='10000000-0000-0000-0000-000000000001'
-      AND coach_user_id='00000000-0000-0000-0000-000000000012'
-  ) THEN
-    RAISE EXCEPTION 'Academy-created group was not recorded as Academy-owned';
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM public.coach_athlete_links
-    WHERE coach_user_id='00000000-0000-0000-0000-000000000012'
-      AND athlete_user_id='00000000-0000-0000-0000-000000000011'
-      AND academy_id='10000000-0000-0000-0000-000000000001'
-      AND status='active'
-  ) THEN
-    RAISE EXCEPTION 'Academy group creation did not establish the canonical Coach-Athlete link';
-  END IF;
-
-  IF (SELECT coach_user_id FROM public.profiles WHERE user_id='00000000-0000-0000-0000-000000000011')
-      IS DISTINCT FROM '00000000-0000-0000-0000-000000000012'::uuid THEN
-    RAISE EXCEPTION 'Athlete profile coach pointer did not follow the Academy assignment';
-  END IF;
-
-  SELECT count(*) INTO v_session_count
-  FROM public.training_group_sessions
-  WHERE group_id=v_group AND status='scheduled';
-  IF v_session_count=0 THEN
-    RAISE EXCEPTION 'Academy weekly training dates were not generated';
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM public.training_group_members
-    WHERE group_id=v_group
-      AND athlete_user_id='00000000-0000-0000-0000-000000000011'
-      AND status='active'
-  ) THEN
-    RAISE EXCEPTION 'Academy schedule was not propagated to the selected Athlete';
-  END IF;
-
-  PERFORM set_config('test.academy_group_id',v_group::text,false);
-END
-$academy_schedule$;
 
 -- Coach and Athlete both see the same Academy-owned schedule through their
 -- authorized group access; no duplicate schedule copies are created.
