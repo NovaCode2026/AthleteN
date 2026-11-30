@@ -68,18 +68,23 @@ export default function Coach() {
   const [avatar, setAvatar] = useState<string | null>(null);
   const [trainingPoints, setTrainingPoints] = useState<DayPoint[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!profile?.user_id) return;
+    setLoadError(null);
     const links = await supabase.from('coach_athlete_links').select('athlete_user_id').eq('coach_user_id', profile.user_id).eq('status', 'active');
+    if (links.error) throw links.error;
     const ids = (links.data || []).map((x: any) => x.athlete_user_id);
 
     if (ids.length) {
       const p = await supabase.from('profiles').select('user_id,full_name,discipline,belt,weight_kg').in('user_id', ids);
+      if (p.error) throw p.error;
       const byId = new Map((p.data || []).map((x: any) => [x.user_id, x]));
       setAthletes(ids.map((id: string) => ({ athlete_user_id: id, ...(byId.get(id) || {}) })));
 
       const matches = await supabase.from('matches').select('result').in('user_id', ids).limit(500);
+      if (matches.error) throw matches.error;
       const results = matches.data || [];
       setWins(results.filter((m: any) => /win/i.test(String(m.result || ''))).length);
       setLosses(results.filter((m: any) => /loss/i.test(String(m.result || ''))).length);
@@ -88,16 +93,19 @@ export default function Coach() {
       const since = new Date();
       since.setDate(since.getDate() - 6);
       const groupRows = await supabase.from('training_groups').select('id').eq('coach_user_id', profile.user_id).eq('active', true);
+      if (groupRows.error) throw groupRows.error;
       const groupIds = (groupRows.data || []).map((g:any)=>g.id);
       const sessionRows = groupIds.length ? await supabase.from('training_group_sessions').select('id,session_date').in('group_id',groupIds).gte('session_date',since.toISOString().slice(0,10)).neq('status','cancelled').order('session_date',{ascending:true}) : {data:[],error:null} as any;
+      if (sessionRows.error) throw sessionRows.error;
       const sessionIds = (sessionRows.data || []).map((s:any)=>s.id);
       const attendanceRows = sessionIds.length ? await supabase.from('training_group_attendance').select('session_id,athlete_user_id,status').in('session_id',sessionIds).in('status',['present','late']) : {data:[],error:null} as any;
+      if (attendanceRows.error) throw attendanceRows.error;
       const attendedBySession = new Map<string,number>();
       for (const a of attendanceRows.data || []) attendedBySession.set(a.session_id,(attendedBySession.get(a.session_id)||0)+1);
       const points: DayPoint[] = [];
       for (let i = 6; i >= 0; i -= 1) {
         const d = new Date(); d.setDate(d.getDate()-i);
-        const key=d.toISOString().slice(0,10);
+        const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
         const todays=(sessionRows.data||[]).filter((s:any)=>String(s.session_date).slice(0,10)===key);
         points.push({label:d.toLocaleDateString(undefined,{weekday:'short'}).slice(0,2),sessions:todays.length,attended:todays.reduce((n:number,s:any)=>n+(attendedBySession.get(s.id)||0),0)});
       }
@@ -109,8 +117,10 @@ export default function Coach() {
     }
 
     const approval = await supabase.from('coach_approval_requests').select('id', { count: 'exact', head: true }).eq('coach_user_id', profile.user_id).eq('status', 'pending');
+    if (approval.error) throw approval.error;
     setApprovals(approval.count || 0);
     const tournaments = await supabase.from('tournaments').select('id', { count: 'exact', head: true }).eq('coach_user_id', profile.user_id).gte('starts_at', new Date().toISOString());
+    if (tournaments.error) throw tournaments.error;
     setEvents(tournaments.count || 0);
 
     if (profile.profile_image_path) {
@@ -119,9 +129,9 @@ export default function Coach() {
     } else setAvatar(null);
   }, [profile?.user_id, profile?.profile_image_path, syncVersion]);
 
-  const refresh=async()=>{setRefreshing(true);try{await load()}finally{setRefreshing(false)}};
+  const refresh=async()=>{setRefreshing(true);try{await load()}catch(e){setLoadError(e instanceof Error?e.message:'Coach dashboard data failed to load.')}finally{setRefreshing(false)}};
 
- useEffect(() => { void load(); }, [load]);
+ useEffect(() => { void load().catch(e=>setLoadError(e instanceof Error?e.message:'Coach dashboard data failed to load.')); }, [load]);
 
   const totalMatches = wins + losses + draws;
   const recordText = totalMatches ? String(wins) + 'W · ' + String(losses) + 'L' + (draws ? ' · ' + String(draws) + 'D' : '') : 'No match data yet';
