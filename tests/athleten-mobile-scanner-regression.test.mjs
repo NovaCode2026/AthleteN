@@ -233,7 +233,7 @@ test("web-mobile parity exposes essential and role-specific workflows from mobil
     "Academy Settings",
     "Academy Setup",
     "Admin Control Center",
-    "Admin Operations & Verification",
+    "Admin Operations",
     "Admin Support",
     "Badge Management",
     "Mobile Release Management",
