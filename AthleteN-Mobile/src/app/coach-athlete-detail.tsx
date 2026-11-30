@@ -19,6 +19,7 @@ export default function CoachAthleteDetail() {
     if (!profile?.user_id || !athleteId) return;
     const link = await supabase.from('coach_athlete_links').select('athlete_user_id,academy_id').eq('coach_user_id', profile.user_id).eq('athlete_user_id', athleteId).eq('status', 'active').maybeSingle();
     if (!link.data) { setAthlete(null); setScheduledSessions([]); return; }
+    const activeLink = link.data;
     const [p, s, m, md] = await Promise.all([
       supabase.from('profiles').select('full_name,username,discipline,belt,weight_kg,competition_weight_category,account_code').eq('user_id', athleteId).maybeSingle(),
       supabase.from('training_sessions').select('title,session_date,minutes,notes').eq('user_id', athleteId).order('session_date', { ascending: false }).limit(8),
@@ -41,8 +42,8 @@ export default function CoachAthleteDetail() {
         .in('id', memberGroupIds)
         .eq('coach_user_id', profile.user_id);
       const visibleGroups = groupRows.data || [];
-      const academyGroups = link.data.academy_id
-        ? visibleGroups.filter((row:any) => String(row.academy_id || '') === String(link.data.academy_id))
+      const academyGroups = activeLink.academy_id
+        ? visibleGroups.filter((row:any) => String(row.academy_id || '') === String(activeLink.academy_id))
         : visibleGroups.filter((row:any) => Boolean(row.academy_id));
       const preferredGroups = academyGroups.length
         ? academyGroups
