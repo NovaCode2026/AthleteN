@@ -214,6 +214,9 @@ CREATE POLICY test_training_groups_coach_write ON public.training_groups
 CREATE POLICY test_training_group_members_read ON public.training_group_members
   FOR SELECT TO authenticated
   USING (athlete_user_id=auth.uid() OR private.is_training_group_coach(group_id));
+CREATE POLICY test_training_group_members_academy_read ON public.training_group_members
+  FOR SELECT TO authenticated
+  USING (private.is_academy_admin_for_training_group(group_id));
 CREATE POLICY test_training_group_members_coach_write ON public.training_group_members
   FOR ALL TO authenticated
   USING (private.is_training_group_coach(group_id))
