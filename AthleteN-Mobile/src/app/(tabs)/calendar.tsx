@@ -24,11 +24,18 @@ export default function CalendarScreen(){
   let groupIds:string[]=[];
   if(profile?.role==='athlete'){
     const membership=await supabase.from('training_group_members').select('group_id,status').eq('athlete_user_id',session.user.id).eq('status','active');
-    groupIds=(membership.data||[]).map((row:any)=>String(row.group_id));
+    const linkedIds=[...new Set((membership.data||[]).map((row:any)=>String(row.group_id)))];
+    if(linkedIds.length){
+      const groupResult=await supabase.from('training_groups').select('id,academy_id').in('id',linkedIds);
+      const visibleGroups=groupResult.data||[];
+      const academyGroups=visibleGroups.filter((row:any)=>Boolean(row.academy_id)&&(!profile?.academy_id||String(row.academy_id)===String(profile.academy_id)));
+      const preferredGroups=academyGroups.length?academyGroups:visibleGroups.filter((row:any)=>!row.academy_id);
+      groupIds=preferredGroups.map((row:any)=>String(row.id));
+    }
   }else{
     const groupQuery=profile?.academy_id
-      ?await supabase.from('training_groups').select('id,coach_user_id').eq('active',true)
-      :await supabase.from('training_groups').select('id,coach_user_id').eq('coach_user_id',session.user.id).eq('active',true);
+      ?await supabase.from('training_groups').select('id,coach_user_id,academy_id').eq('academy_id',profile.academy_id).eq('active',true)
+      :await supabase.from('training_groups').select('id,coach_user_id,academy_id').eq('coach_user_id',session.user.id).is('academy_id',null).eq('active',true);
     groupIds=(groupQuery.data||[]).map((row:any)=>String(row.id));
   }
   let groupSessions:any[]=[];
