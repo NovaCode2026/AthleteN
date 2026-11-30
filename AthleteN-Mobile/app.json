@@ -89,7 +89,7 @@
     },
     "extra": {
       "eas": {
-        "projectId": "7f308f88-5459-4f51-bb76-981f381eee3c"
+        "projectId": "ce8055a1-6547-4dae-b93f-1ab9b2751ad7"
       }
     },
     "ios": {
@@ -100,7 +100,7 @@
     },
     "updates": {
       "enabled": true,
-      "url": "https://u.expo.dev/7f308f88-5459-4f51-bb76-981f381eee3c",
+      "url": "https://u.expo.dev/ce8055a1-6547-4dae-b93f-1ab9b2751ad7",
       "checkAutomatically": "NEVER",
       "fallbackToCacheTimeout": 3000
     }
