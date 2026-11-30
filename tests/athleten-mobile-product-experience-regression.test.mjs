@@ -14,8 +14,8 @@ test("Athlete Intelligence is a saved-record analytics destination, separate fro
   assert.match(tabs, /\{id:'ai',label:'Intelligence',icon:'chart'/);
   assert.match(intelligence, /A data dashboard, not a chat/);
   assert.match(intelligence, /OPEN AI COACH/);
-  assert.match(more, /title: 'Athlete Intelligence'[\\s\\S]*route: '\/ai'/);
-  assert.match(more, /title="AI Coach"[\s\S]*router\.push\('\/ai-coach'\)/);
+  assert.match(more, /title: 'Athlete Intelligence'[\s\S]*route: '\/ai'/);
+  assert.match(more, /title: 'AI Coach'[\s\S]*route: '\/ai-coach'/);
   assert.match(home, /title="AI COACH"[\s\S]*router\.push\('\/ai-coach'\)/);
 
   assert.match(coach, /\.netlify\/functions\/ai-coach/);
