@@ -17,7 +17,7 @@ test("signed webhook events are claimed durably before provider-specific effects
 });
 
 test("Stripe asynchronous checkout success is processed by the same validated activation flow",()=>{
-  assert.match(webhook,/event === "checkout\\.session\\.completed" \\|\\| event === "checkout\\.session\\.async_payment_succeeded"/);
+  assert.ok(webhook.includes('event === "checkout.session.completed" || event === "checkout.session.async_payment_succeeded"'));
   assert.match(webhook,/session\\?\\.payment_status === "paid"/);
   assert.match(webhook,/activateTrialFromOrder/);
   assert.match(webhook,/retrieveStripeSubscription/);
