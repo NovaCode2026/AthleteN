@@ -189,7 +189,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       'taekwondo_poomsae_performances', 'athlete_seasons',
       'competition_journals', 'fight_iq_entries', 'technique_progress',
       'athlete_challenges', 'personal_records', 'athlete_milestones',
-      'athlete_timeline_events'
+      'athlete_timeline_events',
+      'coach_athlete_links', 'academy_memberships', 'training_groups',
+      'training_group_members', 'training_group_sessions', 'training_group_attendance'
     ];
     channel.on(
       'postgres_changes',
