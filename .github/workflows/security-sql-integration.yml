@@ -13,6 +13,8 @@ on:
       - "supabase/migrations/*_tournament_scan_single_flight_locks.sql"
       - "supabase/migrations/*_parent_approval_email_send_rate_limit.sql"
       - "supabase/migrations/*_platform_admin_control_centre.sql"
+      - "supabase/migrations/20261130101500_harden_academy_tournament_read_membership.sql"
+      - "supabase/migrations/20261130102000_revoke_anonymous_public_table_mutation.sql"
       - "tests/platform-admin-control-centre.test.mjs"
       - "tests/sql/platform-admin-control-centre-*.sql"
       - "tests/sql/**"
@@ -104,6 +106,22 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d athleten_security_test -v ON_ERROR_STOP=1 -f tests/sql/profile-relationship-authority-assertions.sql
+      - name: Create isolated release-security migration database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h 127.0.0.1 -U postgres athleten_release_security_test
+      - name: Apply candidate release security migrations
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d athleten_release_security_test -v ON_ERROR_STOP=1 -f tests/sql/release-security-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d athleten_release_security_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261130102000_revoke_anonymous_public_table_mutation.sql
+          psql -h 127.0.0.1 -U postgres -d athleten_release_security_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261130101500_harden_academy_tournament_read_membership.sql
+      - name: Verify anon privilege revocation and active Academy membership authorization
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d athleten_release_security_test -v ON_ERROR_STOP=1 -f tests/sql/release-security-assertions.sql
+
       - name: Create isolated parent approval email rate-limit database
         env:
           PGPASSWORD: postgres
