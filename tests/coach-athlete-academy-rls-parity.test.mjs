@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readMigration } from './helpers/read-migration.mjs';
 
-const sql=readMigration('coach_athlete_schedule_parity_realtime');
+const sql=readMigration('coach_athlete_academy_rls_parity');
 
 test('shared schedule and relationship tables publish realtime changes',()=>{
  for(const table of ['coach_athlete_links','academy_memberships','training_groups','training_group_members','training_group_sessions','training_group_attendance']) assert.match(sql,new RegExp(table));
