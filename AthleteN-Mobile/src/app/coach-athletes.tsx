@@ -42,6 +42,7 @@ export default function CoachAthletes() {
   return (
     <Screen bottomBar={<CoachNav active="athletes" />}>
       <Header eyebrow="TEAM" title="My Athletes" subtitle="Your active roster, athlete details and competition categories." />
+      {loadError ? <Card><Text style={{color:c.danger,fontWeight:'900'}}>Roster failed to load</Text><Text style={{color:c.muted,fontSize:11,marginTop:4}}>{loadError}</Text><Pressable onPress={()=>void load().catch(e=>setLoadError(e instanceof Error?e.message:'Retry failed'))}><Text style={{color:c.accentBright,fontWeight:'900',marginTop:10}}>Retry</Text></Pressable></Card> : null}
       <View style={{ gap: 8 }}>
         <Card accent>
           <Text style={{ color: c.accentBright, fontSize: 9, fontWeight: '900' }}>ATHLETE-INITIATED CONNECTIONS</Text>
