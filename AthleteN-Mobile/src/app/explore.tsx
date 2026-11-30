@@ -83,7 +83,7 @@ export default function ExploreScreen() {
     if (profile?.role === 'coach') athleteGroups.push({ title: 'Coach Workspace', items: [
       { title: 'Coach Dashboard', text: 'Roster, activity and coaching overview', route: '/coach', icon: 'people' },
       { title: 'Coach Notifications', text: 'Requests and coaching updates', route: '/coach-notifications', icon: 'bell' },
-      { title: 'Coach Tools', text: 'Competition centre, reports and profile', route: '/coach-more', icon: 'dashboard' },
+      { title: 'Coach More', text: 'Competition centre, reports and profile', route: '/coach-more', icon: 'dashboard' },
     ]});
     if (profile?.role === 'academy_admin') athleteGroups.push({ title: 'Academy Workspace', items: [
       { title: 'Academy Management', text: 'Athletes, staff, attendance, fees and operations', route: '/academy', icon: 'school-outline' },
