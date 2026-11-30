@@ -11,6 +11,8 @@ const coachTraining = readFileSync(new URL("../AthleteN-Mobile/src/app/coach-tra
 const coachAthleteDetail = readFileSync(new URL("../AthleteN-Mobile/src/app/coach-athlete-detail.tsx", import.meta.url), "utf8");
 const academyOps = readFileSync(new URL("../AthleteN-Mobile/src/app/academy-operations.tsx", import.meta.url), "utf8");
 const academyHome = readFileSync(new URL("../AthleteN-Mobile/src/app/(tabs)/academy.tsx", import.meta.url), "utf8");
+const webCoachAcademy = readFileSync(new URL("../src/components/coach/CoachAcademyDashboard.tsx", import.meta.url), "utf8");
+const webAcademyOperations = readFileSync(new URL("../src/components/coach/AcademyManagementSuite.tsx", import.meta.url), "utf8");
 
 test("Academy schedules have an explicit canonical owner and Coach fallback is nullable", () => {
   assert.match(migration, /ADD COLUMN IF NOT EXISTS academy_id uuid REFERENCES public\.academies/);
@@ -80,4 +82,26 @@ test("Athlete home and calendar prefer Academy schedules and fall back to Coach 
   assert.match(coachAthleteDetail, /attendance_status/);
   assert.match(coachAthleteDetail, /syncVersion/);
   assert.match(academyHome, /ACADEMY-CONTROLLED/);
+});
+
+test("web Academy and Coach workspaces refresh shared links, schedules and attendance", () => {
+  assert.match(webCoachAcademy, /training_group_attendance/);
+  assert.match(webCoachAcademy, /training_group_sessions/);
+  assert.match(webAcademyOperations, /academy-operations-sync-/);
+  for (const table of [
+    "academy_memberships",
+    "coach_athlete_links",
+    "academy_coach_attendance",
+    "academy_coach_availability",
+    "academy_notification_preferences",
+    "training_groups",
+    "training_group_members",
+    "training_group_sessions",
+    "training_group_attendance"
+  ]) {
+    assert.ok(webAcademyOperations.includes('table:"' + table + '"') || webCoachAcademy.includes('table:"' + table + '"'), "Missing web Realtime source: " + table);
+  }
+  assert.match(authContext, /academy_fee_invoices/);
+  assert.match(authContext, /academy_athlete_transfer_requests/);
+  assert.match(authContext, /academy_staff_assignments/);
 });
