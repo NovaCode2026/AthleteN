@@ -173,12 +173,37 @@ AS $function$
   SELECT EXISTS(SELECT 1 FROM public.training_group_members m WHERE m.group_id=p_group_id AND m.athlete_user_id=auth.uid() AND m.status='active');
 $function$;
 
+CREATE OR REPLACE FUNCTION private.is_academy_admin_for_training_group(p_group_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
+AS $function$
+  SELECT EXISTS(
+    SELECT 1 FROM public.training_groups g
+    JOIN public.academy_memberships m ON m.academy_id=g.academy_id
+    WHERE g.id=p_group_id AND m.user_id=auth.uid()
+      AND m.role='academy_admin' AND m.status='active'
+  );
+$function$;
+CREATE OR REPLACE FUNCTION private.is_academy_admin_for_training_session(p_session_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
+AS $function$
+  SELECT EXISTS(
+    SELECT 1 FROM public.training_group_sessions s
+    JOIN public.training_groups g ON g.id=s.group_id
+    JOIN public.academy_memberships m ON m.academy_id=g.academy_id
+    WHERE s.id=p_session_id AND m.user_id=auth.uid()
+      AND m.role='academy_admin' AND m.status='active'
+  );
+$function$;
+
 ALTER TABLE public.training_groups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.training_group_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.training_group_sessions ENABLE ROW LEVEL SECURITY;
 CREATE POLICY test_training_groups_read ON public.training_groups
   FOR SELECT TO authenticated
   USING (coach_user_id=auth.uid() OR private.is_active_training_group_member(id));
+CREATE POLICY test_training_groups_academy_read ON public.training_groups
+  FOR SELECT TO authenticated
+  USING (private.is_academy_admin_for_training_group(id));
 CREATE POLICY test_training_groups_coach_write ON public.training_groups
   FOR ALL TO authenticated
   USING (coach_user_id=auth.uid())
@@ -193,6 +218,9 @@ CREATE POLICY test_training_group_members_coach_write ON public.training_group_m
 CREATE POLICY test_training_group_sessions_read ON public.training_group_sessions
   FOR SELECT TO authenticated
   USING (private.is_training_group_coach(group_id) OR private.is_active_training_group_member(group_id));
+CREATE POLICY test_training_group_sessions_academy_read ON public.training_group_sessions
+  FOR SELECT TO authenticated
+  USING (private.is_academy_admin_for_training_session(id));
 CREATE POLICY test_training_group_sessions_coach_write ON public.training_group_sessions
   FOR ALL TO authenticated
   USING (private.is_training_group_coach(group_id))
