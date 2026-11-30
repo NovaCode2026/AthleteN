@@ -7,6 +7,8 @@ import { supabase } from '@/lib/supabase';
 
 const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const todayIST=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const validDate=(v:string)=>/^\\d{4}-\\d{2}-\\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'));
+const validTime=(v:string)=>/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v);
 type Athlete={user_id:string;full_name?:string|null};
 type Group={id:string;name:string;academy_id?:string|null;focus_area?:string|null;recurrence_days:string[];start_time?:string|null;duration_minutes:number;active:boolean};
 type Session={id:string;group_id:string;session_date:string;start_time?:string|null;title:string;status:string;training_type?:string|null;locked?:boolean};
@@ -24,32 +26,38 @@ export default function CoachTraining(){
  const [duration,setDuration]=useState('90');
  const [startTime,setStartTime]=useState('17:00');
  const [days,setDays]=useState<string[]>(['Mon','Wed','Fri']);
- const [busy,setBusy]=useState(false); const [extraDate,setExtraDate]=useState(todayIST()); const [extraType,setExtraType]=useState('sparring'); const [extraTitle,setExtraTitle]=useState('Extra Sparring'); const [extraTime,setExtraTime]=useState('19:00'); const [extraVenue,setExtraVenue]=useState(''); const [extraNotes,setExtraNotes]=useState(''); const [holidayDate,setHolidayDate]=useState(new Date().toISOString().slice(0,10)); const [holidayReason,setHolidayReason]=useState('Academy holiday'); const [holidayGroup,setHolidayGroup]=useState<string>(''); const [extraGroup,setExtraGroup]=useState<string>('');
+ const [busy,setBusy]=useState(false); const [extraDate,setExtraDate]=useState(todayIST()); const [extraType,setExtraType]=useState('sparring'); const [extraTitle,setExtraTitle]=useState('Extra Sparring'); const [extraTime,setExtraTime]=useState('19:00'); const [extraVenue,setExtraVenue]=useState(''); const [extraNotes,setExtraNotes]=useState(''); const [holidayDate,setHolidayDate]=useState(todayIST()); const [loadError,setLoadError]=useState<string|null>(null); const [holidayReason,setHolidayReason]=useState('Academy holiday'); const [holidayGroup,setHolidayGroup]=useState<string>(''); const [extraGroup,setExtraGroup]=useState<string>('');
 
  const load=useCallback(async()=>{
   if(!profile?.user_id)return;
+  setLoadError(null);
   const links=await supabase.from('coach_athlete_links').select('athlete_user_id').eq('coach_user_id',profile.user_id).eq('status','active');
+  if(links.error)throw links.error;
   const ids=(links.data||[]).map((x:any)=>x.athlete_user_id);
   if(ids.length){
    const p=await supabase.from('profiles').select('user_id,full_name').in('user_id',ids);
+   if(p.error)throw p.error;
    setAthletes((p.data||[]) as Athlete[]);
   } else setAthletes([]);
   const g=await supabase.from('training_groups').select('id,name,academy_id,focus_area,recurrence_days,start_time,duration_minutes,active').eq('coach_user_id',profile.user_id).eq('active',true).order('created_at',{ascending:false});
+  if(g.error)throw g.error;
   setGroups((g.data||[]) as Group[]);
   const gids=(g.data||[]).map((x:any)=>x.id);
   if(gids.length){
    const s=await supabase.from('training_group_sessions').select('id,group_id,session_date,start_time,title,status,training_type,venue,notes,locked').in('group_id',gids).order('session_date',{ascending:false}).limit(100);
+   if(s.error)throw s.error;
    setSessions((s.data||[]) as Session[]);
   } else setSessions([]);
  },[profile?.user_id,syncVersion]);
 
- useEffect(()=>{void load()},[load]);
+ useEffect(()=>{void load().catch(e=>setLoadError(e instanceof Error?e.message:'Training data could not be loaded.'))},[load]);
 
  const toggleDay=(d:string)=>setDays(v=>v.includes(d)?v.filter(x=>x!==d):[...v,d]);
  const toggleAthlete=(id:string)=>setSelectedAthletes(v=>v.includes(id)?v.filter(x=>x!==id):[...v,id]);
 
  async function createGroup(){
   if(!profile?.user_id||!name.trim()||!days.length||!selectedAthletes.length)return Alert.alert('Complete training setup','Choose a name, at least one weekly day and at least one athlete.');
+  if(!validTime(startTime)||!Number.isFinite(Number(duration))||Number(duration)<15||Number(duration)>360)return Alert.alert('Invalid schedule','Enter a valid 24-hour time and duration between 15 and 360 minutes.');
   setBusy(true);
   const {data,error}=await supabase.rpc('create_coach_training_group',{p_name:name.trim(),p_focus:focus.trim(),p_recurrence_days:days,p_start_time:startTime,p_duration_minutes:Number(duration)||90,p_athlete_ids:selectedAthletes});
   setBusy(false);
@@ -57,15 +65,17 @@ export default function CoachTraining(){
   else{setSelectedAthletes([]);await load();Alert.alert('Training group created','AthleteN generated the next 8 weeks of regular sessions.');}
  }
 
- async function createExtra(){ const gid=extraGroup||groups[0]?.id; if(!gid)return Alert.alert('No training group','Create a regular group first.'); const {error}=await supabase.rpc('create_coach_extra_training',{p_group_id:gid,p_session_date:extraDate,p_start_time:extraTime,p_duration_minutes:Number(duration)||90,p_training_type:extraType,p_title:extraTitle.trim()||'Extra training',p_focus:null,p_venue:extraVenue.trim()||null,p_notes:extraNotes.trim()||null}); if(error)Alert.alert('Could not add extra training',error.message); else {await load();Alert.alert('Extra training added','The session is now on the group schedule.');} }
- async function cancelDate(){ const {data,error}=await supabase.rpc('cancel_coach_training_date',{p_date:holidayDate,p_group_id:holidayGroup||null,p_reason:holidayReason.trim()||'Academy holiday'}); if(error)Alert.alert('Could not cancel training',error.message); else {await load();Alert.alert('Training cancelled',String(data||0)+' session(s) cancelled. The group chat and notifications were updated automatically.');} }
+ async function createExtra(){ const gid=extraGroup||groups[0]?.id; if(!gid)return Alert.alert('No training group','Create a regular group first.'); if(!validDate(extraDate)||!validTime(extraTime)||!Number.isFinite(Number(duration))||Number(duration)<15||Number(duration)>360)return Alert.alert('Invalid schedule','Check the date, 24-hour time, and duration (15–360 minutes).'); setBusy(true); try{const {error}=await supabase.rpc('create_coach_extra_training',{p_group_id:gid,p_session_date:extraDate,p_start_time:extraTime,p_duration_minutes:Number(duration),p_training_type:extraType,p_title:extraTitle.trim()||'Extra training',p_focus:null,p_venue:extraVenue.trim()||null,p_notes:extraNotes.trim()||null}); if(error)throw error; await load();Alert.alert('Extra training added','The session is now on the group schedule.');}catch(e){Alert.alert('Could not add extra training',e instanceof Error?e.message:'Request failed.')}finally{setBusy(false)} }
+ async function cancelDate(){ if(!validDate(holidayDate))return Alert.alert('Invalid date','Use YYYY-MM-DD.'); setBusy(true);try{const {data,error}=await supabase.rpc('cancel_coach_training_date',{p_date:holidayDate,p_group_id:holidayGroup||null,p_reason:holidayReason.trim()||'Academy holiday'});if(error)throw error;await load();Alert.alert('Training cancelled',String(data||0)+' session(s) cancelled.');}catch(e){Alert.alert('Could not cancel training',e instanceof Error?e.message:'Request failed.')}finally{setBusy(false)} }
  async function markAllPresent(){ if(!selectedSession||selectedSession.status==='cancelled'||selectedSession.locked)return; const m=await supabase.from('training_group_members').select('athlete_user_id').eq('group_id',selectedSession.group_id).eq('status','active'); const ids=(m.data||[]).map((x:any)=>x.athlete_user_id); const {error}=await supabase.from('training_group_attendance').upsert(ids.map(id=>({session_id:selectedSession.id,athlete_user_id:id,status:'present',updated_at:new Date().toISOString()})),{onConflict:'session_id,athlete_user_id'}); if(error)Alert.alert('Attendance not saved',error.message); else setAttendance(Object.fromEntries(ids.map(id=>[id,'present']))); }
  async function lockAttendance(){ if(!selectedSession)return; const {error}=await supabase.from('training_group_sessions').update({locked:true,updated_at:new Date().toISOString()}).eq('id',selectedSession.id).eq('locked',false); if(error)Alert.alert('Could not lock attendance',error.message); else {setSelectedSession({...selectedSession,locked:true});Alert.alert('Attendance locked','This session can no longer be edited.');} }
  async function openAttendance(s:Session){
   setSelectedSession(s);
-  const {data}=await supabase.from('training_group_attendance').select('athlete_user_id,status').eq('session_id',s.id);
+  const {data,error}=await supabase.from('training_group_attendance').select('athlete_user_id,status').eq('session_id',s.id);
+  if(error){Alert.alert('Could not load attendance',error.message);return;}
   const map:Record<string,string>={}; for(const a of data||[])map[a.athlete_user_id]=a.status||'absent'; setAttendance(map);
   const m=await supabase.from('training_group_members').select('athlete_user_id').eq('group_id',s.group_id).eq('status','active');
+  if(m.error){Alert.alert('Could not load group members',m.error.message);return;}
   setSelectedAthletes((m.data||[]).map((x:any)=>x.athlete_user_id));
  }
 
@@ -75,6 +85,7 @@ export default function CoachTraining(){
 
  return <Screen>
   <Header back eyebrow="COACH / TRAINING" title="Training Control" subtitle="Build regular weekly training, assign athletes, and mark attendance session by session."/>
+  {loadError?<Card><Text style={{color:c.danger,fontWeight:'900'}}>Training data failed to load</Text><Text style={{color:c.muted,fontSize:11,marginTop:4}}>{loadError}</Text><Button title="RETRY" onPress={()=>void load().catch(e=>setLoadError(e instanceof Error?e.message:'Retry failed'))}/></Card>:null}
   <Section title="CREATE REGULAR TRAINING">
    <Card>
     <TextInput value={name} onChangeText={setName} placeholder="Training group name" placeholderTextColor={c.muted} style={input}/>
