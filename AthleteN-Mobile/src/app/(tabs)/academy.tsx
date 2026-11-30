@@ -44,7 +44,7 @@ function Stat({icon,label,value,sub,accent=c.accent,onPress}:{icon:string;label:
 }
 
 export default function Academy(){
- const {session,profile}=useAuth();
+ const {session,profile,syncVersion}=useAuth();
  const isAcademyRole = profile?.role === 'academy_admin' || profile?.role === 'academy';
  const [tab,setTab]=useState<Tab>('Dashboard');
  const router=useRouter();
@@ -152,7 +152,7 @@ export default function Academy(){
 
  useEffect(()=>{const subscription=DeviceEventEmitter.addListener('athleten-academy-navigation-updated',(ids:string[])=>{if(Array.isArray(ids))setNavOrder(ids.filter(id=>ACADEMY_NAV_AVAILABLE.some(item=>item.id===id)).slice(0,6));});return()=>subscription.remove();},[]);
  useEffect(()=>{void (async()=>{try{const raw=await AsyncStorage.getItem(ACADEMY_NAV_KEY);if(raw){const p=JSON.parse(raw);if(Array.isArray(p)){const valid=p.filter((x:string)=>ACADEMY_NAV_AVAILABLE.some(a=>a.id===x));const legacySecondary=valid.filter((x:string)=>x==='Finance'||x==='AI');const priority=valid.filter((x:string)=>x!=='Finance'&&x!=='AI');setNavOrder([...priority,...ACADEMY_NAV_DEFAULT.filter(x=>!priority.includes(x)),...legacySecondary].slice(0,6));}}}catch{}})()},[]);
- useEffect(()=>{void load()},[profile?.academy_id]);
+ useEffect(()=>{void load()},[profile?.academy_id,syncVersion]);
  const refresh=async()=>{setRefreshing(true);try{await load()}finally{setRefreshing(false)}};
  useEffect(()=>{
   if(profile && !isAcademyRole){
