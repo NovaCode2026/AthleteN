@@ -1,5 +1,5 @@
 -- PR #76 hardening: Academy tournament reads must rely on active membership,
--- never the mutable profiles.academy_id cache pointer.
+-- never the mutable profile cache pointer.
 DROP POLICY IF EXISTS "Academy staff can view academy competitions" ON public.tournaments;
 
 CREATE POLICY "Academy staff can view academy competitions"
