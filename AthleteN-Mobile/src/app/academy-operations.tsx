@@ -21,7 +21,7 @@ const permissionSets:any={
 };
 
 export default function AcademyOperations(){
-  const {session,profile}=useAuth(); const router=useRouter(); const userId=session?.user?.id; const academyId=profile?.academy_id;
+  const {session,profile,syncVersion}=useAuth(); const router=useRouter(); const userId=session?.user?.id; const academyId=profile?.academy_id;
   const [section,setSection]=useState(()=>!profile?.academy_id?'guardians':profile?.role==='athlete'?'transfers':profile?.role==='coach'?'coach':'fees'); const [busy,setBusy]=useState(false); const [refreshing,setRefreshing]=useState(false); const [error,setError]=useState('');
   const [members,setMembers]=useState<any[]>([]); const [invoices,setInvoices]=useState<any[]>([]); const [payments,setPayments]=useState<any[]>([]);
   const [coachAttendance,setCoachAttendance]=useState<any[]>([]); const [availability,setAvailability]=useState<any[]>([]); const [transfers,setTransfers]=useState<any[]>([]);
@@ -38,6 +38,7 @@ export default function AcademyOperations(){
   const [staffUser,setStaffUser]=useState(''); const [staffRole,setStaffRole]=useState('operations'); const [reportType,setReportType]=useState('athletes');
   const isAdmin=profile?.role==='academy_admin'||profile?.role==='academy';
   const memberName=(id:string)=>members.find(x=>x.user_id===id)?.full_name||members.find(x=>x.user_id===id)?.username||'Member';
+  const activeCoachMembers=members.filter(x=>x.role==='coach'&&x.status==='active');
 
   const load=useCallback(async()=>{
     setError('');
@@ -81,7 +82,7 @@ export default function AcademyOperations(){
     const failedRequests=results.filter(x=>x.error);if(failedRequests.length)setError(`Academy data is partially unavailable: ${failedRequests.map(x=>`${x.key}: ${x.error}`).join(' | ')}`);
     const inbound=await supabase.from('academy_guardian_links').select('*').eq('guardian_user_id',userId).order('created_at',{ascending:false}).limit(50);
     if(inbound.data?.length)setGuardianLinks(prev=>[...inbound.data,...prev.filter((x:any)=>!inbound.data.some((y:any)=>y.id===x.id))]);
-  },[academyId,userId]);
+  },[academyId,userId,syncVersion]);
 
   useEffect(()=>{void load()},[load]);
   const refresh=async()=>{setRefreshing(true);try{await load()}finally{setRefreshing(false)}};
@@ -107,7 +108,7 @@ export default function AcademyOperations(){
   const requestSeat=(type='additional')=>run(()=>rpc('academy_request_coach_seat',{p_academy_id:academyId,p_request_type:type}),'Coach seat request submitted.');
   const reviewSeat=(row:any,approve:boolean)=>run(()=>rpc('academy_review_coach_seat_request',{p_request_id:row.id,p_approve:approve}),approve?'Seat request reviewed.':'Seat request rejected.');
   const savePrefs=()=>run(async()=>{const {error}=await supabase.from('academy_notification_preferences').upsert({academy_id:academyId,user_id:userId,...notificationPrefs,updated_at:new Date().toISOString()},{onConflict:'academy_id,user_id'});return {error};},'Notification preferences saved.');
-  const assignRole=()=>run(()=>rpc('academy_set_staff_assignment',{p_academy_id:academyId,p_user_id:staffUser,p_role_key:staffRole,p_permissions:permissionSets[staffRole]||[] }),'Staff permissions assigned.');
+  const assignRole=()=>{if(!activeCoachMembers.some(x=>x.user_id===staffUser)){Alert.alert('Select an active Academy Coach','Staff permissions can only be assigned to a Coach who has an active seat in this Academy.');return;}return run(()=>rpc('academy_set_staff_assignment',{p_academy_id:academyId,p_user_id:staffUser,p_role_key:staffRole,p_permissions:permissionSets[staffRole]||[] }),'Staff permissions assigned.');};
   const removeRole=(row:any)=>run(()=>rpc('academy_remove_staff_assignment',{p_academy_id:academyId,p_user_id:row.user_id}),'Staff permissions removed.');
   const csvCell=(v:any)=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const exportReport=async()=>{
@@ -199,7 +200,7 @@ export default function AcademyOperations(){
 
     {section==='roles'?<View style={{gap:9}}>
       <Text style={titleStyle}>Academy roles & permissions</Text><Text style={hintStyle}>Assign additional capabilities to an active Coach. This does not change the Coach's account role or confer Academy ownership.</Text>
-      <Card><Field label="COACH USER ID" value={staffUser} onChangeText={setStaffUser}/><View style={{flexDirection:'row',gap:7,flexWrap:'wrap'}}>{['manager','operations','finance','communications'].map(x=><Pressable key={x} onPress={()=>setStaffRole(x)} style={{padding:8,borderRadius:8,backgroundColor:staffRole===x?c.accent:c.surface}}><Text style={{color:c.text,fontSize:9}}>{x}</Text></Pressable>)}</View><Text style={hintStyle}>Permissions: {(permissionSets[staffRole]||[]).join(', ')}</Text><Button title="SAVE STAFF PERMISSIONS" onPress={assignRole} busy={busy}/></Card>
+      <Card><Text style={hintStyle}>SELECT AN ACTIVE ACADEMY COACH</Text>{activeCoachMembers.length?activeCoachMembers.map(x=><Pressable key={x.user_id} onPress={()=>setStaffUser(x.user_id)} style={{padding:11,borderRadius:11,borderWidth:1,borderColor:staffUser===x.user_id?c.accent:c.border,backgroundColor:staffUser===x.user_id?c.accentSoft:c.surface,marginBottom:6}}><Text style={{color:c.text,fontWeight:'900',fontSize:11}}>{x.full_name||x.username||'Coach'} {staffUser===x.user_id?' · SELECTED':''}</Text><Text style={hintStyle}>{x.user_id}</Text></Pressable>):<Text style={hintStyle}>No active Coach seats are available. Add and activate a Coach before assigning staff permissions.</Text>}<View style={{flexDirection:'row',gap:7,flexWrap:'wrap'}}>{['manager','operations','finance','communications'].map(x=><Pressable key={x} onPress={()=>setStaffRole(x)} style={{padding:8,borderRadius:8,backgroundColor:staffRole===x?c.accent:c.surface}}><Text style={{color:c.text,fontSize:9}}>{x}</Text></Pressable>)}</View><Text style={hintStyle}>Permissions: {(permissionSets[staffRole]||[]).join(', ')}</Text><Button title="SAVE STAFF PERMISSIONS" onPress={assignRole} busy={busy}/></Card>
       {staffAssignments.map(x=><Card key={x.id}><Text style={{color:c.text,fontWeight:'900'}}>{memberName(x.user_id)} · {x.role_key}</Text><Text style={hintStyle}>{x.permissions.join(', ')}</Text><Button title="REMOVE ASSIGNMENT" onPress={()=>removeRole(x)} busy={busy} secondary/></Card>)}
     </View>:null}
 
