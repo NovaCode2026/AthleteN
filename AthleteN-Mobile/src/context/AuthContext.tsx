@@ -189,7 +189,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       'taekwondo_poomsae_performances', 'athlete_seasons',
       'competition_journals', 'fight_iq_entries', 'technique_progress',
       'athlete_challenges', 'personal_records', 'athlete_milestones',
-      'athlete_timeline_events'
+      'athlete_timeline_events', 'academy_memberships'
     ];
     channel.on(
       'postgres_changes',
@@ -204,6 +204,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setSyncVersion((version) => version + 1);
           if (table === 'subscriptions' || table === 'account_entitlements') void loadProfile(userId);
         }
+      );
+    }
+    const relationshipTables = [
+      { table: 'coach_athlete_links', filter: `coach_user_id=eq.${userId}` },
+      { table: 'coach_athlete_links', filter: `athlete_user_id=eq.${userId}` },
+      { table: 'training_groups', filter: `coach_user_id=eq.${userId}` },
+      { table: 'training_group_members', filter: `athlete_user_id=eq.${userId}` },
+      { table: 'training_group_attendance', filter: `athlete_user_id=eq.${userId}` },
+      { table: 'training_group_sessions', filter: null }
+    ];
+    for (const item of relationshipTables) {
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: item.table, ...(item.filter ? { filter: item.filter } : {}) },
+        () => setSyncVersion((version) => version + 1)
       );
     }
     try {
