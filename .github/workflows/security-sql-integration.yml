@@ -8,6 +8,7 @@ on:
       - "supabase/migrations/*_academy_management_suite.sql"
       - "supabase/migrations/*_harden_academy_coach_attendance_audit.sql"
       - "supabase/migrations/*_harden_academy_active_coach_assignment.sql"
+      - "supabase/migrations/*_coach_athlete_schedule_precedence_and_rls.sql"
       - "supabase/migrations/*_harden_profile_relationship_authority.sql"
       - "supabase/migrations/*_tournament_scan_single_flight_locks.sql"
       - "supabase/migrations/*_parent_approval_email_send_rate_limit.sql"
@@ -18,6 +19,7 @@ on:
       - "tests/academy-management-suite.test.mjs"
       - "tests/academy-coach-attendance-audit-regression.test.mjs"
       - "tests/academy-active-coach-assignment-regression.test.mjs"
+      - "tests/coach-athlete-schedule-parity.test.mjs"
       - "docs/MIGRATION_HISTORY_DRIFT_2026-11-13.md"
       - "docs/PRODUCTION_READINESS_GATE_2026-11-12.md"
       - ".github/workflows/security-sql-integration.yml"
@@ -184,6 +186,15 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d athleten_academy_suite_test -v ON_ERROR_STOP=1 -f tests/sql/academy-management-suite-assertions.sql
+
+      - name: Apply Coach-Athlete schedule precedence and Academy RLS candidate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d athleten_academy_suite_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261130173000_coach_athlete_schedule_precedence_and_rls.sql
+      - name: Verify Academy-first schedules, Coach fallback, canonical links and owner RLS
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d athleten_academy_suite_test -v ON_ERROR_STOP=1 -f tests/sql/coach-athlete-schedule-precedence-assertions.sql
 
       - name: Create isolated Platform Admin Control Centre database
         env:
