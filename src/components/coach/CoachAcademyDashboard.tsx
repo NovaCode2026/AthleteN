@@ -77,7 +77,22 @@ export default function CoachAcademyDashboard({profile,setToast}:Props){
    setBusy(false);
   }
  }
- useEffect(()=>{void load();},[userId,academyId]); const pending=approvals.filter(x=>x.status==="pending"); const coachCount=seats.filter(x=>x.status==="active").length; const athleteCount=athletes.length; const weights=athletes.filter(a=>a.weight_kg!=null).map(a=>Number(a.weight_kg)); const averageWeight=weights.length?weights.reduce((s,n)=>s+n,0)/weights.length:0; const athleteMap=useMemo(()=>new Map(athletes.map(a=>[a.user_id,a])),[athletes]);
+ useEffect(()=>{void load();},[userId,academyId]);
+ useEffect(()=>{
+  if(!userId||!supabase)return;
+  const channel=supabase.channel(`coach-academy-sync-${userId}`);
+  const sources=[
+   {table:"coach_athlete_links",filter:`coach_user_id=eq.${userId}`},
+   {table:"coach_athlete_links",filter:`athlete_user_id=eq.${userId}`},
+   {table:"academy_memberships",filter:academyId?`academy_id=eq.${academyId}`:`user_id=eq.${userId}`},
+   {table:"training_groups",filter:`coach_user_id=eq.${userId}`},
+   {table:"training_group_members",filter:`athlete_user_id=eq.${userId}`},
+   {table:"training_group_sessions",filter:null}
+  ];
+  sources.forEach(source=>channel.on("postgres_changes",{event:"*",schema:"public",table:source.table,...(source.filter?{filter:source.filter}:{})},()=>{void load();}));
+  channel.subscribe();
+  return()=>{void supabase.removeChannel(channel);};
+ },[userId,academyId]); const pending=approvals.filter(x=>x.status==="pending"); const coachCount=seats.filter(x=>x.status==="active").length; const athleteCount=athletes.length; const weights=athletes.filter(a=>a.weight_kg!=null).map(a=>Number(a.weight_kg)); const averageWeight=weights.length?weights.reduce((s,n)=>s+n,0)/weights.length:0; const athleteMap=useMemo(()=>new Map(athletes.map(a=>[a.user_id,a])),[athletes]);
 
  async function review(id:string,status:"approved"|"rejected"){setSaving(true);try{const {error}=await supabase.rpc("review_coach_approval",{p_request_id:id,p_status:status,p_notes:null});if(error)throw error;setToast({type:"success",message:`Approval ${status}.`});await load();}catch(e){setToast({type:"error",message:e instanceof Error?e.message:"Approval could not be completed."});}finally{setSaving(false);}}
  async function createAcademy(){if(!newAcademy.trim())return;setSaving(true);try{const {error}=await supabase.rpc("create_academy_workspace",{p_name:newAcademy.trim(),p_city:null,p_state:null,p_country:"India"});if(error)throw error;setNewAcademy("");setToast({type:"success",message:"Academy created and your coach account is now its primary operator."});await load();}catch(e){setToast({type:"error",message:e instanceof Error?e.message:"Academy could not be created."});}finally{setSaving(false);}}
