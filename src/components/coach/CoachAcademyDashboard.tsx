@@ -82,11 +82,11 @@ export default function CoachAcademyDashboard({profile,setToast}:Props){
   if(!userId||!supabase)return;
   const channel=supabase.channel(`coach-academy-sync-${userId}`);
   const sources=[
-   {table:"coach_athlete_links",filter:`coach_user_id=eq.${userId}`},
-   {table:"coach_athlete_links",filter:`athlete_user_id=eq.${userId}`},
+   {table:"coach_athlete_links",filter:academyId?`academy_id=eq.${academyId}`:`coach_user_id=eq.${userId}`},
+   {table:"coach_athlete_links",filter:academyId?null:`athlete_user_id=eq.${userId}`},
    {table:"academy_memberships",filter:academyId?`academy_id=eq.${academyId}`:`user_id=eq.${userId}`},
-   {table:"training_groups",filter:`coach_user_id=eq.${userId}`},
-   {table:"training_group_members",filter:`athlete_user_id=eq.${userId}`},
+   {table:"training_groups",filter:academyId?null:`coach_user_id=eq.${userId}`},
+   {table:"training_group_members",filter:academyId?null:`athlete_user_id=eq.${userId}`},
    {table:"training_group_sessions",filter:null}
   ];
   sources.forEach(source=>channel.on("postgres_changes",{event:"*",schema:"public",table:source.table,...(source.filter?{filter:source.filter}:{})},()=>{void load();}));
