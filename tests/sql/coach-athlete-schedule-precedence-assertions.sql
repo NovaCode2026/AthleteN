@@ -161,10 +161,12 @@ $athlete_visibility$;
 
 -- Academy owners remain able to save their own operations rows and preferences
 -- even when their membership row is absent; this is a narrowly scoped owner rule.
+RESET ROLE;
 DELETE FROM public.academy_memberships
 WHERE academy_id='10000000-0000-0000-0000-000000000001'
   AND user_id='00000000-0000-0000-0000-000000000013';
 
+SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000013',false);
 DO $academy_owner_ops$
 BEGIN
