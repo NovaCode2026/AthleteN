@@ -210,17 +210,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Realtime still applies each subscriber's SELECT RLS policy, and a Coach
     // must receive changes to their athletes' memberships/attendance, not only
     // rows whose athlete_user_id happens to equal the Coach's own id.
+    // RLS determines which shared rows each signed-in role can observe.
+    // This lets an Academy Admin refresh cross-Coach records while a Coach or
+    // Athlete only receives events for rows their SELECT policies expose.
     const relationshipTables = [
-      { table: 'coach_athlete_links', filter: `coach_user_id=eq.${userId}` },
-      { table: 'coach_athlete_links', filter: `athlete_user_id=eq.${userId}` },
-      { table: 'academy_memberships', filter: `user_id=eq.${userId}` },
+      { table: 'coach_athlete_links', filter: null },
+      { table: 'academy_memberships', filter: null },
       { table: 'training_groups', filter: null },
       { table: 'training_group_members', filter: null },
       { table: 'training_group_sessions', filter: null },
       { table: 'training_group_attendance', filter: null },
-      { table: 'academy_coach_attendance', filter: `coach_user_id=eq.${userId}` },
-      { table: 'academy_coach_availability', filter: `coach_user_id=eq.${userId}` },
-      { table: 'academy_notification_preferences', filter: `user_id=eq.${userId}` }
+      { table: 'academy_coach_attendance', filter: null },
+      { table: 'academy_coach_availability', filter: null },
+      { table: 'academy_notification_preferences', filter: null },
+      { table: 'academy_fee_invoices', filter: null },
+      { table: 'academy_fee_payments', filter: null },
+      { table: 'academy_athlete_transfer_requests', filter: null },
+      { table: 'academy_announcements', filter: null },
+      { table: 'academy_guardian_links', filter: null },
+      { table: 'academy_report_exports', filter: null },
+      { table: 'academy_seat_requests', filter: null },
+      { table: 'academy_staff_assignments', filter: null },
+      { table: 'academy_audit_log', filter: null }
     ];
     for (const item of relationshipTables) {
       channel.on(
