@@ -84,9 +84,9 @@ export default async function handler(request) {
     return Response.json({
       balance: Math.max(0, Number(summary?.balance) || 0),
       dailyAdsUsed: Math.max(0, Number(summary?.daily_ads_used) || 0),
-      dailyAdsLimit: Number(summary?.daily_ads_limit) || 3,
+      dailyAdsLimit: Number(summary?.daily_ads_limit ?? 3),
       monthlyAdCreditsEarned: Math.max(0, Number(summary?.monthly_ad_credits_earned) || 0),
-      monthlyAdCreditsLimit: Number(summary?.monthly_ad_credits_limit) || 30,
+      monthlyAdCreditsLimit: Number(summary?.monthly_ad_credits_limit ?? 30),
       history: pageRows.map(({ id, reward_key, amount, event_type, expires_at, created_at, provider }) => ({
         id, rewardKey: reward_key, amount, eventType: event_type, expiresAt: expires_at, createdAt: created_at, provider
       })),
