@@ -63,7 +63,8 @@ test("all shared Coach-Athlete schedule and attendance tables are enabled for Re
     assert.match(migration, new RegExp("'" + table + "'"));
     assert.match(authContext, new RegExp("table: '" + table + "'"));
   }
-  assert.match(authContext, /'academy_memberships'/);\n  assert.match(authContext, /table: 'training_groups', filter: null/);
+  assert.match(authContext, /'academy_memberships'/);
+  assert.match(authContext, /table: 'training_groups', filter: null/);
   assert.match(authContext, /table: 'training_group_members', filter: null/);
   assert.match(authContext, /table: 'training_group_sessions', filter: null/);
   assert.match(authContext, /table: 'training_group_attendance', filter: null/);
