@@ -42,12 +42,12 @@ export default function HomeScreen(){
    const todayKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
    const linkedGroupIds=[...new Set((membership.data||[]).map((row:any)=>String(row.group_id)))];
    if(linkedGroupIds.length){
-    const groupsResult=await supabase.from('training_groups').select('id,name,academy_id').in('id',linkedGroupIds);
+    const groupsResult=await supabase.from('training_groups').select('id,name,academy_id,schedule_source').in('id',linkedGroupIds);
     const visibleGroups=groupsResult.data||[];
-    const academyGroups=visibleGroups.filter((row:any)=>Boolean(row.academy_id)&&(!profile?.academy_id||String(row.academy_id)===String(profile.academy_id)));
+    const academyGroups=visibleGroups.filter((row:any)=>row.schedule_source==='academy'&&Boolean(row.academy_id)&&(!profile?.academy_id||String(row.academy_id)===String(profile.academy_id)));
     // Academy owns the schedule when it has published one. Coach-created groups
     // are the fallback only when there is no applicable Academy schedule.
-    const preferredGroups=academyGroups.length?academyGroups:visibleGroups.filter((row:any)=>!row.academy_id);
+    const preferredGroups=academyGroups.length?academyGroups:visibleGroups.filter((row:any)=>row.schedule_source!=='academy');
     const preferredIds=preferredGroups.map((row:any)=>String(row.id));
     if(preferredIds.length){
      const sessionsResult=await supabase.from('training_group_sessions').select('id,group_id,session_date,start_time,title,status,venue').in('group_id',preferredIds).gte('session_date',todayKey).neq('status','cancelled').order('session_date',{ascending:true}).order('start_time',{ascending:true}).limit(6);
