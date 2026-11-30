@@ -16,7 +16,7 @@ type Athlete = {
 };
 
 export default function CoachAthletes() {
-  const { profile } = useAuth();
+  const { profile, syncVersion } = useAuth();
   const router = useRouter();
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [search, setSearch] = useState('');
@@ -29,7 +29,7 @@ export default function CoachAthletes() {
     const p = await supabase.from('profiles').select('user_id,full_name,belt,discipline,weight_kg,competition_weight_category').in('user_id', ids);
     const byId = new Map((p.data || []).map((x: any) => [x.user_id, x]));
     setAthletes(ids.map((id: string) => ({ athlete_user_id: id, ...(byId.get(id) || {}) })));
-  }, [profile?.user_id]);
+  }, [profile?.user_id, syncVersion]);
 
   useEffect(() => { void load(); }, [load]);
 
