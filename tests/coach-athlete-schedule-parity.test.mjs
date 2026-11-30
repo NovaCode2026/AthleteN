@@ -8,6 +8,7 @@ const authContext = readFileSync(new URL("../AthleteN-Mobile/src/context/AuthCon
 const athleteHome = readFileSync(new URL("../AthleteN-Mobile/src/app/home.tsx", import.meta.url), "utf8");
 const athleteCalendar = readFileSync(new URL("../AthleteN-Mobile/src/app/(tabs)/calendar.tsx", import.meta.url), "utf8");
 const coachTraining = readFileSync(new URL("../AthleteN-Mobile/src/app/coach-training.tsx", import.meta.url), "utf8");
+const coachAthleteDetail = readFileSync(new URL("../AthleteN-Mobile/src/app/coach-athlete-detail.tsx", import.meta.url), "utf8");
 const academyOps = readFileSync(new URL("../AthleteN-Mobile/src/app/academy-operations.tsx", import.meta.url), "utf8");
 const academyHome = readFileSync(new URL("../AthleteN-Mobile/src/app/(tabs)/academy.tsx", import.meta.url), "utf8");
 
@@ -75,5 +76,8 @@ test("Athlete home and calendar prefer Academy schedules and fall back to Coach 
   assert.match(athleteHome, /academyGroups\.length\?academyGroups:visibleGroups\.filter/);
   assert.match(athleteCalendar, /academyGroups\.length\?academyGroups:visibleGroups\.filter/);
   assert.match(coachTraining, /ACADEMY-CONTROLLED SCHEDULE/);
+  assert.match(coachAthleteDetail, /SHARED TRAINING SCHEDULE/);
+  assert.match(coachAthleteDetail, /attendance_status/);
+  assert.match(coachAthleteDetail, /syncVersion/);
   assert.match(academyHome, /ACADEMY-CONTROLLED/);
 });
