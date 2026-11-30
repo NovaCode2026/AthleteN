@@ -38,7 +38,7 @@ export async function assertPublicHttpUrl(value, resolveHostAddresses) {
   } catch {
     throw new Error("INVALID_SOURCE_URL");
   }
-  if (url.protocol !== "https:" || url.username || url.password || url.port) {
+  if (url.username || url.password || url.port) {
     throw new Error("UNSUPPORTED_SOURCE_URL");
   }
   const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
@@ -49,8 +49,10 @@ export async function assertPublicHttpUrl(value, resolveHostAddresses) {
     throw new Error("PRIVATE_SOURCE_BLOCKED");
   }
   if (isIP(hostname)) {
-    if (isBlockedIp(hostname)) throw new Error("PRIVATE_SOURCE_BLOCKED");
-    return url;
+    throw new Error("PRIVATE_SOURCE_BLOCKED");
+  }
+  if (url.protocol !== "https:") {
+    throw new Error("UNSUPPORTED_SOURCE_URL");
   }
   if (!hostname.includes(".") || typeof resolveHostAddresses !== "function") {
     throw new Error("PRIVATE_SOURCE_BLOCKED");
