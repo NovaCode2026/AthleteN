@@ -38,7 +38,7 @@ export async function assertPublicHttpUrl(value, resolveHostAddresses) {
   } catch {
     throw new Error("INVALID_SOURCE_URL");
   }
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.port) {
+  if (url.protocol !== "https:" || url.username || url.password || url.port) {
     throw new Error("UNSUPPORTED_SOURCE_URL");
   }
   const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
