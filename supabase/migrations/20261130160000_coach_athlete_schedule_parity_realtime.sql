@@ -66,7 +66,7 @@ BEGIN
       AND p.coach_user_id IS NOT NULL;
   END IF;
 
-  RETURN COALESCE(NEW,OLD);
+  RETURN NULL;
 END;
 $function$;
 
