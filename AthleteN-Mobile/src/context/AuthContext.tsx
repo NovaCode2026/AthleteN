@@ -164,9 +164,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
     };
 
-    // Defer permission prompts/token registration until after the first route
-    // has had time to render. Native notification failures remain non-fatal.
-    const initialPushTimer = setTimeout(() => syncPushToken(true), 12000);
+    // Defer permission prompts/token registration briefly so the first route renders,
+    // but don't make users wait through a long delay. Native failures remain non-fatal.
+    const initialPushTimer = setTimeout(() => syncPushToken(true), 3000);
     const appStateSubscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') syncPushToken(false);
     });
