@@ -4,13 +4,13 @@
     "slug": "athleten",
     "version": "1.0.5",
     "orientation": "default",
-    "icon": "./assets/logo.webp",
+    "icon": "./assets/images/favicon.png",
     "scheme": "athleten",
     "userInterfaceStyle": "dark",
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#05070B",
-        "foregroundImage": "./assets/logo.webp"
+        "foregroundImage": "./assets/images/favicon.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.novacode.athleten",
@@ -32,7 +32,7 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#05070B",
-          "image": "./assets/logo.webp",
+          "image": "./assets/images/favicon.png",
           "imageWidth": 240,
           "resizeMode": "contain"
         }
