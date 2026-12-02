@@ -90,27 +90,22 @@ export async function registerForPushNotifications(
   const persisted = await serializePushTokenWrite(async () => {
     if (generation !== pushRegistrationGeneration) return false;
 
-    const { error } = await supabase.from('device_push_tokens').upsert(
-      {
-        user_id: userId,
+    const { error } = await supabase.functions.invoke('push-device-token', {
+      body: {
+        action: 'register',
         token,
         platform: Platform.OS,
-        app_version: Constants.expoConfig?.version ?? null,
-        last_seen_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        appVersion: Constants.expoConfig?.version ?? null,
       },
-      { onConflict: 'token' }
-    );
+    });
     if (error) throw error;
 
     // If account switching/sign-out happened during the database write, remove
     // only this stale owner row before allowing a newer queued registration.
     if (generation !== pushRegistrationGeneration) {
-      const cleanup = await supabase
-        .from('device_push_tokens')
-        .delete()
-        .eq('user_id', userId)
-        .eq('token', token);
+      const cleanup = await supabase.functions.invoke('push-device-token', {
+        body: { action: 'unregister', token },
+      });
       if (cleanup.error) throw cleanup.error;
       return false;
     }
@@ -152,11 +147,9 @@ export async function unregisterPushNotifications(userId: string) {
   if (token) {
     await serializePushTokenWrite(async () => {
       if (generation !== pushRegistrationGeneration) return;
-      const { error } = await supabase
-        .from('device_push_tokens')
-        .delete()
-        .eq('user_id', userId)
-        .eq('token', token);
+      const { error } = await supabase.functions.invoke('push-device-token', {
+        body: { action: 'unregister', token },
+      });
       if (error) throw error;
     });
   }
