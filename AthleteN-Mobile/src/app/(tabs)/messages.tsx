@@ -140,7 +140,7 @@ export default function MessagesScreen(){
      <Text style={pickerAction}>{member.is_admin?'REMOVE ADMIN':'MAKE ADMIN'}</Text>
     </Pressable>:null}{isGroupAdmin&&member.user_id!==selected.created_by&&(!member.is_admin||isGroupOwner)?<Pressable disabled={groupActionBusy} onPress={()=>void removeGroupMember(String(member.user_id))} style={smallAction}><Text style={[pickerAction,{color:c.danger}]}>REMOVE MEMBER</Text></Pressable>:null}
    </View>)}
-   <Text style={pickerMeta}>{groupMembers.length} members · Created by {groupMembers.find(person=>String(person.user_id)===String(selected.created_by))?.full_name||'group creator'} · {selected.created_at?new Date(selected.created_at).toLocaleDateString():''}</Text>
+   <Text style={pickerMeta}>{groupMembers.length} members · Created by {groupMembers.find(person=>String(person.user_id)===String(selected.created_by))?.full_name||'group creator'} · {selected.created_at?new Date(selected.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'}):''}</Text>
    <Text style={pickerSection}>GROUP PHOTO</Text>
    <Text style={pickerMeta}>This image appears beside the group name in chats and the conversation list.</Text>
    <View style={{alignItems:'flex-start',gap:8}}>
