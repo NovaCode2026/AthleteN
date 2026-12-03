@@ -164,6 +164,7 @@ export default function Coach() {
           <View><Text style={{ color: c.text, fontSize: 15, fontWeight: '900', letterSpacing: 2.2 }}>ATHLETEN</Text><Text style={{ color: c.muted, fontSize: 7, fontWeight: '800', letterSpacing: 1 }}>COACH PERFORMANCE</Text></View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Pressable onPress={()=>void refresh()} disabled={refreshing} hitSlop={8} style={{width:34,height:40,alignItems:'center',justifyContent:'center'}}><Icon name="refresh" size={19} color={refreshing?c.muted:c.accentBright}/></Pressable>
           <Pressable onPress={() => router.push('/coach-notifications')} hitSlop={8} style={{ width: 34, height: 40, alignItems: 'center', justifyContent: 'center' }}><BellIcon /></Pressable>
           <Pressable onPress={() => router.push('/coach-profile')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             {avatar ? <Image source={{ uri: avatar }} style={{ width: 48, height: 48, borderRadius: 24 }} contentFit="cover" /> : <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#17335e', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#6faaff', fontSize: 20, fontWeight: '900' }}>{initial}</Text></View>}
