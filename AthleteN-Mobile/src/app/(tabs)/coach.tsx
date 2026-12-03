@@ -67,6 +67,7 @@ export default function Coach() {
   const [draws, setDraws] = useState(0);
   const [avatar, setAvatar] = useState<string | null>(null);
   const [trainingPoints, setTrainingPoints] = useState<DayPoint[]>([]);
+  const [upcomingSessions, setUpcomingSessions] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -76,6 +77,18 @@ export default function Coach() {
     const links = await supabase.from('coach_athlete_links').select('athlete_user_id').eq('coach_user_id', profile.user_id).eq('status', 'active');
     if (links.error) throw links.error;
     const ids = (links.data || []).map((x: any) => x.athlete_user_id);
+    const today = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const coachGroups = await supabase.from('training_groups').select('id,name').eq('coach_user_id',profile.user_id).eq('active',true);
+    if (coachGroups.error) throw coachGroups.error;
+    const coachGroupRows = coachGroups.data || [];
+    const coachGroupIds = coachGroupRows.map((g:any)=>g.id);
+    if (coachGroupIds.length) {
+      const scheduled = await supabase.from('training_group_sessions').select('id,group_id,session_date,start_time,title,status,venue').in('group_id',coachGroupIds).gte('session_date',today).neq('status','cancelled').order('session_date',{ascending:true}).order('start_time',{ascending:true}).limit(5);
+      if (scheduled.error) throw scheduled.error;
+      const groupNames = new Map(coachGroupRows.map((g:any)=>[g.id,g.name]));
+      setUpcomingSessions((scheduled.data||[]).map((row:any)=>({...row,group_name:groupNames.get(row.group_id)||'Training group'})));
+    } else setUpcomingSessions([]);
+
 
     if (ids.length) {
       const p = await supabase.from('profiles').select('user_id,full_name,discipline,belt,weight_kg').in('user_id', ids);
@@ -161,6 +174,17 @@ export default function Coach() {
         <Text style={{ color: c.text, fontSize: 38, lineHeight: 43, fontWeight: '900' }}>{firstName}<Text style={{ color: c.accentBright }}>.</Text></Text>
         <Text style={{ color: c.muted, fontSize: 15, lineHeight: 22, fontWeight: '700' }}>Train. Compete. Develop. <Text style={{ color: c.textSecondary }}>All in one place.</Text></Text>
       <PlanSection />
+      </View>
+
+      <View style={{gap:10}}>
+        <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+          <View><Text style={{color:c.text,fontSize:20,fontWeight:'900'}}>Training schedule</Text><Text style={{color:c.muted,fontSize:10,marginTop:2}}>Your next Academy and Coach sessions</Text></View>
+          <Pressable onPress={()=>router.push('/coach-training')}><Text style={{color:c.accentBright,fontSize:12,fontWeight:'900'}}>View all ›</Text></Pressable>
+        </View>
+        {upcomingSessions.length?upcomingSessions.slice(0,3).map((item:any)=><Pressable key={item.id} onPress={()=>router.push('/coach-training')}><Card><View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+          <View style={{width:48,height:52,borderRadius:13,backgroundColor:c.accentSoft,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.accentBright,fontSize:17,fontWeight:'900'}}>{new Date(String(item.session_date).slice(0,10)+'T12:00:00').getDate()}</Text><Text style={{color:c.muted,fontSize:8,fontWeight:'900'}}>{new Date(String(item.session_date).slice(0,10)+'T12:00:00').toLocaleDateString('en-IN',{month:'short'}).toUpperCase()}</Text></View>
+          <View style={{flex:1}}><Text style={{color:c.text,fontSize:13,fontWeight:'900'}} numberOfLines={1}>{item.title||'Training session'}</Text><Text style={{color:c.muted,fontSize:10,marginTop:3}}>{item.group_name} · {String(item.start_time||'').slice(0,5)||'Time not set'}</Text><Text style={{color:c.muted,fontSize:9,marginTop:2}}>{item.venue||'Venue not set'}</Text></View><Icon name="arrow" size={16} color={c.accentBright}/>
+        </View></Card></Pressable>):<Card><Text style={{color:c.text,fontWeight:'900'}}>No upcoming sessions</Text><Text style={{color:c.muted,fontSize:10,lineHeight:15}}>Create a session or check your assigned Academy schedule. New sessions will appear here.</Text><Pressable onPress={()=>router.push('/coach-training')}><Text style={{color:c.accentBright,fontSize:11,fontWeight:'900'}}>OPEN TRAINING CENTER →</Text></Pressable></Card>}
       </View>
 
       <Pressable onPress={() => router.push('/coach-athletes')}>
