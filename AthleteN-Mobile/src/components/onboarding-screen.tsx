@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
 import { Colors } from '@/constants/theme';
 import AthleteNLogo from '@/components/athleten-logo';
+import { DateField } from '@/components/date-field';
 
 function formatDobInput(value: string) {
   const raw = value.trim();
@@ -53,11 +54,11 @@ export default function OnboardingScreen({ userId, onComplete }: { userId: strin
     <Text style={styles.subtitle}>These details personalize your AthleteN experience.</Text>
     {([
       {label:'Full name',value:name,set:setName,required:true},
-      {label:'Date of birth (YYYY-MM-DD)',value:dob,set:setDob,required:true},
       {label:'Gender',value:gender,set:setGender,required:true},
       {label:'Club / Academy name (optional)',value:club,set:setClub,required:false},
       {label:'Coach name (optional)',value:coach,set:setCoach,required:false},
-    ] as const).map(field=><View key={field.label} style={styles.field}><Text style={styles.label}>{field.label}{field.required?' *':''}</Text><TextInput value={field.value} onChangeText={field.label.startsWith('Date of birth')?value=>setDob(formatDobInput(value)):field.set} placeholder={field.label} placeholderTextColor={Colors.dark.muted} style={styles.input} keyboardType={field.label.startsWith('Date of birth')?'numeric':'default'} autoCapitalize={field.label==='Full name'?'words':'sentences'} />{field.label.startsWith('Date of birth')&&<Text style={styles.hint}>Enter YYYYMMDD, YYYY-MM-DD or DD-MM-YYYY; AthleteN normalizes and validates the date.</Text>}</View>)}
+    ] as const).map(field=><View key={field.label} style={styles.field}><Text style={styles.label}>{field.label}{field.required?' *':''}</Text><TextInput value={field.value} onChangeText={field.set} placeholder={field.label} placeholderTextColor={Colors.dark.muted} style={styles.input} autoCapitalize={field.label==='Full name'?'words':'sentences'} /></View>)}
+    <DateField label="DATE OF BIRTH *" value={dob} onChange={setDob} placeholder="DD MM YYYY" maxDate={new Date().toISOString().slice(0,10)}/>
     <View style={styles.field}><Text style={styles.label}>Academy or Coach connection code (optional)</Text><Text style={styles.hint}>Enter the code shared by your academy or coach to connect your account. You can skip this and connect later.</Text><TextInput value={connectionCode} onChangeText={setConnectionCode} autoCapitalize="characters" autoCorrect={false} placeholder="e.g. SRTAEKWONDO" placeholderTextColor={Colors.dark.muted} style={styles.input}/></View>
     <View style={styles.field}>
       <Text style={styles.label}>1 · SPORT *</Text>
