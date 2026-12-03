@@ -106,12 +106,14 @@ export default function Coach() {
     }
     const links = await supabase.from('coach_athlete_links').select('athlete_user_id').eq('coach_user_id', profile.user_id).eq('status', 'active');
     if (links.error) throw links.error;
-    const ids = (links.data || []).map((x: any) => x.athlete_user_id);
     const today = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     const coachGroups = await supabase.from('training_groups').select('id,name').eq('coach_user_id',profile.user_id).eq('active',true);
     if (coachGroups.error) throw coachGroups.error;
     const coachGroupRows = coachGroups.data || [];
     const coachGroupIds = coachGroupRows.map((g:any)=>g.id);
+    const groupMembers = coachGroupIds.length ? await supabase.from('training_group_members').select('athlete_user_id').in('group_id',coachGroupIds).eq('status','active') : {data:[],error:null} as any;
+    if (groupMembers.error) throw groupMembers.error;
+    const ids = Array.from(new Set([...(links.data||[]).map((x:any)=>x.athlete_user_id),...(groupMembers.data||[]).map((x:any)=>x.athlete_user_id)]));
     if (coachGroupIds.length) {
       const scheduled = await supabase.from('training_group_sessions').select('id,group_id,session_date,start_time,title,status,venue').in('group_id',coachGroupIds).gte('session_date',today).neq('status','cancelled').order('session_date',{ascending:true}).order('start_time',{ascending:true}).limit(5);
       if (scheduled.error) throw scheduled.error;
