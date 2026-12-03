@@ -14,7 +14,7 @@ export function DateField({label,value,onChange,placeholder='Select date',disabl
  const [typed,setTyped]=useState(display(value));
  const selected=parse(value);
  useEffect(()=>{setTyped(display(value))},[value]);
- const onType=(raw:string)=>{const next=formatTyped(raw);setTyped(next);const normalized=parseTyped(next);if(normalized)onChange(normalized)};
+ const onType=(raw:string)=>{const next=formatTyped(raw);setTyped(next);const normalized=parseTyped(next);if(!normalized){onChange('');return;}if((minDate&&normalized<minDate)||(maxDate&&normalized>maxDate)){onChange('');return;}onChange(normalized)};
  const [month,setMonth]=useState(()=>{const d=selected||new Date();return new Date(d.getFullYear(),d.getMonth(),1)});
  const first=useMemo(()=>new Date(month.getFullYear(),month.getMonth(),1).getDay(),[month]);
  const days=useMemo(()=>new Date(month.getFullYear(),month.getMonth()+1,0).getDate(),[month]);
