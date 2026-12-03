@@ -185,7 +185,7 @@ export default function PlansScreen() {
     {subscriptions.map((subscription) => {
       const providerManaged = ['stripe', 'razorpay'].includes(String(subscription.provider || ''));
       const periodEnd = subscription.current_period_end
-        ? new Date(subscription.current_period_end).toLocaleDateString('en-IN')
+        ? new Date(subscription.current_period_end).toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'})
         : 'Not available';
       return <View key={subscription.id} style={s.note}>
         <Text style={s.noteTitle}>{PLAN_NAMES[subscription.plan_id as PlanId] || subscription.plan_id} SUBSCRIPTION</Text>
