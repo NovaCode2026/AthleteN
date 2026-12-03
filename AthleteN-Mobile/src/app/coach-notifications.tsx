@@ -22,7 +22,7 @@ export default function CoachNotifications() {
     }
     const events = await supabase.from('tournaments').select('id,name,starts_at,location').eq('coach_user_id', profile.user_id).gte('starts_at', new Date().toISOString()).order('starts_at', { ascending: true }).limit(5);
     for (const event of events.data || []) {
-      next.push({ id: 'event-' + event.id, title: String(event.name || 'Upcoming tournament'), text: (event.starts_at ? new Date(event.starts_at).toLocaleDateString() : 'Date not set') + (event.location ? ' · ' + event.location : ''), route: '/coach-competition', tone: 'blue' });
+      next.push({ id: 'event-' + event.id, title: String(event.name || 'Upcoming tournament'), text: (event.starts_at ? new Date(event.starts_at).toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'}) : 'Date not set') + (event.location ? ' · ' + event.location : ''), route: '/coach-competition', tone: 'blue' });
     }
     setNotices(next);
   }, [profile?.user_id]);
