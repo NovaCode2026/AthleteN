@@ -5,10 +5,10 @@ import {Colors} from '@/constants/theme';
 const c=Colors.dark;
 const pad=(n:number)=>String(n).padStart(2,'0');
 const iso=(d:Date)=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const parse=(value?:string)=>{if(!value)return null;const m=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);if(!m)return null;const d=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));return d.getFullYear()===Number(m[1])&&d.getMonth()===Number(m[2])-1&&d.getDate()===Number(m[3])?d:null};
+const parse=(value?:string)=>{if(!value)return null;const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(value);if(!m)return null;const d=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));return d.getFullYear()===Number(m[1])&&d.getMonth()===Number(m[2])-1&&d.getDate()===Number(m[3])?d:null};
 const display=(value?:string)=>{const d=parse(value);return d?pad(d.getDate())+'-'+pad(d.getMonth()+1)+'-'+d.getFullYear():''};
-const formatTyped=(value:string)=>{const digits=value.replace(/\\D/g,'').slice(0,8);return digits.length<=2?digits:digits.length<=4?digits.slice(0,2)+'-'+digits.slice(2):digits.slice(0,2)+'-'+digits.slice(2,4)+'-'+digits.slice(4)};
-const parseTyped=(value:string)=>{const m=/^(\\d{2})-(\\d{2})-(\\d{4})$/.exec(value);if(!m)return null;const d=new Date(Number(m[3]),Number(m[2])-1,Number(m[1]));return d.getFullYear()===Number(m[3])&&d.getMonth()===Number(m[2])-1&&d.getDate()===Number(m[1])?iso(d):null};
+const formatTyped=(value:string)=>{const digits=value.replace(/\D/g,'').slice(0,8);return digits.length<=2?digits:digits.length<=4?digits.slice(0,2)+'-'+digits.slice(2):digits.slice(0,2)+'-'+digits.slice(2,4)+'-'+digits.slice(4)};
+const parseTyped=(value:string)=>{const m=/^(\d{2})-(\d{2})-(\d{4})$/.exec(value);if(!m)return null;const d=new Date(Number(m[3]),Number(m[2])-1,Number(m[1]));return d.getFullYear()===Number(m[3])&&d.getMonth()===Number(m[2])-1&&d.getDate()===Number(m[1])?iso(d):null};
 export function DateField({label,value,onChange,placeholder='Select date',disabled=false,minDate,maxDate}:{label:string;value:string;onChange:(value:string)=>void;placeholder?:string;disabled?:boolean;minDate?:string;maxDate?:string}){
  const [open,setOpen]=useState(false);
  const [typed,setTyped]=useState(display(value));
@@ -25,7 +25,7 @@ export function DateField({label,value,onChange,placeholder='Select date',disabl
  return <View style={styles.wrap}>
   <Text style={styles.label}>{label}</Text>
   <View style={styles.entryRow}><TextInput value={typed} onChangeText={onType} keyboardType="number-pad" maxLength={10} placeholder="DD-MM-YYYY" placeholderTextColor={c.muted} style={styles.manualInput} editable={!disabled}/><Pressable accessibilityRole="button" accessibilityLabel={`Choose ${label}`} disabled={disabled} onPress={()=>{setMonth(new Date((selected||new Date()).getFullYear(),(selected||new Date()).getMonth(),1));setOpen(true)}} style={[styles.field,disabled&&styles.disabled]}>
-   <Text style={[styles.value,!value&&styles.placeholder]}>{display(value)||placeholder}</Text><Text style={styles.icon}>▦</Text>
+   <Text style={styles.icon}>▦</Text>
   </Pressable></View>
   <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
    <View style={styles.backdrop}><View style={styles.dialog}>
