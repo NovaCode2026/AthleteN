@@ -46,3 +46,13 @@ test("Academy-led training groups remain visible and manageable by Academy admin
   assert.match(migration, /active Academy-sponsored seat required|active Academy-sponsored seat/);
   assert.match(migration, /academy_id, created_by/);
 });
+
+test("a personal Coach subscription does not grant blanket Academy athlete access without that Academy's sponsored seat", () => {
+  const migration = read("../supabase/migrations/20261203183000_scope_academy_athlete_access_to_sponsored_seat.sql");
+  assert.match(migration, /staff_membership\.role = 'academy_admin'/);
+  assert.match(migration, /staff_membership\.role = 'coach'/);
+  assert.match(migration, /academy_coach_seats seat/);
+  assert.match(migration, /seat\.academy_id = staff_membership\.academy_id/);
+  assert.match(migration, /seat\.coach_user_id = staff_membership\.user_id/);
+  assert.match(migration, /seat\.status = 'active'/);
+});
