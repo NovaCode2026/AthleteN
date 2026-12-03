@@ -77,6 +77,7 @@ export default function Coach() {
   const load = useCallback(async () => {
     if (!profile?.user_id) return;
     setLoadError(null);
+    setCoachAccess((current:any)=>({...current,loading:true,failed:false}));
     const [membershipResult, subscriptionResult] = await Promise.all([
       supabase.from('academy_memberships').select('academy_id,role,status,joined_at').eq('user_id', profile.user_id).eq('role', 'coach').eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle(),
       supabase.from('subscriptions').select('plan_id,status,current_period_end').eq('user_id', profile.user_id).eq('plan_id', 'coach').in('status', ['active','trialing']).order('created_at', { ascending: false }).limit(1).maybeSingle(),
@@ -174,9 +175,9 @@ export default function Coach() {
     } else setAvatar(null);
   }, [profile?.user_id, profile?.profile_image_path, syncVersion]);
 
-  const refresh=async()=>{setRefreshing(true);try{await load()}catch(e){setLoadError(e instanceof Error?e.message:'Coach dashboard data failed to load.')}finally{setRefreshing(false)}};
+  const refresh=async()=>{setRefreshing(true);try{await load()}catch(e){setLoadError(e instanceof Error?e.message:'Coach dashboard data failed to load.');setCoachAccess((current:any)=>({...current,loading:false,failed:true}));}finally{setRefreshing(false)}};
 
- useEffect(() => { void load().catch(e=>setLoadError(e instanceof Error?e.message:'Coach dashboard data failed to load.')); }, [load]);
+ useEffect(() => { void load().catch(e=>{setLoadError(e instanceof Error?e.message:'Coach dashboard data failed to load.');setCoachAccess((current:any)=>({...current,loading:false,failed:true}));}); }, [load]);
 
   const totalMatches = wins + losses + draws;
   const recordText = totalMatches ? String(wins) + 'W · ' + String(losses) + 'L' + (draws ? ' · ' + String(draws) + 'D' : '') : 'No match data yet';
@@ -190,6 +191,10 @@ export default function Coach() {
   if (coachAccess.loading) {
     return <Screen><View style={{ paddingTop: 32 }}><Card><Text style={{ color: c.text, fontWeight: '900' }}>Checking Coach access…</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 5 }}>Verifying your Coach plan and Academy seat.</Text></Card></View></Screen>;
   }
+  if (coachAccess.failed) {
+    return <Screen><View style={{ paddingTop: 32, gap: 12 }}><Card><Text style={{ color: c.danger, fontSize: 15, fontWeight: '900' }}>Could not verify Coach access</Text><Text style={{ color: c.muted, fontSize: 11, lineHeight: 17, marginTop: 6 }}>{loadError||'Check your connection and retry. Your Coach access has not been changed.'}</Text><Pressable onPress={()=>void refresh()}><Text style={{ color: c.accentBright, fontSize: 11, fontWeight: '900', marginTop: 12 }}>RETRY ACCESS CHECK →</Text></Pressable></Card></View></Screen>;
+  }
+
   if (!coachAccess.loading && !hasCoachWorkspace) {
     return <Screen><View style={{ gap: 14, paddingTop: 24 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Image source={require('@/assets/logo.png')} style={{ width: 44, height: 44, borderRadius: 13 }} contentFit="cover"/><View><Text style={{ color: c.text, fontSize: 17, fontWeight: '900', letterSpacing: 2 }}>ATHLETEN</Text><Text style={{ color: c.muted, fontSize: 9, fontWeight: '800' }}>COACH ACCOUNT</Text></View></View>
