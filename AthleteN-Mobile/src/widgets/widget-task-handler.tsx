@@ -55,7 +55,7 @@ export async function loadWidgetData() {
       const days = Math.max(0, Math.ceil((eventDate.getTime() - now.getTime()) / 86400000));
       competition = {
         title: String(event.name || 'Upcoming competition').slice(0, 36),
-        detail: [eventDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), event.location].filter(Boolean).join(' • '),
+        detail: [eventDate.toLocaleDateString(undefined, { day:'2-digit', month:'2-digit' }), event.location].filter(Boolean).join(' • '),
         days: days === 0 ? 'TODAY' : days + ' DAYS',
         signedIn: true,
       };
