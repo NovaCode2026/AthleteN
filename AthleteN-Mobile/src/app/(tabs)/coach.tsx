@@ -72,10 +72,38 @@ export default function Coach() {
   const [upcomingSessions, setUpcomingSessions] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [coachAccess, setCoachAccess] = useState<any>({ loading: true, paid: false, academyName: null, seat: null, membership: null, planStatus: null });
 
   const load = useCallback(async () => {
     if (!profile?.user_id) return;
     setLoadError(null);
+    const [membershipResult, subscriptionResult] = await Promise.all([
+      supabase.from('academy_memberships').select('academy_id,role,status,joined_at').eq('user_id', profile.user_id).eq('role', 'coach').eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      supabase.from('subscriptions').select('plan_id,status,current_period_end').eq('user_id', profile.user_id).eq('plan_id', 'coach').in('status', ['active','trialing','past_due']).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    if (membershipResult.error) throw membershipResult.error;
+    if (subscriptionResult.error) throw subscriptionResult.error;
+    const membership = membershipResult.data;
+    let academyName: string | null = null;
+    let seat: any = null;
+    if (membership?.academy_id) {
+      const [academyResult, seatResult] = await Promise.all([
+        supabase.from('academies').select('name').eq('id', membership.academy_id).maybeSingle(),
+        supabase.from('academy_coach_seats').select('id,seat_type,status,activated_at,deactivated_at').eq('academy_id', membership.academy_id).eq('coach_user_id', profile.user_id).eq('status', 'active').maybeSingle(),
+      ]);
+      if (academyResult.error) throw academyResult.error;
+      if (seatResult.error) throw seatResult.error;
+      academyName = academyResult.data?.name || 'Connected Academy';
+      seat = seatResult.data;
+    }
+    const paid = !!subscriptionResult.data || profile.plan_id === 'coach';
+    setCoachAccess({ loading: false, paid, academyName, seat, membership, planStatus: subscriptionResult.data?.status || (profile.plan_id === 'coach' ? 'account plan' : null), academyId: membership?.academy_id || null });
+    const hasWorkspace = paid || !!seat;
+    if (!hasWorkspace) {
+      setAthletes([]); setUpcomingSessions([]); setTrainingPoints([]); setApprovals(0); setEvents(0);
+      setWins(0); setLosses(0); setDraws(0); setAvatar(null);
+      return;
+    }
     const links = await supabase.from('coach_athlete_links').select('athlete_user_id').eq('coach_user_id', profile.user_id).eq('status', 'active');
     if (links.error) throw links.error;
     const ids = (links.data || []).map((x: any) => x.athlete_user_id);
@@ -154,6 +182,18 @@ export default function Coach() {
   const initial = (profile?.full_name || 'C').slice(0, 1).toUpperCase();
   const totalTraining = useMemo(() => trainingPoints.reduce((sum, p) => sum + p.sessions, 0), [trainingPoints]);
   const totalAttended = useMemo(() => trainingPoints.reduce((sum, p) => sum + p.attended, 0), [trainingPoints]);
+  const hasCoachWorkspace = !!coachAccess.paid || !!coachAccess.seat;
+  const winRate = totalMatches ? Math.round((wins / totalMatches) * 100) : 0;
+
+  if (!coachAccess.loading && !hasCoachWorkspace) {
+    return <Screen><View style={{ gap: 14, paddingTop: 24 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Image source={require('@/assets/logo.png')} style={{ width: 44, height: 44, borderRadius: 13 }} contentFit="cover"/><View><Text style={{ color: c.text, fontSize: 17, fontWeight: '900', letterSpacing: 2 }}>ATHLETEN</Text><Text style={{ color: c.muted, fontSize: 9, fontWeight: '800' }}>COACH ACCOUNT</Text></View></View>
+      <Card><Text style={{ color: c.text, fontSize: 22, fontWeight: '900' }}>Activate your Coach workspace</Text><Text style={{ color: c.muted, fontSize: 12, lineHeight: 19, marginTop: 7 }}>Choose a Coach plan or connect to an Academy that can assign you an active sponsored Coach seat. Your personal account and data remain yours.</Text></Card>
+      <Pressable onPress={() => router.push('/plans')}><Card><Text style={{ color: c.accentBright, fontSize: 15, fontWeight: '900' }}>Plans</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 4 }}>Activate an independent Coach subscription</Text></Card></Pressable>
+      <Pressable onPress={() => router.push('/coach-profile')}><Card><Text style={{ color: c.accentBright, fontSize: 15, fontWeight: '900' }}>Connect Academy</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 4 }}>Enter the connection code provided by your Academy</Text></Card></Pressable>
+      <Pressable onPress={() => router.push('/support')}><Card><Text style={{ color: c.accentBright, fontSize: 15, fontWeight: '900' }}>Support</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 4 }}>Get help with your Coach account</Text></Card></Pressable>
+    </View></Screen>;
+  }
 
   return <Screen bottomBar={<CoachNav active="home" />}>
     <View style={{ gap: 18 }}>
@@ -180,13 +220,15 @@ export default function Coach() {
       <PlanSection />
       </View>
 
+      <Card><Text style={{ color: c.text, fontSize: 14, fontWeight: '900' }}>Coach access</Text><View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 9 }}><Text style={{ color: c.muted, fontSize: 10 }}>Workspace access</Text><Text style={{ color: c.success, fontSize: 10, fontWeight: '900' }}>{coachAccess.paid ? 'Personal Coach plan' : 'Academy-sponsored seat'}</Text></View>{coachAccess.academyName ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 }}><Text style={{ color: c.muted, fontSize: 10 }}>Academy</Text><Text style={{ color: c.text, fontSize: 10, fontWeight: '800' }}>{coachAccess.academyName}</Text></View> : null}{coachAccess.seat ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 }}><Text style={{ color: c.muted, fontSize: 10 }}>Sponsored seat</Text><Text style={{ color: c.success, fontSize: 10, fontWeight: '800' }}>Active · {coachAccess.seat.seat_type}</Text></View> : null}</Card>
+
       <View style={{gap:10}}>
         <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
           <View><Text style={{color:c.text,fontSize:20,fontWeight:'900'}}>Training schedule</Text><Text style={{color:c.muted,fontSize:10,marginTop:2}}>Your next Academy and Coach sessions</Text></View>
           <Pressable onPress={()=>router.push('/coach-training')}><Text style={{color:c.accentBright,fontSize:12,fontWeight:'900'}}>View all ›</Text></Pressable>
         </View>
         {upcomingSessions.length?upcomingSessions.slice(0,3).map((item:any)=><Pressable key={item.id} onPress={()=>router.push('/coach-training')}><Card><View style={{flexDirection:'row',alignItems:'center',gap:12}}>
-          <View style={{width:48,height:52,borderRadius:13,backgroundColor:c.accentSoft,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.accentBright,fontSize:17,fontWeight:'900'}}>{new Date(String(item.session_date).slice(0,10)+'T12:00:00').getDate()}</Text><Text style={{color:c.muted,fontSize:8,fontWeight:'900'}}>{new Date(String(item.session_date).slice(0,10)+'T12:00:00').dateLabel(item.session_date)}</Text></View>
+          <View style={{width:48,height:52,borderRadius:13,backgroundColor:c.accentSoft,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.accentBright,fontSize:17,fontWeight:'900'}}>{new Date(String(item.session_date).slice(0,10)+'T12:00:00').getDate()}</Text><Text style={{color:c.muted,fontSize:8,fontWeight:'900'}}>{dateLabel(item.session_date).slice(0,2)}</Text></View>
           <View style={{flex:1}}><Text style={{color:c.text,fontSize:13,fontWeight:'900'}} numberOfLines={1}>{item.title||'Training session'}</Text><Text style={{color:c.muted,fontSize:10,marginTop:3}}>{dateLabel(item.session_date)} · {item.group_name} · {String(item.start_time||'').slice(0,5)||'Time not set'}</Text><Text style={{color:c.muted,fontSize:9,marginTop:2}}>{item.venue||'Venue not set'}</Text></View><Icon name="arrow" size={16} color={c.accentBright}/>
         </View></Card></Pressable>):<Card><Text style={{color:c.text,fontWeight:'900'}}>No upcoming sessions</Text><Text style={{color:c.muted,fontSize:10,lineHeight:15}}>Create a session or check your assigned Academy schedule. New sessions will appear here.</Text><Pressable onPress={()=>router.push('/coach-training')}><Text style={{color:c.accentBright,fontSize:11,fontWeight:'900'}}>OPEN TRAINING CENTER →</Text></Pressable></Card>}
       </View>
@@ -210,7 +252,7 @@ export default function Coach() {
       <View style={{ gap: 10 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ color: c.text, fontSize: 20, fontWeight: '900' }}>Performance</Text><Pressable onPress={() => router.push('/coach-competition')}><Text style={{ color: c.accentBright, fontSize: 13, fontWeight: '900' }}>Competition ›</Text></Pressable></View>
         <Card><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View><Text style={{ color: c.text, fontSize: 15, fontWeight: '900' }}>Training attendance</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 2 }}>Last 7 days · {totalAttended} athlete attendances</Text></View><Text style={{ color: c.accentBright, fontSize: 18, fontWeight: '900' }}>{totalTraining} sessions</Text></View><TrainingChart points={trainingPoints} /></Card>
-        <View style={{ flexDirection: 'row', gap: 8 }}><Card><Text style={{ color: c.accentBright, fontSize: 20, fontWeight: '900' }}>{wins}</Text><Text style={{ color: c.muted, fontSize: 9 }}>Wins</Text></Card><Card><Text style={{ color: c.text, fontSize: 20, fontWeight: '900' }}>{losses}</Text><Text style={{ color: c.muted, fontSize: 9 }}>Losses</Text></Card><Card><Text style={{ color: c.text, fontSize: 13, fontWeight: '900' }}>{recordText}</Text><Text style={{ color: c.muted, fontSize: 9 }}>Record</Text></Card></View>
+        <View style={{ flexDirection: 'row', gap: 8 }}><Card><Text style={{ color: c.accentBright, fontSize: 20, fontWeight: '900' }}>{wins}</Text><Text style={{ color: c.muted, fontSize: 9 }}>Wins</Text></Card><Card><Text style={{ color: c.text, fontSize: 20, fontWeight: '900' }}>{losses}</Text><Text style={{ color: c.muted, fontSize: 9 }}>Losses</Text></Card><Card><Text style={{ color: c.text, fontSize: 13, fontWeight: '900' }}>{winRate}%</Text><Text style={{ color: c.muted, fontSize: 9 }}>Win rate</Text></Card></View>
       </View>
 
       <View style={{ gap: 10 }}>
