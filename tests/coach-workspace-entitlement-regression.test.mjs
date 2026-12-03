@@ -64,3 +64,17 @@ test("Academy owners retain athlete access while Coaches require a seat in the s
   assert.match(migration, /seat\.academy_id=coach_membership\.academy_id/);
   assert.match(migration, /seat\.status='active'/);
 });
+
+test("remaining Coach-owned plans, attendance, availability and assignment history require a live entitlement", () => {
+  const migration = read("../supabase/migrations/20261203185000_extend_coach_entitlements_to_plans_and_availability.sql");
+  for (const policy of [
+    "academy_coach_attendance_entitlement_restrictive",
+    "academy_coach_availability_entitlement_restrictive",
+    "training_plans_coach_entitlement_restrictive",
+    "training_group_coach_assignments_entitlement_restrictive",
+  ]) {
+    assert.ok(migration.includes(policy));
+  }
+  assert.match(migration, /AS RESTRICTIVE FOR ALL TO authenticated/);
+  assert.match(migration, /private\.current_user_has_coach_workspace\(\)/);
+});
