@@ -382,8 +382,8 @@ export default function Academy(){
     <Field label="FOCUS" value={groupFocus} onChangeText={setGroupFocus} placeholder="Beginners / Intermediate / Advanced · Kyorugi"/>
     <Text style={{color:c.muted,fontSize:9,fontWeight:'900',letterSpacing:.7}}>COACH</Text>
     <Pressable onPress={()=>{setGroupCoachSearch('');setGroupCoachPickerOpen(true);}} style={{padding:12,borderRadius:12,borderWidth:1,borderColor:c.borderStrong,backgroundColor:c.background}}>
-     <Text style={{color:c.text,fontSize:12,fontWeight:'800'}}>{members.find(m=>m.user_id===groupCoach)?.full_name||members.find(m=>m.user_id===groupCoach)?.username||'Select an active academy coach'}</Text>
-     <Text style={{color:c.muted,fontSize:9,marginTop:3}}>{groupCoach?'Coach account selected · Tap to change':'Search by coach name or username'}</Text>
+     <Text style={{color:c.text,fontSize:12,fontWeight:'800'}}>{members.find(m=>m.user_id===groupCoach)?.full_name||members.find(m=>m.user_id===groupCoach)?.username||'Academy-led · no Coach assigned'}</Text>
+     <Text style={{color:c.muted,fontSize:9,marginTop:3}}>{groupCoach?'Coach assigned · Tap to change':'Academy administrator responsible · Tap to assign a Coach'}</Text>
     </Pressable>
     <Text style={{color:c.muted,fontSize:9,fontWeight:'900',letterSpacing:.7}}>ATHLETES · OPTIONAL</Text>
     <Pressable onPress={()=>{setGroupAthleteSearch('');setGroupAthletePickerOpen(true);}} style={{padding:12,borderRadius:12,borderWidth:1,borderColor:c.borderStrong,backgroundColor:c.background}}>
