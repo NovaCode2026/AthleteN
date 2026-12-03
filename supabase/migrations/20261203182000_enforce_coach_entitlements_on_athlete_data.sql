@@ -55,7 +55,7 @@ USING (
  OR (user_id IS NOT NULL AND EXISTS (
    SELECT 1 FROM public.profiles p
    JOIN public.academy_memberships m ON m.academy_id=p.academy_id
-   WHERE p.user_id=user_id AND m.user_id=auth.uid()
+   WHERE p.user_id=tournaments.user_id AND m.user_id=auth.uid()
      AND m.role='academy_admin' AND m.status='active'
  ))
 )
