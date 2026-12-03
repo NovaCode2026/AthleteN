@@ -185,6 +185,7 @@ export default function Coach() {
   const initial = (profile?.full_name || 'C').slice(0, 1).toUpperCase();
   const totalTraining = useMemo(() => trainingPoints.reduce((sum, p) => sum + p.sessions, 0), [trainingPoints]);
   const totalAttended = useMemo(() => trainingPoints.reduce((sum, p) => sum + p.attended, 0), [trainingPoints]);
+  // The UI gate mirrors server-side RLS; database authorization remains authoritative.
   const hasCoachWorkspace = !!coachAccess.paid || !!coachAccess.seat;
   const winRate = totalMatches ? Math.round((wins / totalMatches) * 100) : 0;
 
