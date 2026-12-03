@@ -56,3 +56,11 @@ test("a personal Coach subscription does not grant blanket Academy athlete acces
   assert.match(migration, /seat\.coach_user_id = staff_membership\.user_id/);
   assert.match(migration, /seat\.status = 'active'/);
 });
+
+test("Academy owners retain athlete access while Coaches require a seat in the same Academy", () => {
+  const migration = read("../supabase/migrations/20261203184000_include_academy_owners_in_coach_athlete_access.sql");
+  assert.match(migration, /private\.user_is_academy_admin\(academy\.id\)/);
+  assert.match(migration, /coach_membership\.academy_id=academy\.id/);
+  assert.match(migration, /seat\.academy_id=coach_membership\.academy_id/);
+  assert.match(migration, /seat\.status='active'/);
+});
