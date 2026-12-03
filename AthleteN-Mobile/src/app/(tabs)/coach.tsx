@@ -79,7 +79,7 @@ export default function Coach() {
     setLoadError(null);
     const [membershipResult, subscriptionResult] = await Promise.all([
       supabase.from('academy_memberships').select('academy_id,role,status,joined_at').eq('user_id', profile.user_id).eq('role', 'coach').eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle(),
-      supabase.from('subscriptions').select('plan_id,status,current_period_end').eq('user_id', profile.user_id).eq('plan_id', 'coach').in('status', ['active','trialing','past_due']).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      supabase.from('subscriptions').select('plan_id,status,current_period_end').eq('user_id', profile.user_id).eq('plan_id', 'coach').in('status', ['active','trialing']).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     ]);
     if (membershipResult.error) throw membershipResult.error;
     if (subscriptionResult.error) throw subscriptionResult.error;
@@ -96,8 +96,8 @@ export default function Coach() {
       academyName = academyResult.data?.name || 'Connected Academy';
       seat = seatResult.data;
     }
-    const paid = !!subscriptionResult.data || profile.plan_id === 'coach';
-    setCoachAccess({ loading: false, paid, academyName, seat, membership, planStatus: subscriptionResult.data?.status || (profile.plan_id === 'coach' ? 'account plan' : null), academyId: membership?.academy_id || null });
+    const paid = !!subscriptionResult.data;
+    setCoachAccess({ loading: false, paid, academyName, seat, membership, planStatus: subscriptionResult.data?.status || null, academyId: membership?.academy_id || null });
     const hasWorkspace = paid || !!seat;
     if (!hasWorkspace) {
       setAthletes([]); setUpcomingSessions([]); setTrainingPoints([]); setApprovals(0); setEvents(0);
