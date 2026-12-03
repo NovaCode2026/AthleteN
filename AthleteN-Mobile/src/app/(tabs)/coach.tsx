@@ -185,6 +185,9 @@ export default function Coach() {
   const hasCoachWorkspace = !!coachAccess.paid || !!coachAccess.seat;
   const winRate = totalMatches ? Math.round((wins / totalMatches) * 100) : 0;
 
+  if (coachAccess.loading) {
+    return <Screen><View style={{ paddingTop: 32 }}><Card><Text style={{ color: c.text, fontWeight: '900' }}>Checking Coach access…</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 5 }}>Verifying your Coach plan and Academy seat.</Text></Card></View></Screen>;
+  }
   if (!coachAccess.loading && !hasCoachWorkspace) {
     return <Screen><View style={{ gap: 14, paddingTop: 24 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Image source={require('@/assets/logo.png')} style={{ width: 44, height: 44, borderRadius: 13 }} contentFit="cover"/><View><Text style={{ color: c.text, fontSize: 17, fontWeight: '900', letterSpacing: 2 }}>ATHLETEN</Text><Text style={{ color: c.muted, fontSize: 9, fontWeight: '800' }}>COACH ACCOUNT</Text></View></View>
