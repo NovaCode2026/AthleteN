@@ -138,7 +138,7 @@ test("the exact master AthleteN logo is used for the installed launcher, adaptiv
   const splash = app.expo.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === "expo-splash-screen");
   assert.equal(splash[1].image, "./assets/images/splash-icon.png");
   assert.ok(existsSync(new URL("../AthleteN-Mobile/assets/images/splash-icon.png", import.meta.url)));
-  assert.match(logoComponent, /require\(['"]@\/assets\/logo\.webp['"]\)/);
+  assert.match(logoComponent, /require\(['"]@\/assets\/logo\.png['"]\)/);
   assert.ok(existsSync(new URL("../AthleteN-Mobile/assets/logo.webp", import.meta.url)));
 });
 
