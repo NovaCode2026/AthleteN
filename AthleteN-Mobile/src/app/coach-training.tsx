@@ -32,23 +32,28 @@ export default function CoachTraining(){
  const load=useCallback(async()=>{
   if(!profile?.user_id)return;
   setLoadError(null);
-  const links=await supabase.from('coach_athlete_links').select('athlete_user_id').eq('coach_user_id',profile.user_id).eq('status','active');
+  const g=await supabase.from('training_groups').select('id,name,academy_id,focus_area,recurrence_days,start_time,duration_minutes,active,coach_user_id').eq('coach_user_id',profile.user_id).eq('active',true).order('created_at',{ascending:false});
+  if(g.error)throw g.error;
+  const groupRows=(g.data||[]) as Group[];
+  setGroups(groupRows);
+  const gids=groupRows.map((x:any)=>x.id);
+  const [links,members]=await Promise.all([
+   supabase.from('coach_athlete_links').select('athlete_user_id').eq('coach_user_id',profile.user_id).eq('status','active'),
+   gids.length?supabase.from('training_group_members').select('athlete_user_id').in('group_id',gids).eq('status','active'):Promise.resolve({data:[],error:null} as any)
+  ]);
   if(links.error)throw links.error;
-  const ids=(links.data||[]).map((x:any)=>x.athlete_user_id);
+  if(members.error)throw members.error;
+  const ids=Array.from(new Set([...(links.data||[]).map((x:any)=>x.athlete_user_id),...(members.data||[]).map((x:any)=>x.athlete_user_id)]));
   if(ids.length){
    const p=await supabase.from('profiles').select('user_id,full_name').in('user_id',ids);
    if(p.error)throw p.error;
    setAthletes((p.data||[]) as Athlete[]);
-  } else setAthletes([]);
-  const g=await supabase.from('training_groups').select('id,name,academy_id,focus_area,recurrence_days,start_time,duration_minutes,active').eq('coach_user_id',profile.user_id).eq('active',true).order('created_at',{ascending:false});
-  if(g.error)throw g.error;
-  setGroups((g.data||[]) as Group[]);
-  const gids=(g.data||[]).map((x:any)=>x.id);
+  }else setAthletes([]);
   if(gids.length){
    const s=await supabase.from('training_group_sessions').select('id,group_id,session_date,start_time,title,status,training_type,venue,notes,locked').in('group_id',gids).order('session_date',{ascending:false}).limit(100);
    if(s.error)throw s.error;
    setSessions((s.data||[]) as Session[]);
-  } else setSessions([]);
+  }else setSessions([]);
  },[profile?.user_id,syncVersion]);
 
  useEffect(()=>{void load().catch(e=>setLoadError(e instanceof Error?e.message:'Training data could not be loaded.'))},[load]);
