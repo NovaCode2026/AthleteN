@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Screen, Card, c, Icon, RefreshButton } from '@/components/mobile-ui';
+import { Screen, Card, c, Icon } from '@/components/mobile-ui';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import CoachNav from '@/components/coach-nav';
@@ -181,7 +181,6 @@ export default function Coach() {
  useEffect(() => { void load().catch(e=>{setLoadError(e instanceof Error?e.message:'Coach dashboard data failed to load.');setCoachAccess((current:any)=>({...current,loading:false,failed:true}));}); }, [load]);
 
   const totalMatches = wins + losses + draws;
-  const recordText = totalMatches ? String(wins) + 'W · ' + String(losses) + 'L' + (draws ? ' · ' + String(draws) + 'D' : '') : 'No match data yet';
   const firstName = (profile?.full_name || 'Coach').split(' ')[0];
   const initial = (profile?.full_name || 'C').slice(0, 1).toUpperCase();
   const totalTraining = useMemo(() => trainingPoints.reduce((sum, p) => sum + p.sessions, 0), [trainingPoints]);
