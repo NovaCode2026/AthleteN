@@ -28,23 +28,24 @@ test('push registration is restricted to physical devices with granted permissio
   assert.match(registration, /options\.requestPermission === false/);
 });
 
-test('push tokens are upserted by token and late registration is cleaned up after account changes', () => {
+test('push tokens are registered through the authenticated server endpoint and late registration is cleaned up after account changes', () => {
   const registration = between(
     pushSource,
     'export async function registerForPushNotifications',
     'export async function unregisterPushNotifications'
   );
 
-  assert.match(registration, /\.from\('device_push_tokens'\)\.upsert\(/);
-  assert.match(registration, /onConflict:\s*'token'/);
+  assert.match(registration, /supabase\.functions\.invoke\('push-device-token'/);
+  assert.match(registration, /action:\s*'register'/);
+  assert.doesNotMatch(registration, /from\('device_push_tokens'\)/);
   assert.ok(
     (registration.match(/generation !== pushRegistrationGeneration/g) ?? []).length >= 2,
     'registration must check cancellation before and after the token upsert'
   );
-  assert.match(registration, /\.delete\(\)[\s\S]*?\.eq\('user_id',\s*userId\)[\s\S]*?\.eq\('token',\s*token\)/);
+  assert.match(registration, /action:\s*'unregister'[\s\S]*?token/);
 });
 
-test('sign-out invalidates pending registration and deletes only the current account token', () => {
+test('sign-out invalidates pending registration and asks the server to remove only the current token owner', () => {
   const unregister = between(
     pushSource,
     'export async function unregisterPushNotifications',
@@ -52,7 +53,9 @@ test('sign-out invalidates pending registration and deletes only the current acc
   );
 
   assert.match(unregister, /pushRegistrationGeneration\s*\+=\s*1/);
-  assert.match(unregister, /\.delete\(\)[\s\S]*?\.eq\('user_id',\s*userId\)[\s\S]*?\.eq\('token',\s*token\)/);
+  assert.match(unregister, /supabase\.functions\.invoke\('push-device-token'/);
+  assert.match(unregister, /action:\s*'unregister'/);
+  assert.doesNotMatch(unregister, /from\('device_push_tokens'\)/);
   assert.match(authSource, /await withTimeout\(\s*unregisterPushNotifications\(userId\),\s*2500/);
   assert.match(authSource, /await supabase\.auth\.signOut\(\)/);
 });
