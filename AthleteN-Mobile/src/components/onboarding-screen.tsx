@@ -33,7 +33,7 @@ export default function OnboardingScreen({ userId, onComplete }: { userId: strin
     if (!name.trim()||!dob.trim()||!gender.trim()||sport!=='taekwondo'||(!discipline||!['kyorugi','poomsae'].includes(discipline))) {
       setError('Name, date of birth, gender, Taekwondo sport and a discipline are required.'); return;
     }
-    if (!isValidDob(dob)) { setError('Enter a valid date of birth in YYYY-MM-DD format, for example 2013-10-23.'); return; }
+    if (!isValidDob(dob)) { setError('Enter a valid date of birth in DD-MM-YYYY format, for example 23-10-2013.'); return; }
     setBusy(true); setError('');
     const { error: insertError } = await supabase.from('profiles').upsert({
       user_id:userId, full_name:name.trim(), date_of_birth:dob.trim(), gender:gender.trim(),
@@ -58,7 +58,7 @@ export default function OnboardingScreen({ userId, onComplete }: { userId: strin
       {label:'Club / Academy name (optional)',value:club,set:setClub,required:false},
       {label:'Coach name (optional)',value:coach,set:setCoach,required:false},
     ] as const).map(field=><View key={field.label} style={styles.field}><Text style={styles.label}>{field.label}{field.required?' *':''}</Text><TextInput value={field.value} onChangeText={field.set} placeholder={field.label} placeholderTextColor={Colors.dark.muted} style={styles.input} autoCapitalize={field.label==='Full name'?'words':'sentences'} /></View>)}
-    <DateField label="DATE OF BIRTH *" value={dob} onChange={setDob} placeholder="DD MM YYYY" maxDate={new Date().toISOString().slice(0,10)}/>
+    <DateField label="DATE OF BIRTH *" value={dob} onChange={setDob} placeholder="DD-MM-YYYY" maxDate={new Date().toISOString().slice(0,10)}/>
     <View style={styles.field}><Text style={styles.label}>Academy or Coach connection code (optional)</Text><Text style={styles.hint}>Enter the code shared by your academy or coach to connect your account. You can skip this and connect later.</Text><TextInput value={connectionCode} onChangeText={setConnectionCode} autoCapitalize="characters" autoCorrect={false} placeholder="e.g. SRTAEKWONDO" placeholderTextColor={Colors.dark.muted} style={styles.input}/></View>
     <View style={styles.field}>
       <Text style={styles.label}>1 · SPORT *</Text>
