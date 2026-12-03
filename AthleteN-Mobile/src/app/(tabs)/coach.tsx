@@ -13,6 +13,8 @@ type Athlete = { athlete_user_id: string; full_name?: string | null; discipline?
 type DayPoint = { label: string; sessions: number; attended: number };
 
 function BellIcon() { return <Icon name="bell.fill" size={22} color={c.text}/>; }
+const dateLabel=(value:string)=>{const d=new Date(String(value).slice(0,10)+'T12:00:00');return Number.isNaN(d.getTime())?'Date unavailable':String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear()};
+const greeting=()=>{const hour=Number(new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',hourCycle:'h23'}).format(new Date()));return hour<12?'GOOD MORNING,':hour<17?'GOOD AFTERNOON,':'GOOD EVENING,'};
 
 function IconTile({ icon, tone }: { icon: string; tone: 'blue' | 'green' | 'red' | 'purple' | 'slate' }) {
   const bg = tone === 'green' ? '#073d24' : tone === 'red' ? '#451522' : tone === 'purple' ? '#2c174f' : tone === 'slate' ? '#152033' : '#0b274c';
@@ -155,6 +157,7 @@ export default function Coach() {
 
   return <Screen bottomBar={<CoachNav active="home" />}>
     <View style={{ gap: 18 }}>
+      {loadError?<Card><Text style={{color:c.danger,fontSize:12,fontWeight:'900'}}>Dashboard data needs attention</Text><Text style={{color:c.muted,fontSize:10,marginTop:4}}>{loadError}</Text><Pressable onPress={()=>void refresh()}><Text style={{color:c.accentBright,fontSize:10,fontWeight:'900',marginTop:8}}>RETRY LOADING →</Text></Pressable></Card>:null}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
           <Image source={require('@/assets/logo.png')} style={{ width: 42, height: 42, borderRadius: 13 }} contentFit="cover" />
@@ -170,7 +173,7 @@ export default function Coach() {
       </View>
 
       <View style={{ gap: 6 }}>
-        <Text style={{ color: c.muted, fontSize: 11, fontWeight: '900', letterSpacing: 2 }}>GOOD EVENING,</Text>
+        <Text style={{ color: c.muted, fontSize: 11, fontWeight: '900', letterSpacing: 2 }}>{greeting()}</Text>
         <Text style={{ color: c.text, fontSize: 38, lineHeight: 43, fontWeight: '900' }}>{firstName}<Text style={{ color: c.accentBright }}>.</Text></Text>
         <Text style={{ color: c.muted, fontSize: 15, lineHeight: 22, fontWeight: '700' }}>Train. Compete. Develop. <Text style={{ color: c.textSecondary }}>All in one place.</Text></Text>
       <PlanSection />
@@ -182,8 +185,8 @@ export default function Coach() {
           <Pressable onPress={()=>router.push('/coach-training')}><Text style={{color:c.accentBright,fontSize:12,fontWeight:'900'}}>View all ›</Text></Pressable>
         </View>
         {upcomingSessions.length?upcomingSessions.slice(0,3).map((item:any)=><Pressable key={item.id} onPress={()=>router.push('/coach-training')}><Card><View style={{flexDirection:'row',alignItems:'center',gap:12}}>
-          <View style={{width:48,height:52,borderRadius:13,backgroundColor:c.accentSoft,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.accentBright,fontSize:17,fontWeight:'900'}}>{new Date(String(item.session_date).slice(0,10)+'T12:00:00').getDate()}</Text><Text style={{color:c.muted,fontSize:8,fontWeight:'900'}}>{new Date(String(item.session_date).slice(0,10)+'T12:00:00').toLocaleDateString('en-IN',{month:'2-digit'}).toUpperCase()}</Text></View>
-          <View style={{flex:1}}><Text style={{color:c.text,fontSize:13,fontWeight:'900'}} numberOfLines={1}>{item.title||'Training session'}</Text><Text style={{color:c.muted,fontSize:10,marginTop:3}}>{item.group_name} · {String(item.start_time||'').slice(0,5)||'Time not set'}</Text><Text style={{color:c.muted,fontSize:9,marginTop:2}}>{item.venue||'Venue not set'}</Text></View><Icon name="arrow" size={16} color={c.accentBright}/>
+          <View style={{width:48,height:52,borderRadius:13,backgroundColor:c.accentSoft,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.accentBright,fontSize:17,fontWeight:'900'}}>{new Date(String(item.session_date).slice(0,10)+'T12:00:00').getDate()}</Text><Text style={{color:c.muted,fontSize:8,fontWeight:'900'}}>{new Date(String(item.session_date).slice(0,10)+'T12:00:00').dateLabel(item.session_date)}</Text></View>
+          <View style={{flex:1}}><Text style={{color:c.text,fontSize:13,fontWeight:'900'}} numberOfLines={1}>{item.title||'Training session'}</Text><Text style={{color:c.muted,fontSize:10,marginTop:3}}>{dateLabel(item.session_date)} · {item.group_name} · {String(item.start_time||'').slice(0,5)||'Time not set'}</Text><Text style={{color:c.muted,fontSize:9,marginTop:2}}>{item.venue||'Venue not set'}</Text></View><Icon name="arrow" size={16} color={c.accentBright}/>
         </View></Card></Pressable>):<Card><Text style={{color:c.text,fontWeight:'900'}}>No upcoming sessions</Text><Text style={{color:c.muted,fontSize:10,lineHeight:15}}>Create a session or check your assigned Academy schedule. New sessions will appear here.</Text><Pressable onPress={()=>router.push('/coach-training')}><Text style={{color:c.accentBright,fontSize:11,fontWeight:'900'}}>OPEN TRAINING CENTER →</Text></Pressable></Card>}
       </View>
 
