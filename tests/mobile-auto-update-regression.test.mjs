@@ -131,10 +131,13 @@ test("Android update checks validate release metadata, clear stale prompts and t
 test("the exact master AthleteN logo is used for the installed launcher, adaptive icon and splash", () => {
   const app = JSON.parse(read("../AthleteN-Mobile/app.json"));
   const logoComponent = read("../AthleteN-Mobile/src/components/athleten-logo.tsx");
-  assert.equal(app.expo.icon, "./assets/logo.webp");
-  assert.equal(app.expo.android.adaptiveIcon.foregroundImage, "./assets/logo.webp");
+  assert.equal(app.expo.icon, "./assets/images/icon.png");
+  assert.ok(existsSync(new URL("../AthleteN-Mobile/assets/images/icon.png", import.meta.url)));
+  assert.equal(app.expo.android.adaptiveIcon.foregroundImage, "./assets/images/android-icon-foreground.png");
+  assert.ok(existsSync(new URL("../AthleteN-Mobile/assets/images/android-icon-foreground.png", import.meta.url)));
   const splash = app.expo.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === "expo-splash-screen");
-  assert.equal(splash[1].image, "./assets/logo.webp");
+  assert.equal(splash[1].image, "./assets/images/splash-icon.png");
+  assert.ok(existsSync(new URL("../AthleteN-Mobile/assets/images/splash-icon.png", import.meta.url)));
   assert.match(logoComponent, /require\(['"]@\/assets\/logo\.webp['"]\)/);
   assert.ok(existsSync(new URL("../AthleteN-Mobile/assets/logo.webp", import.meta.url)));
 });
@@ -145,7 +148,7 @@ test("OTA updates are enabled with a fingerprint runtime and the AthleteN EAS pr
   const eas = JSON.parse(read("../AthleteN-Mobile/eas.json"));
   assert.deepEqual(app.expo.runtimeVersion, { policy: "fingerprint" });
   assert.equal(app.expo.updates.enabled, true);
-  assert.equal(app.expo.updates.url, "https://u.expo.dev/7f308f88-5459-4f51-bb76-981f381eee3c");
+  assert.equal(app.expo.updates.url, "https://u.expo.dev/ce8055a1-6547-4dae-b93f-1ab9b2751ad7");
   assert.equal(app.expo.updates.checkAutomatically, "NEVER");
   assert.equal(app.expo.updates.fallbackToCacheTimeout, 3000);
   assert.equal(pkg.dependencies["expo-updates"], "~57.0.29");
