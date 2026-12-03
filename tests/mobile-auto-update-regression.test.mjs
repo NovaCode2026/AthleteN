@@ -139,7 +139,7 @@ test("the exact master AthleteN logo is used for the installed launcher, adaptiv
   assert.equal(splash[1].image, "./assets/images/splash-icon.png");
   assert.ok(existsSync(new URL("../AthleteN-Mobile/assets/images/splash-icon.png", import.meta.url)));
   assert.match(logoComponent, /require\(['"]@\/assets\/logo\.png['"]\)/);
-  assert.ok(existsSync(new URL("../AthleteN-Mobile/assets/logo.webp", import.meta.url)));
+  assert.ok(existsSync(new URL("../AthleteN-Mobile/assets/logo.png", import.meta.url)));
 });
 
 test("OTA updates are enabled with a fingerprint runtime and the AthleteN EAS project URL", () => {
