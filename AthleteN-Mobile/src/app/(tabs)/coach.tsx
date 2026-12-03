@@ -78,9 +78,10 @@ export default function Coach() {
     if (!profile?.user_id) return;
     setLoadError(null);
     setCoachAccess((current:any)=>({...current,loading:true,failed:false}));
+    const nowIso = new Date().toISOString();
     const [membershipResult, subscriptionResult] = await Promise.all([
       supabase.from('academy_memberships').select('academy_id,role,status,joined_at').eq('user_id', profile.user_id).eq('role', 'coach').eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle(),
-      supabase.from('subscriptions').select('plan_id,status,current_period_end').eq('user_id', profile.user_id).eq('plan_id', 'coach').in('status', ['active','trialing']).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      supabase.from('subscriptions').select('plan_id,status,current_period_end').eq('user_id', profile.user_id).eq('plan_id', 'coach').in('status', ['active','trialing']).or('current_period_end.is.null,current_period_end.gt.' + nowIso).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     ]);
     if (membershipResult.error) throw membershipResult.error;
     if (subscriptionResult.error) throw subscriptionResult.error;
@@ -89,13 +90,13 @@ export default function Coach() {
     let seat: any = null;
     if (membership?.academy_id) {
       const [academyResult, seatResult] = await Promise.all([
-        supabase.from('academies').select('name').eq('id', membership.academy_id).maybeSingle(),
+        supabase.from('academies').select('name,status').eq('id', membership.academy_id).eq('status', 'active').maybeSingle(),
         supabase.from('academy_coach_seats').select('id,seat_type,status,activated_at,deactivated_at').eq('academy_id', membership.academy_id).eq('coach_user_id', profile.user_id).eq('status', 'active').maybeSingle(),
       ]);
       if (academyResult.error) throw academyResult.error;
       if (seatResult.error) throw seatResult.error;
-      academyName = academyResult.data?.name || 'Connected Academy';
-      seat = seatResult.data;
+      academyName = academyResult.data?.name || null;
+      seat = academyResult.data ? seatResult.data : null;
     }
     const paid = !!subscriptionResult.data;
     setCoachAccess({ loading: false, paid, academyName, seat, membership, planStatus: subscriptionResult.data?.status || null, academyId: membership?.academy_id || null });
