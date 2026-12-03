@@ -6,7 +6,7 @@ const c=Colors.dark;
 const pad=(n:number)=>String(n).padStart(2,'0');
 const iso=(d:Date)=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parse=(value?:string)=>{if(!value)return null;const m=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);if(!m)return null;const d=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));return d.getFullYear()===Number(m[1])&&d.getMonth()===Number(m[2])-1&&d.getDate()===Number(m[3])?d:null};
-const display=(value?:string)=>{const d=parse(value);return d?d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):''};
+const display=(value?:string)=>{const d=parse(value);return d?`${pad(d.getDate())} ${pad(d.getMonth()+1)} ${d.getFullYear()}`:''};
 export function DateField({label,value,onChange,placeholder='Select date',disabled=false,minDate,maxDate}:{label:string;value:string;onChange:(value:string)=>void;placeholder?:string;disabled?:boolean;minDate?:string;maxDate?:string}){
  const [open,setOpen]=useState(false);
  const selected=parse(value);
