@@ -11,7 +11,10 @@ const formatTyped=(value:string)=>{const digits=value.replace(/\\D/g,'').slice(0
 const parseTyped=(value:string)=>{const m=/^(\\d{2})-(\\d{2})-(\\d{4})$/.exec(value);if(!m)return null;const d=new Date(Number(m[3]),Number(m[2])-1,Number(m[1]));return d.getFullYear()===Number(m[3])&&d.getMonth()===Number(m[2])-1&&d.getDate()===Number(m[1])?iso(d):null};
 export function DateField({label,value,onChange,placeholder='Select date',disabled=false,minDate,maxDate}:{label:string;value:string;onChange:(value:string)=>void;placeholder?:string;disabled?:boolean;minDate?:string;maxDate?:string}){
  const [open,setOpen]=useState(false);
+ const [typed,setTyped]=useState(display(value));
  const selected=parse(value);
+ useEffect(()=>{setTyped(display(value))},[value]);
+ const onType=(raw:string)=>{const next=formatTyped(raw);setTyped(next);const normalized=parseTyped(next);if(normalized)onChange(normalized)};
  const [month,setMonth]=useState(()=>{const d=selected||new Date();return new Date(d.getFullYear(),d.getMonth(),1)});
  const first=useMemo(()=>new Date(month.getFullYear(),month.getMonth(),1).getDay(),[month]);
  const days=useMemo(()=>new Date(month.getFullYear(),month.getMonth()+1,0).getDate(),[month]);
@@ -23,7 +26,7 @@ export function DateField({label,value,onChange,placeholder='Select date',disabl
   <Text style={styles.label}>{label}</Text>
   <View style={styles.entryRow}><TextInput value={typed} onChangeText={onType} keyboardType="number-pad" maxLength={10} placeholder="DD-MM-YYYY" placeholderTextColor={c.muted} style={styles.manualInput} editable={!disabled}/><Pressable accessibilityRole="button" accessibilityLabel={`Choose ${label}`} disabled={disabled} onPress={()=>{setMonth(new Date((selected||new Date()).getFullYear(),(selected||new Date()).getMonth(),1));setOpen(true)}} style={[styles.field,disabled&&styles.disabled]}>
    <Text style={[styles.value,!value&&styles.placeholder]}>{display(value)||placeholder}</Text><Text style={styles.icon}>▦</Text>
-  </Pressable>
+  </Pressable></View>
   <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
    <View style={styles.backdrop}><View style={styles.dialog}>
     <View style={styles.header}><Pressable onPress={()=>shift(-1)} style={styles.arrow}><Text style={styles.arrowText}>‹</Text></Pressable><Text style={styles.month}>{month.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</Text><Pressable onPress={()=>shift(1)} style={styles.arrow}><Text style={styles.arrowText}>›</Text></Pressable></View>
