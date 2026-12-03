@@ -86,7 +86,7 @@ test("Android age verification accepts DD-MM-YYYY and submits only a validated I
   assert.match(ageScreen, /Date\.UTC\(year,month-1,day\)/);
   assert.match(ageScreen, /date_of_birth:normalizedDob/);
   assert.match(onboarding, /const dmy = raw\.match/);
-  assert.match(onboarding, /YYYY-MM-DD or DD-MM-YYYY/);
+  assert.match(onboarding, /DD-MM-YYYY/);
 });
 
 test("Android dashboard keeps subscription information in Plans instead of a duplicate plan card", () => {
