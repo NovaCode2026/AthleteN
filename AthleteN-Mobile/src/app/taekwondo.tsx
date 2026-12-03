@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-nativ
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { Screen, Header, Section, Card, c } from '@/components/mobile-ui';
+import { DateField } from '@/components/date-field';
 import { PerformanceLine, PerformanceBars } from '@/components/performance-chart';
 
 type Discipline = 'kyorugi' | 'poomsae';
@@ -209,7 +210,7 @@ export default function TaekwondoScreen() {
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{gap:10,paddingBottom:18}}>
               <Text style={{color:c.accentBright,fontSize:9,fontWeight:'900',letterSpacing:1.2}}>POOMSAE TOOL</Text>
               <Text style={{color:c.text,fontSize:20,fontWeight:'900'}}>{mode === 'practice' ? 'Log Form Practice' : 'Record Official Performance'}</Text>
-              <EntryField label="Date (YYYY-MM-DD)" value={form.date || today()} onChangeText={v=>setForm({...form,date:v})} placeholder="YYYY-MM-DD"/>
+              <DateField label="DATE" value={form.date || today()} onChange={v=>setForm({...form,date:v})} placeholder="Select date"/>
               {mode === 'performance' ? <EntryField label="Event / tournament" value={form.event || ''} onChangeText={v=>setForm({...form,event:v})} placeholder="Event name"/> : null}
               <Text style={{color:c.muted,fontSize:9,fontWeight:'900'}}>POOMSAE FORM</Text>
               <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
