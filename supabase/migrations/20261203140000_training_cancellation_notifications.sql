@@ -13,64 +13,63 @@ as $function$
 declare
   v_user uuid := auth.uid();
   v_count integer := 0;
+  v_session_ids uuid[] := '{}';
   v_reason text := coalesce(nullif(left(trim(p_reason), 240), ''), 'Training cancelled');
 begin
-  if v_user is null then
-    raise exception 'Authentication required';
-  end if;
+  if v_user is null then raise exception 'Authentication required'; end if;
   if not public.is_age_approved(v_user) then
     raise exception 'Account approval is required before managing training sessions';
   end if;
-  if p_date is null then
-    raise exception 'Training date is required';
-  end if;
+  if p_date is null then raise exception 'Training date is required'; end if;
 
   with cancelled as (
     update public.training_group_sessions s
-       set status = 'cancelled',
-           notes = v_reason,
-           updated_at = now()
+       set status = 'cancelled', notes = v_reason, updated_at = now()
       from public.training_groups g
      where s.group_id = g.id
        and g.coach_user_id = v_user
        and s.session_date = p_date
        and s.status <> 'cancelled'
        and (p_group_id is null or s.group_id = p_group_id)
-    returning s.id, s.group_id, s.session_date, s.title
-  ),
-  recipients as (
-    select c.id as session_id, c.group_id, c.session_date, c.title, v_user as recipient_id
-      from cancelled c
-    union
-    select c.id, c.group_id, c.session_date, c.title, m.athlete_user_id
-      from cancelled c
-      join public.training_group_members m on m.group_id = c.group_id
-     where m.status = 'active'
+    returning s.id
   )
+  select coalesce(array_agg(id), '{}'), count(*)::integer
+    into v_session_ids, v_count
+    from cancelled;
+
+  if v_count = 0 then return 0; end if;
+
   insert into public.notifications(
     user_id, title, body, notification_type, training_group_session_id, action_route
   )
-  select r.recipient_id,
+  select distinct recipients.user_id,
          'Training session cancelled',
-         r.title || ' on ' || to_char(r.session_date, 'DD Mon YYYY') || ' was cancelled. ' || v_reason,
+         s.title || ' on ' || to_char(s.session_date, 'DD Mon YYYY') || ' was cancelled. ' || v_reason,
          'training_update',
-         r.session_id,
+         s.id,
          '/notifications'
-    from recipients r
-   where r.recipient_id is not null;
+    from public.training_group_sessions s
+    join public.training_group_members m
+      on m.group_id = s.group_id and m.status = 'active'
+    cross join lateral (select m.athlete_user_id as user_id) recipients
+   where s.id = any(v_session_ids);
 
-  get diagnostics v_count = row_count;
-  -- Return the number of sessions changed, not the number of notifications.
-  return (
-    select count(*)::integer
-      from public.training_group_sessions s
-      join public.training_groups g on g.id = s.group_id
-     where g.coach_user_id = v_user
-       and s.session_date = p_date
-       and s.status = 'cancelled'
-       and (p_group_id is null or s.group_id = p_group_id)
-       and s.updated_at >= transaction_timestamp()
-  );
+  insert into public.notifications(
+    user_id, title, body, notification_type, training_group_session_id, action_route
+  )
+  select v_user,
+         'Training sessions cancelled',
+         v_count::text || ' training session(s) on ' || to_char(p_date, 'DD Mon YYYY') || ' were cancelled. ' || v_reason,
+         'training_update',
+         null,
+         '/notifications'
+   where not exists (
+     select 1 from public.training_group_members m
+     join public.training_group_sessions s on s.group_id = m.group_id
+    where s.id = any(v_session_ids) and m.athlete_user_id = v_user and m.status = 'active'
+   );
+
+  return v_count;
 end;
 $function$;
 
