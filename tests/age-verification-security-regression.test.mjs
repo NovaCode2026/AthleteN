@@ -122,10 +122,10 @@ test("manual policy baseline grants only age-verification reads to authenticated
 test("all profile editors lock DOB after first submission", () => {
   const mobile = read("../AthleteN-Mobile/src/app/profile.tsx");
   assert.ok(mobile.includes("profile?.date_of_birth && dob.trim()!==String(profile.date_of_birth)"));
-  assert.ok(mobile.includes("editable={!profile?.date_of_birth}"));
+  assert.ok(mobile.includes("disabled={!!profile?.date_of_birth}"));
   const mobileGate = read("../AthleteN-Mobile/src/components/age-verification-screen.tsx");
   assert.ok(mobileGate.includes("setDobLocked(true)"));
-  assert.ok(mobileGate.includes("editable={!dobLocked}"));
+  assert.ok(mobileGate.includes("disabled={dobLocked}"));
   assert.ok(mobileGate.includes("const iso=raw.match"));
   assert.ok(mobileGate.includes("const dmy=raw.match"));
   assert.ok(mobileGate.includes("date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day"));
