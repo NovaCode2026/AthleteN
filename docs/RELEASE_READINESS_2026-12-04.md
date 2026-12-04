@@ -10,7 +10,7 @@
 - PR #76: [merged](https://github.com/NovaCode2026/AthleteN/pull/76)
 - Merge commit: `7f17d1776f48e540146cbe50c0c69f6d33c8f8c3`
 - Exact merge-head verification: root CI, Mobile Check, CodeQL, Security SQL Draft Integration, Payment Activation SQL Integration, AI Budget/Reward Ledger, Daily Leaderboard, Messaging Lifecycle, Message Reactions, Notification System and Push Delivery workflows passed.
-- Android Standalone APK Build run [47330782247](https://github.com/NovaCode2026/AthleteN/actions/runs/47330782247) was still in progress at the audit. No artifact was available; do not describe a standalone APK as completed.
+- Android Standalone APK Build run [47332857222](https://github.com/NovaCode2026/AthleteN/actions/runs/47332857222) completed successfully on the exact merge commit and uploaded the `AthleteN-standalone-apk (60,589,046 bytes; 57.7 MiB)` artifact. This verifies CI artifact generation, not physical-device installation, startup acceptance or production signing.
 
 ## Deployment state
 
@@ -64,7 +64,7 @@ The companion assertion file is `tests/sql/rls-initplan-policy-remediation-asser
 ## Android release and device acceptance
 
 - The latest PR #76 CI and Mobile Check passed source-level tests, TypeScript, lint and Android bundle validation.
-- The standalone APK build was still running at audit time; no APK artifact was published by the workflow.
+- The standalone APK build [completed successfully](https://github.com/NovaCode2026/AthleteN/actions/runs/47332857222) and published the `AthleteN-standalone-apk (60,589,046 bytes; 57.7 MiB)` artifact. Physical-device install/startup acceptance and production signing remain open.
 - Diagnostic builds have reportedly shown a black screen after the splash/logo; root cause and fix are not verified.
 - Physical-device acceptance remains open for clean install, startup, upgrade, authentication/recovery, athlete/coach/academy roles, training records, messaging persistence, push delivery, camera/scanner permission, network interruption and account switching.
 - A signed production APK/AAB and install validation are not claimed.
@@ -79,7 +79,7 @@ The companion assertion file is `tests/sql/rls-initplan-policy-remediation-asser
 
 - [x] PR #76 reconciled with `main` and merged.
 - [x] Exact merge-head CI, Mobile Check, CodeQL and dedicated SQL/security workflows passed.
-- [ ] Standalone Android APK workflow completes and artifact is verified.
+- [x] Standalone Android APK workflow completes and artifact is verified.
 - [ ] Supabase migration ledger reconciled against trusted SQL sources.
 - [ ] RLS operations script replayed in isolated staging with authorization regression tests.
 - [ ] SECURITY DEFINER authorization logic reviewed per function.
