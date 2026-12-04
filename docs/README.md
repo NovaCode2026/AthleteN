@@ -48,7 +48,7 @@
 
 ## Operations and release
 
-- [Release Status — 27 Nov 2026](./RELEASE_STATUS_2026-11-27.md) — current candidate and gates
+- [Release Readiness — 4 Dec 2026](./RELEASE_READINESS_2026-12-04.md) — current candidate and gates
 - [Known Issues](./KNOWN_ISSUES.md) — active investigations
 - [Release Checklist](./RELEASE_CHECKLIST.md) — required acceptance
 - [Changelog](./CHANGELOG.md) — repository change summary

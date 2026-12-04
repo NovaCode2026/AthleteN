@@ -52,7 +52,7 @@ DECLARE
     'training_plans.training_plans_coach_entitlement_restrictive'
   ];
 BEGIN
-  SELECT array_agg(tablename || '.' || policyname ORDER BY tablename, policyname)
+  SELECT array_agg((tablename || '.' || policyname) ORDER BY (tablename || '.' || policyname) COLLATE "C")
     INTO actual
   FROM pg_policies
   WHERE schemaname = 'public'
