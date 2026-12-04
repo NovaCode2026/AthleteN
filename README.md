@@ -14,13 +14,14 @@
 
 **Built by Nova Code**
 
-[Open AthleteN](https://athleten.netlify.app) · [Documentation](./docs/README.md) · [Android guide](./AthleteN-Mobile/README.md) · [Current release status](./docs/RELEASE_STATUS_2026-11-27.md)
+[Open AthleteN](https://athleten.netlify.app) · [Documentation](./docs/README.md) · [Android guide](./AthleteN-Mobile/README.md) · [Current release readiness](./docs/RELEASE_READINESS_2026-12-04.md)
 
 </div>
 
 ---
 
-> **Release status: not production-approved.** AthleteN is actively developed. The current candidate has outstanding Android startup/device acceptance, production migration-history reconciliation, security and configuration review, billing/rewarded-ad readiness, and release-signing gates. Paid checkout and rewarded ads are not live. See the [dated release status](./docs/RELEASE_STATUS_2026-11-27.md).
+> **Release status: not approved for public production.** PR #76 was merged into `main` on 4 December 2026. That source merge does not mean the production site or Android app is updated. The latest verified Netlify production deploy is still from 16 November 2026. Database migration reconciliation, Auth configuration, push credentials, Android signing/device acceptance and release security review remain open. Paid checkout, cancellation and rewarded ads remain disabled. See the [4 December release-readiness register](./docs/RELEASE_READINESS_2026-12-04.md).
+
 
 ## What is AthleteN?
 

@@ -2,6 +2,22 @@
 
 This guide applies to the **AthleteN** repository and its existing production Supabase project.
 
+## Current release readiness — 4 December 2026
+
+- **Source merge:** PR [#76](https://github.com/NovaCode2026/AthleteN/pull/76) merged successfully into `main` at `7f17d1776f48e540146cbe50c0c69f6d33c8f8c3`.
+- **Repository checks:** exact-merge-head CI, Mobile Check, CodeQL and the dedicated SQL/security integration workflows passed. The standalone Android APK workflow remained in progress at the time of the audit; no APK artifact was available.
+- **Published site:** the latest Netlify production deploy is still `6afacd1f1942bf308824382c`, published 16 November 2026 from commit `df01b18935811c1a93c3246f039f07454ff91f45`. It does not contain the 4 December merge. No deployment was triggered during this audit.
+- **Supabase:** project `wjegokgtrewtoopbsiol` is `ACTIVE_HEALTHY` on PostgreSQL 17. The live migration ledger contains 236 records through `20261203124059`; the repository migration directory is still not reconciled with the ledger. The connected development/preview branch reports `MIGRATIONS_FAILED`, so it is not evidence of a successful staging replay.
+- **Database advisories:** 34 Auth RLS init-plan findings, 102 multiple-permissive-policy findings, 110 authenticated-callable SECURITY DEFINER findings, and `pg_net` in `public` remain. Do not globally revoke function access, consolidate policies, or move the extension without per-object authorization and dependency review.
+- **Prepared RLS optimization:** the new [operational runbook](../supabase/operations/2026-12-04-rls-initplan-policy-remediation.sql) captures the 34 currently affected policies and contains an exact-catalog preflight. It is not a migration and has not been run against staging or production.
+- **Auth:** leaked/compromised-password protection remains disabled and must be enabled and verified in Supabase Auth settings.
+- **Push:** previous production push attempts returned Expo `InvalidCredentials` because the Android FCM credential was unavailable to the matching EAS project. Configure the FCM V1 credential through the project owner's authorized account, then verify a fresh ticket and receipt. Do not paste credential material into source control or chat.
+- **Background delivery:** the repository contains cleanup and push-receipt worker functions that are not yet deployed/scheduled in the live project. Web background Push API subscriptions are also not configured.
+- **Android/device acceptance:** prior diagnostic builds reportedly displayed a black screen after the splash/logo. The root cause remains unverified. CI bundle export is not a substitute for install/startup, signed release build, upgrade, notification, messaging and account-switch tests on a physical device.
+- **Commercial controls:** paid checkout and subscription cancellation remain disabled. Rewarded ads remain disabled; keep under-18 accounts excluded from ad sessions and do not enable ads without approved adult ownership, age/privacy review and provider acceptance.
+
+**Decision:** the source merge is complete, but AthleteN is not approved for public production release. Do not deploy or enable paid billing/ads until the migration baseline is reconciled, staged policy replay and authorization tests pass, Auth and push configuration are verified, and signed Android/device acceptance is recorded. See [the full release-readiness register](./RELEASE_READINESS_2026-12-04.md).
+
 ## Current production targets
 
 - GitHub repository: `NovaCode2026/AthleteN`
@@ -12,9 +28,9 @@ This guide applies to the **AthleteN** repository and its existing production Su
 
 The connected production Supabase project is healthy and contains an existing production schema, but the Git-tracked migration directory is **not reconciled** with its live migration ledger. Do not infer that a candidate migration has been applied merely because later schema objects exist. **Do not re-run baseline schema/policy/storage SQL files, push the candidate migration set, reset the database, or edit the migration ledger** until the drift has been reconciled against trusted SQL sources and a restore/preview replay has passed.
 
-## Current release-candidate hold — 24 November 2026
+## Historical release snapshot — 24 November 2026 (superseded)
 
-This dated snapshot is the controlling deployment warning until a newer, evidence-backed release review replaces it.
+This is a preserved historical snapshot. Its deployment SHA, migration counts and merge decision are no longer the current release baseline.
 
 - Netlify production deploy `6afacd1f1942bf308824382c` is ready but was published on 16 November 2026 from main commit `df01b18935811c1a93c3246f039f07454ff91f45`. The currently inspected `main` is five commits ahead of that deployed commit. The open release candidate is not deployed.
 - Supabase project `wjegokgtrewtoopbsiol` is `ACTIVE_HEALTHY` on PostgreSQL 17. Its live ledger contains 200 migration records through `20261119015503`.
@@ -24,7 +40,7 @@ This dated snapshot is the controlling deployment warning until a newer, evidenc
 - Supabase Security Advisor still reports 60 authenticated-callable `SECURITY DEFINER` functions, `pg_net` in `public`, three RLS-enabled tables without policies (including intentionally backend-only tables), and leaked-password protection disabled. Review functions individually; do not bulk-revoke, and do not add broad RLS policies.
 - Paid checkout and subscription cancellation remain disabled. Provider sandbox evidence, adult-authorized merchant onboarding and customer/legal terms, Auth dashboard configuration, a production-signed Android artifact, and physical-device/two-account acceptance remain separate release gates.
 
-**Decision: do not merge or deploy PR #68 yet.** Reconcile the migration baseline and prove the preview/restore replay first. Then verify candidate schema effects and function privileges against production, complete the remaining operator/device gates, and rerun all checks on the final head.
+**Historical decision recorded on 24 November 2026; superseded on 4 December 2026.** PR #76 has since been merged into `main`. The merge does not clear the production migration, credential, deployment or device-acceptance gates.
 
 ## Netlify build settings
 
