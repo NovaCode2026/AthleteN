@@ -18,6 +18,8 @@
 
 > [!WARNING]
 > The Android client is part of the open release candidate, not a signed public release. A successful TypeScript check or CI APK does not replace signed AAB creation, installation testing and physical-device acceptance. See the [release-readiness report](../docs/RELEASE_READINESS_2026-11-12.md).
+>
+> **Additional startup issue tracked on `main`:** recent diagnostic builds have reportedly shown a black screen after the splash/logo. The root cause is not established; physical-device startup acceptance remains open.
 
 ## What the mobile app does
 
