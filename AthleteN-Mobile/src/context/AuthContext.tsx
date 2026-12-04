@@ -21,10 +21,19 @@ type AuthValue = {
 const AuthContext = createContext<AuthValue | null>(null);
 
 const withTimeout = <T,>(promise: PromiseLike<T>, ms: number, message: string): Promise<T> =>
-  Promise.race([
-    Promise.resolve(promise),
-    new Promise<T>((_, reject) => setTimeout(() => reject(new Error(message)), ms)),
-  ]);
+  new Promise<T>((resolve, reject) => {
+    const timeoutId = setTimeout(() => reject(new Error(message)), ms);
+    Promise.resolve(promise).then(
+      (value) => {
+        clearTimeout(timeoutId);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timeoutId);
+        reject(error);
+      }
+    );
+  });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -137,7 +146,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refreshAthleteWidgets();
+    void refreshAthleteWidgets().catch((error) => {
+      console.warn('[AthleteN] widget refresh skipped:', error instanceof Error ? error.message : error);
+    });
   }, [syncVersion, session?.user.id]);
 
   useEffect(() => {
@@ -153,14 +164,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
     };
 
-    // Ask once during authenticated setup. When the app resumes, only check
-    // whether permission is now enabled in system settings.
-    syncPushToken(true);
+    // Defer permission prompts/token registration briefly so the first route renders,
+    // but don't make users wait through a long delay. Native failures remain non-fatal.
+    const initialPushTimer = setTimeout(() => syncPushToken(true), 3000);
     const appStateSubscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') syncPushToken(false);
     });
 
-    const removeNotificationListeners = attachNotificationListeners();
+    let removeNotificationListeners: (() => void) | undefined;
+    try {
+      removeNotificationListeners = attachNotificationListeners();
+    } catch (error) {
+      console.warn('[AthleteN] notification listeners skipped:', error instanceof Error ? error.message : error);
+    }
 
     const channel = supabase.channel(`mobile-account-sync-${userId}`);
     const ownedTables = [
@@ -168,7 +184,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       'weight_logs', 'goals', 'calendar_events', 'documents', 'notifications',
       'competition_checklists', 'attendance_records', 'certificates', 'injuries',
       'tournament_scans', 'athlete_badges', 'subscriptions',
-      'account_entitlements'
+      'account_entitlements', 'student_verifications', 'subscription_usage',
+      'taekwondo_training_logs', 'taekwondo_kyorugi_bouts',
+      'taekwondo_poomsae_performances', 'athlete_seasons',
+      'competition_journals', 'fight_iq_entries', 'technique_progress',
+      'athlete_challenges', 'personal_records', 'athlete_milestones',
+      'athlete_timeline_events', 'academy_memberships'
     ];
     channel.on(
       'postgres_changes',
@@ -185,9 +206,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       );
     }
-    channel.subscribe();
+    // Shared relationship/schedule tables are intentionally unfiltered here:
+    // Realtime still applies each subscriber's SELECT RLS policy, and a Coach
+    // must receive changes to their athletes' memberships/attendance, not only
+    // rows whose athlete_user_id happens to equal the Coach's own id.
+    // RLS determines which shared rows each signed-in role can observe.
+    // This lets an Academy Admin refresh cross-Coach records while a Coach or
+    // Athlete only receives events for rows their SELECT policies expose.
+    const relationshipTables = [
+      { table: 'coach_athlete_links', filter: null },
+      { table: 'academy_memberships', filter: null },
+      { table: 'training_groups', filter: null },
+      { table: 'training_group_members', filter: null },
+      { table: 'training_group_sessions', filter: null },
+      { table: 'training_group_attendance', filter: null },
+      { table: 'academy_coach_attendance', filter: null },
+      { table: 'academy_coach_availability', filter: null },
+      { table: 'academy_notification_preferences', filter: null },
+      { table: 'academy_fee_invoices', filter: null },
+      { table: 'academy_fee_payments', filter: null },
+      { table: 'academy_athlete_transfer_requests', filter: null },
+      { table: 'academy_announcements', filter: null },
+      { table: 'academy_guardian_links', filter: null },
+      { table: 'academy_report_exports', filter: null },
+      { table: 'academy_seat_requests', filter: null },
+      { table: 'academy_staff_assignments', filter: null },
+      { table: 'academy_audit_log', filter: null }
+    ];
+    for (const item of relationshipTables) {
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: item.table, ...(item.filter ? { filter: item.filter } : {}) },
+        () => setSyncVersion((version) => version + 1)
+      );
+    }
+    try {
+      channel.subscribe();
+    } catch (error) {
+      console.warn('[AthleteN] account realtime sync unavailable:', error instanceof Error ? error.message : error);
+    }
 
     return () => {
+      clearTimeout(initialPushTimer);
       appStateSubscription.remove();
       void supabase.removeChannel(channel);
       removeNotificationListeners?.();

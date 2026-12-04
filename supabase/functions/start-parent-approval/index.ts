@@ -87,7 +87,7 @@ export default {
       // The database trigger/function are the authoritative immutability controls.
       const { data: profileRow, error: profileReadError } = await ctx.supabase
         .from('profiles')
-        .select('date_of_birth')
+        .select('date_of_birth,full_name')
         .eq('user_id', userId)
         .maybeSingle()
       if (profileReadError) return json({ error: 'Current profile could not be checked. Please retry.' }, 503)
@@ -183,6 +183,18 @@ export default {
       const secretKey = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}')['default']
       if (!secretKey) return json({ error: 'Server security configuration is incomplete.' }, 500)
       const admin = createClient(Deno.env.get('SUPABASE_URL')!, secretKey, { auth: { autoRefreshToken: false, persistSession: false } })
+      const { data: sendClaim, error: sendClaimError } = await admin.rpc(
+        'claim_parent_approval_email_send',
+        { p_user_id: userId },
+      )
+      if (sendClaimError) {
+        console.error('Parent approval email rate-limit claim failed', sendClaimError)
+        return json({ error: 'Parent approval email service is temporarily unavailable. Please retry later.' }, 503)
+      }
+      if (!sendClaim) {
+        return json({ error: 'A parent/guardian approval email was sent recently. Wait five minutes before requesting another.' }, 429)
+      }
+
       const token = randomToken()
       const tokenHash = await sha256(token)
       const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString()
@@ -209,7 +221,7 @@ export default {
       }
 
       const approvalUrl = `${siteUrl}/parent-approval?token=${encodeURIComponent(token)}`
-      const athleteName = String(body.full_name || 'your athlete').replace(/[<>]/g, '')
+      const athleteName = String(profileRow.full_name || 'your athlete').replace(/[<>]/g, '')
       const email = parentApprovalEmail(athleteName, approvalUrl)
       try {
         if (useGmailMailer) {

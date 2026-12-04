@@ -52,7 +52,7 @@ test("announcement and attendance notifications display the original source reco
 });
 
 test("notification deletion is scoped to the signed-in user and never deletes source records", () => {
-  assert.match(notifications, /from\("notifications"\)\.delete\(\)\.eq\("id",id\)\.eq\("user_id",uid\)/);
+  assert.match(notifications, /from\("notifications"\)\.delete\(\)\.in\("id",ids\)\.eq\("user_id",uid\)/);
   assert.match(notifications, /from\("notifications"\)\.delete\(\)\.eq\("user_id",uid\)/);
   assert.match(notifications, /Messages, announcements, attendance and other original content will not be deleted/);
 });
@@ -86,7 +86,7 @@ test("Android age verification accepts DD-MM-YYYY and submits only a validated I
   assert.match(ageScreen, /Date\.UTC\(year,month-1,day\)/);
   assert.match(ageScreen, /date_of_birth:normalizedDob/);
   assert.match(onboarding, /const dmy = raw\.match/);
-  assert.match(onboarding, /YYYY-MM-DD or DD-MM-YYYY/);
+  assert.match(onboarding, /DD-MM-YYYY/);
 });
 
 test("Android dashboard keeps subscription information in Plans instead of a duplicate plan card", () => {
@@ -104,7 +104,7 @@ test("Android notifications open source messages and announcements, and support 
   assert.match(mobile, /select\('conversation_id'\)/);
   assert.match(mobile, /params: \{ conversationId:/);
   assert.match(mobile, /eq\('id', row\.announcement_id\)/);
-  assert.match(mobile, /from\('notifications'\)\.delete\(\)\.eq\('id', row\.id\)\.eq\('user_id', session\.user\.id\)/);
+  assert.match(mobile, /from\('notifications'\)\.delete\(\)\.in\('id', ids\)\.eq\('user_id', session\.user\.id\)/);
   assert.match(mobile, /from\('notifications'\)\.delete\(\)\.eq\('user_id', session\.user\.id\)/);
   assert.match(mobile, /MARK ALL READ/);
   assert.match(mobile, /CLEAR ALL/);

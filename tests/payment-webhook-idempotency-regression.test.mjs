@@ -16,6 +16,13 @@ test("signed webhook events are claimed durably before provider-specific effects
   assert.ok(webhook.includes('supabase.rpc("fail_payment_webhook_event"'));
 });
 
+test("Stripe asynchronous checkout success is processed by the same validated activation flow",()=>{
+  assert.ok(webhook.includes('event === "checkout.session.completed" || event === "checkout.session.async_payment_succeeded"'));
+  assert.match(webhook,/session\?\.payment_status === "paid"/);
+  assert.match(webhook,/activateTrialFromOrder/);
+  assert.match(webhook,/retrieveStripeSubscription/);
+});
+
 test("duplicate webhook processing is acknowledged only after it was completed", () => {
   assert.match(webhook, /if \(claim\.duplicate\) return json\(\{ received: true, duplicate: true \}\)/);
   assert.match(webhook, /if \(claim\.inProgress\)[\s\S]*?return json\([\s\S]*?, 503\)/);

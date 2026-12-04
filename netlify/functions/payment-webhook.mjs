@@ -412,7 +412,7 @@ export default async function handler(request) {
         if (object?.id) await setExistingSubscriptionStatus(supabase, "stripe", object.id, "past_due");
       }
 
-      if (event === "checkout.session.completed") {
+      if (event === "checkout.session.completed" || event === "checkout.session.async_payment_succeeded") {
         const session = object;
         if (session?.payment_status === "paid") {
           const { data: order, error: orderError } = await supabase.from("payment_orders").select("*")

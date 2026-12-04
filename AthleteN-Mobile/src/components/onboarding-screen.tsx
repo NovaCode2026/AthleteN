@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
 import { Colors } from '@/constants/theme';
 import AthleteNLogo from '@/components/athleten-logo';
+import { DateField } from '@/components/date-field';
 
 function formatDobInput(value: string) {
   const raw = value.trim();
@@ -32,7 +33,7 @@ export default function OnboardingScreen({ userId, onComplete }: { userId: strin
     if (!name.trim()||!dob.trim()||!gender.trim()||sport!=='taekwondo'||(!discipline||!['kyorugi','poomsae'].includes(discipline))) {
       setError('Name, date of birth, gender, Taekwondo sport and a discipline are required.'); return;
     }
-    if (!isValidDob(dob)) { setError('Enter a valid date of birth in YYYY-MM-DD format, for example 2013-10-23.'); return; }
+    if (!isValidDob(dob)) { setError('Enter a valid date of birth in DD-MM-YYYY format, for example 23-10-2013.'); return; }
     setBusy(true); setError('');
     const { error: insertError } = await supabase.from('profiles').upsert({
       user_id:userId, full_name:name.trim(), date_of_birth:dob.trim(), gender:gender.trim(),
@@ -53,11 +54,11 @@ export default function OnboardingScreen({ userId, onComplete }: { userId: strin
     <Text style={styles.subtitle}>These details personalize your AthleteN experience.</Text>
     {([
       {label:'Full name',value:name,set:setName,required:true},
-      {label:'Date of birth (YYYY-MM-DD)',value:dob,set:setDob,required:true},
       {label:'Gender',value:gender,set:setGender,required:true},
       {label:'Club / Academy name (optional)',value:club,set:setClub,required:false},
       {label:'Coach name (optional)',value:coach,set:setCoach,required:false},
-    ] as const).map(field=><View key={field.label} style={styles.field}><Text style={styles.label}>{field.label}{field.required?' *':''}</Text><TextInput value={field.value} onChangeText={field.label.startsWith('Date of birth')?value=>setDob(formatDobInput(value)):field.set} placeholder={field.label} placeholderTextColor={Colors.dark.muted} style={styles.input} keyboardType={field.label.startsWith('Date of birth')?'numeric':'default'} autoCapitalize={field.label==='Full name'?'words':'sentences'} />{field.label.startsWith('Date of birth')&&<Text style={styles.hint}>Enter YYYYMMDD, YYYY-MM-DD or DD-MM-YYYY; AthleteN normalizes and validates the date.</Text>}</View>)}
+    ] as const).map(field=><View key={field.label} style={styles.field}><Text style={styles.label}>{field.label}{field.required?' *':''}</Text><TextInput value={field.value} onChangeText={field.set} placeholder={field.label} placeholderTextColor={Colors.dark.muted} style={styles.input} autoCapitalize={field.label==='Full name'?'words':'sentences'} /></View>)}
+    <DateField label="DATE OF BIRTH *" value={dob} onChange={setDob} placeholder="DD-MM-YYYY" maxDate={new Date().toISOString().slice(0,10)}/>
     <View style={styles.field}><Text style={styles.label}>Academy or Coach connection code (optional)</Text><Text style={styles.hint}>Enter the code shared by your academy or coach to connect your account. You can skip this and connect later.</Text><TextInput value={connectionCode} onChangeText={setConnectionCode} autoCapitalize="characters" autoCorrect={false} placeholder="e.g. SRTAEKWONDO" placeholderTextColor={Colors.dark.muted} style={styles.input}/></View>
     <View style={styles.field}>
       <Text style={styles.label}>1 · SPORT *</Text>
@@ -85,11 +86,11 @@ export default function OnboardingScreen({ userId, onComplete }: { userId: strin
 }
 
 const styles=StyleSheet.create({
- screen:{flex:1,backgroundColor:Colors.dark.background},content:{padding:24,gap:12,paddingBottom:40},
+ screen:{flex:1,backgroundColor:Colors.dark.background},content:{paddingHorizontal:24,paddingTop:22,paddingBottom:52,gap:14,width:'100%',maxWidth:620,alignSelf:'center'},
  logo:{width:190,height:105,marginTop:10,marginBottom:2,alignSelf:'flex-start'},
- title:{color:Colors.dark.text,fontSize:28,fontWeight:'800',marginTop:4},subtitle:{color:Colors.dark.muted,fontSize:14,lineHeight:21,marginBottom:8},
+ title:{color:Colors.dark.text,fontSize:30,fontWeight:'900',letterSpacing:-.6,marginTop:4},subtitle:{color:Colors.dark.muted,fontSize:14,lineHeight:21,marginBottom:8},
  field:{gap:6},label:{color:Colors.dark.text,fontSize:12,fontWeight:'700'},hint:{color:Colors.dark.muted,fontSize:12,lineHeight:18},
- input:{backgroundColor:Colors.dark.surface,borderWidth:1,borderColor:Colors.dark.border,borderRadius:13,color:Colors.dark.text,padding:14,fontSize:14},
+ input:{backgroundColor:Colors.dark.surface,borderWidth:1,borderColor:Colors.dark.borderStrong,borderRadius:14,color:Colors.dark.text,padding:15,fontSize:14},
  row:{flexDirection:'row',gap:10},choice:{flex:1,borderWidth:1,borderColor:Colors.dark.border,borderRadius:13,padding:14,alignItems:'center'},choiceActive:{backgroundColor:Colors.dark.accentDeep,borderColor:Colors.dark.accent},choiceText:{color:Colors.dark.text,fontWeight:'700'},
- primary:{backgroundColor:Colors.dark.accent,borderRadius:14,padding:15,alignItems:'center',marginTop:8},primaryText:{color:'#fff',fontWeight:'900',letterSpacing:1,fontSize:12},error:{color:'#B6D0FF',fontSize:12},
+ primary:{backgroundColor:Colors.dark.accent,borderRadius:15,padding:16,alignItems:'center',marginTop:9,shadowColor:Colors.dark.accent,shadowOpacity:.18,shadowRadius:10,elevation:2},primaryText:{color:'#fff',fontWeight:'900',letterSpacing:1,fontSize:12},error:{color:'#B6D0FF',fontSize:12},
 });

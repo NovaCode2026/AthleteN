@@ -25,18 +25,18 @@ The mobile and web catalogues state that displayed plan amounts are GST inclusiv
 ## Requesting a Coach account
 
 1. Create a normal AthleteN login.
-2. Open **More → Support & Safety / Support Center** and submit a private role-review ticket.
-3. AthleteN Admin reviews the request and assigns the Coach role through the administrator-controlled workflow.
-4. Confirm the account email.
-5. The Coach workspace and Coach subscription options become available when role and billing checks are satisfied.
+2. Open **Plans → Coach → Request Role Review**. This opens a prefilled, private Support Center ticket.
+3. AthleteN Admin reviews eligibility and any required verification, then assigns the Coach role through the administrator-controlled workflow. The user cannot self-assign the role.
+4. After role assignment, the app routes the account into the Coach workspace automatically; confirm the account email and complete any workspace onboarding.
+5. The Coach subscription is a separate billing entitlement. It becomes active only after a verified provider payment/webhook and server-side eligibility checks.
 
 The Coach plan requires an existing Coach role and confirmed email. It is not intended to be a role-creation purchase button.
 
 ## Requesting an Academy account
 
 1. Create a normal AthleteN login.
-2. Submit a private Support Center request for Academy Admin role review.
-3. After an administrator assigns the role, open Academy Setup.
+2. Open **Plans → Academy → Request Role Review**. This opens a prefilled, private Support Center ticket.
+3. After an administrator assigns the role, the app routes the account into Academy mode and opens Academy Setup.
 4. Complete academy name, city, state, country, contact email and phone.
 5. Verify the contact email and finish setup.
 6. Academy plan access requires an active owned workspace, completed setup and verified contact email.
@@ -57,8 +57,19 @@ There is currently no one-tap delete control for the Coach/Academy account in th
 
 ## Security release gate
 
-The repository contains `supabase/security/role_and_finance_authorization_hardening.sql` as a **review draft only**. It revokes authenticated execution of `public.switch_my_product_role(text)`, which the 2026-11-12 readiness audit found could otherwise let an authenticated user self-assign Coach or Academy Admin without verification. The draft has not been applied as a migration. Migration-history reconciliation and local non-billable security tests are required before it can be promoted. Do not treat the role-review UI as a substitute for backend authorization.
+The repository contains `supabase/security/role_and_finance_authorization_hardening.sql` as a **review draft only**. It revokes authenticated execution of `public.switch_my_product_role(text)`, which the 2026-11-12 readiness audit found could otherwise let an authenticated user self-assign Coach or Academy Admin without verification. This separate role/finance draft has not been applied to production; it remains subject to migration-history reconciliation and full-schema security review. Do not treat the role-review UI as a substitute for backend authorization.
 
-The current `supabase/policies.sql` definition for `academies owner insert` checks only that the authenticated user matches `owner_user_id`; it does not independently require the caller's profile role to be `academy_admin`. The new Academy Setup screen guard improves the normal UI path, but a client-side guard is not a database authorization boundary. This policy therefore needs a separately reviewed, role-aware RLS hardening change and negative direct-PostgREST/RPC tests after migration-history reconciliation. No such production policy change is claimed here.
+The baseline `supabase/policies.sql` still contains the older owner-only Academy policy. The active Coach/Academy candidate migration `20261124233000_harden_academy_workspace_management.sql` replaces that policy with role-aware RLS, blocks direct Academy and membership creation, prevents membership-role promotion and ownership transfer, and adds isolated PostgreSQL denial tests. It also moves contact-email verification and setup completion behind SECURITY DEFINER RPCs that read the signed-in account's actual `auth.users.email_confirmed_at`; authenticated clients cannot forge those fields. This candidate has not been applied to production. The live database remains unchanged until migration history is reconciled and the complete candidate is replayed and reviewed in staging.
 
 The app must not enable public Coach/Academy self-enrolment or paid checkout until this backend gate is resolved and the negative authorization tests pass.
+
+
+## Coach and Academy management hardening — 24 November 2026
+
+- Coach workspaces display the Coach connection code. Athletes create team links by redeeming that code from their own signed-in My Team screen. Coach dashboards list only active `coach_athlete_links`, not profiles inferred from the legacy `coach_user_id` field.
+- Web and mobile Academy Setup use the same `create_academy_workspace` SECURITY DEFINER RPC. It requires an already-assigned `academy_admin` role, creates the Academy record, owner membership, included owner Coach seat, and profile link in one database transaction. Contact verification and setup completion are handled by separate SECURITY DEFINER RPCs that read the signed-in user's actual `auth.users.email_confirmed_at`; clients cannot submit a verification or completion timestamp.
+- Direct authenticated inserts into `academies` and `academy_memberships` are revoked. Membership changes are limited to status updates; authenticated clients cannot directly promote membership roles or transfer Academy ownership.
+- Academy reads, updates, and membership administration require the current approved Academy Admin profile role plus ownership or an active Academy Admin membership. A stale membership no longer preserves admin powers after the profile role is downgraded.
+- The older `create_academy` RPC remains for compatible clients and still requires an active Academy subscription before delegating to the role-checked workspace creation function.
+
+The migration and isolated SQL assertions are candidate-only. They are not applied to production. Migration-history reconciliation, staging replay, web/mobile acceptance, and a human security review remain required before release.

@@ -69,9 +69,16 @@ export default async function handler(request) {
   const redirectUri = env("INSTAGRAM_REDIRECT_URI") || "https://athleten.netlify.app/.netlify/functions/instagram-callback";
   try {
     const supabase = getServerSupabase();
-    const { data: oauthState, error: stateError } = await supabase.from("instagram_oauth_states").select("state, user_id, expires_at").eq("state", state).maybeSingle();
-    if (stateError || !oauthState || new Date(oauthState.expires_at).getTime() < Date.now()) return redirect("/", { instagram: "error", reason: "invalid_state" });
-    await supabase.from("instagram_oauth_states").delete().eq("state", state);
+    // Consume the CSRF state atomically. A SELECT followed by DELETE permits
+    // two concurrent callbacks to observe the same still-valid state.
+    const { data: oauthState, error: stateError } = await supabase
+      .from("instagram_oauth_states")
+      .delete()
+      .eq("state", state)
+      .gt("expires_at", new Date().toISOString())
+      .select("state,user_id,expires_at")
+      .maybeSingle();
+    if (stateError || !oauthState) return redirect("/", { instagram: "error", reason: "invalid_state" });
     const shortToken = await exchangeCode(code, redirectUri);
     const longToken = await exchangeForLongLivedToken(shortToken.access_token);
     const profile = await getInstagramProfile(longToken.access_token);

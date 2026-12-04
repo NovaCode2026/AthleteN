@@ -1,15 +1,23 @@
 import { useCallback,useEffect,useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { Screen,Header,Section,Card,Empty,c } from '@/components/mobile-ui';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 
 export default function SupportScreen(){
+ const params=useLocalSearchParams<{role?:string}>();
+ const roleRequest=params.role==='coach'||params.role==='academy_admin'?params.role:undefined;
+ const roleLabel=roleRequest==='coach'?'Coach':roleRequest==='academy_admin'?'Academy Admin':undefined;
  const {session}=useAuth();
  const [tickets,setTickets]=useState<any[]>([]);
  const [publicTickets,setPublicTickets]=useState<any[]>([]);
- const [subject,setSubject]=useState('');
- const [body,setBody]=useState('');
+ const [subject,setSubject]=useState(roleLabel?roleLabel+' account role review':'');
+ const [body,setBody]=useState(roleRequest==='coach'
+  ? 'I am requesting a Coach account role review. Please review my eligibility and any required verification. I understand approval is separate from purchasing a Coach subscription.\n\nRelevant coaching experience / qualifications (do not include sensitive documents or IDs here):\n\n'
+  : roleRequest==='academy_admin'
+   ? 'I am requesting an Academy Admin account role review. Please review my eligibility and any required verification. I understand approval is separate from purchasing the Academy subscription.\n\nAcademy name and general location:\n\nMy role in the academy:\n\n'
+   : '');
  const [visibility,setVisibility]=useState<'private'|'public'>('private');
  const [priority,setPriority]=useState<'low'|'normal'|'high'|'urgent'>('normal');
  const [selected,setSelected]=useState<any>(null);
@@ -37,7 +45,7 @@ export default function SupportScreen(){
  async function create(){
   if(!subject.trim()||!body.trim())return;
   setBusy(true);setError('');
-  const {data,error:e}=await supabase.rpc('create_support_ticket',{p_subject:subject.trim(),p_body:body.trim(),p_visibility:visibility,p_priority:priority});
+  const {data,error:e}=await supabase.rpc('create_support_ticket',{p_subject:subject.trim(),p_body:body.trim(),p_visibility:roleRequest?'private':visibility,p_priority:priority});
   setBusy(false);
   if(e){setError(e.message);return;}
   setSubject('');setBody('');setVisibility('private');setPriority('normal');await load();
@@ -58,6 +66,7 @@ export default function SupportScreen(){
  }
  return <Screen><Header back eyebrow="ATHLETEN SUPPORT" title="Support Center" subtitle="Create a ticket, choose its visibility, and follow the resolution."/>
  <Section title="NEW TICKET"><Card>
+  {roleLabel?<View style={{backgroundColor:c.accentSoft,borderWidth:1,borderColor:c.accent,borderRadius:12,padding:11,marginBottom:8}}><Text style={{color:c.accentBright,fontWeight:'900',fontSize:11}}>ROLE REVIEW REQUEST · {roleLabel.toUpperCase()}</Text><Text style={{color:c.text,fontSize:10,lineHeight:15,marginTop:4}}>This private ticket asks Admin to review eligibility. Approval does not itself activate a subscription; billing and account checks remain separate.</Text></View>:null}
   <TextInput value={subject} onChangeText={setSubject} placeholder="Subject" placeholderTextColor={c.muted} style={input}/>
   <TextInput value={body} onChangeText={setBody} placeholder="Describe the problem..." placeholderTextColor={c.muted} style={[input,{minHeight:100,textAlignVertical:'top'}]} multiline/>
   <Text style={label}>VISIBILITY</Text>

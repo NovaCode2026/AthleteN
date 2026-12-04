@@ -16,20 +16,47 @@ type Athlete = {
 };
 
 export default function CoachAthletes() {
-  const { profile } = useAuth();
+  const { profile, syncVersion } = useAuth();
   const router = useRouter();
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [search, setSearch] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
-    if (!profile?.user_id) return;
-    const links = await supabase.from('coach_athlete_links').select('athlete_user_id').eq('coach_user_id', profile.user_id).eq('status', 'active');
-    const ids = (links.data || []).map((x: any) => x.athlete_user_id);
-    if (!ids.length) { setAthletes([]); return; }
-    const p = await supabase.from('profiles').select('user_id,full_name,belt,discipline,weight_kg,competition_weight_category').in('user_id', ids);
-    const byId = new Map((p.data || []).map((x: any) => [x.user_id, x]));
-    setAthletes(ids.map((id: string) => ({ athlete_user_id: id, ...(byId.get(id) || {}) })));
-  }, [profile?.user_id]);
+    if (!profile?.user_id) {
+      setAthletes([]);
+      setLoadError('Coach profile is not available. Please sign in again.');
+      return;
+    }
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const links = await supabase
+        .from('coach_athlete_links')
+        .select('athlete_user_id')
+        .eq('coach_user_id', profile.user_id)
+        .eq('status', 'active');
+      if (links.error) throw links.error;
+      const ids = (links.data || []).map((x: { athlete_user_id: string }) => x.athlete_user_id);
+      if (!ids.length) {
+        setAthletes([]);
+        return;
+      }
+      const p = await supabase
+        .from('profiles')
+        .select('user_id,full_name,belt,discipline,weight_kg,competition_weight_category')
+        .in('user_id', ids);
+      if (p.error) throw p.error;
+      const byId = new Map((p.data || []).map((x: any) => [x.user_id, x]));
+      setAthletes(ids.map((id: string) => ({ athlete_user_id: id, ...(byId.get(id) || {}) })));
+    } catch (error) {
+      setAthletes([]);
+      setLoadError(error instanceof Error ? error.message : 'Roster could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  }, [profile?.user_id, syncVersion]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -42,6 +69,7 @@ export default function CoachAthletes() {
   return (
     <Screen bottomBar={<CoachNav active="athletes" />}>
       <Header eyebrow="TEAM" title="My Athletes" subtitle="Your active roster, athlete details and competition categories." />
+      {loadError ? <Card><Text style={{color:c.danger,fontWeight:'900'}}>Roster failed to load</Text><Text style={{color:c.muted,fontSize:11,marginTop:4}}>{loadError}</Text><Pressable disabled={loading} onPress={()=>void load()}><Text style={{color:c.accentBright,fontWeight:'900',marginTop:10}}>{loading?'Retrying…':'Retry'}</Text></Pressable></Card> : null}
       <View style={{ gap: 8 }}>
         <Card accent>
           <Text style={{ color: c.accentBright, fontSize: 9, fontWeight: '900' }}>ATHLETE-INITIATED CONNECTIONS</Text>
@@ -55,7 +83,7 @@ export default function CoachAthletes() {
         <TextInput value={search} onChangeText={setSearch} placeholder="Search athletes..." placeholderTextColor={c.muted} style={{ backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 14, color: c.text, padding: 13, fontSize: 13 }} />
       </View>
       <Section title="ROSTER">
-        {filtered.length ? filtered.map(a => (
+        {loading && !athletes.length ? <Card><Text style={{color:c.muted}}>Loading roster…</Text></Card> : filtered.length ? filtered.map(a => (
           <Pressable key={a.athlete_user_id} onPress={() => router.push({ pathname: '/coach-athlete-detail', params: { athleteId: a.athlete_user_id } })} style={{ marginBottom: 8 }}>
             <Card>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -73,11 +101,11 @@ export default function CoachAthletes() {
           </Pressable>
         )) : (
           <Card accent>
-            <Text style={{ color: c.text, fontSize: 16, fontWeight: '900' }}>No athletes connected yet</Text>
-            <Text style={{ color: c.muted, fontSize: 11, lineHeight: 17, marginTop: 3 }}>Share your Coach connection code. An athlete can connect by entering it in their My Team screen.</Text>
-            <Pressable onPress={() => router.push('/coach-profile')} style={{ marginTop: 8, backgroundColor: c.accent, borderRadius: 12, padding: 12, alignItems: 'center' }}>
+            <Text style={{ color: c.text, fontSize: 16, fontWeight: '900' }}>{search.trim() ? 'No athletes match your search' : 'No athletes connected yet'}</Text>
+            <Text style={{ color: c.muted, fontSize: 11, lineHeight: 17, marginTop: 3 }}>{search.trim() ? 'Try a different name, discipline, belt or category.' : 'Share your Coach connection code. An athlete can connect by entering it in their My Team screen.'}</Text>
+            {!search.trim() ? <Pressable onPress={() => router.push('/coach-profile')} style={{ marginTop: 8, backgroundColor: c.accent, borderRadius: 12, padding: 12, alignItems: 'center' }}>
               <Text style={{ color: '#fff', fontWeight: '900', fontSize: 10 }}>OPEN COACH PROFILE</Text>
-            </Pressable>
+            </Pressable> : null}
           </Card>
         )}
       </Section>

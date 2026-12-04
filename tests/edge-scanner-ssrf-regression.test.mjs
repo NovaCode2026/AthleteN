@@ -24,7 +24,9 @@ test("edge scanner URL validation rejects local targets, credentials, ports and 
   const resolver = async () => ["93.184.216.34"];
   await assert.rejects(assertPublicHttpUrl("http://127.0.0.1/", resolver), /PRIVATE_SOURCE_BLOCKED/);
   await assert.rejects(assertPublicHttpUrl("http://169.254.169.254/latest/meta-data", resolver), /PRIVATE_SOURCE_BLOCKED/);
-  await assert.rejects(assertPublicHttpUrl("http://host.local/", resolver), /PRIVATE_SOURCE_BLOCKED/);
+  await assert.rejects(assertPublicHttpUrl("http://host.local/", resolver), /UNSUPPORTED_SOURCE_URL|PRIVATE_SOURCE_BLOCKED/);
+  await assert.rejects(assertPublicHttpUrl("http://example.com/", resolver), /UNSUPPORTED_SOURCE_URL/);
+  await assert.rejects(assertPublicHttpUrl("https://93.184.216.34/", resolver), /PRIVATE_SOURCE_BLOCKED/);
   await assert.rejects(assertPublicHttpUrl("https://user:pass@example.com/", resolver), /UNSUPPORTED_SOURCE_URL/);
   await assert.rejects(assertPublicHttpUrl("https://example.com:8443/", resolver), /UNSUPPORTED_SOURCE_URL/);
   await assert.rejects(assertPublicHttpUrl("file:///etc/passwd", resolver), /UNSUPPORTED_SOURCE_URL/);

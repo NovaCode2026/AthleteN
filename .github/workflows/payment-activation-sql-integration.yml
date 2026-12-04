@@ -1,6 +1,12 @@
 name: Payment Activation SQL Integration
 
 on:
+  push:
+    branches: [feat/rewarded-ads-rewards-centre-20261124]
+    paths:
+      - "supabase/migrations/**"
+      - "tests/sql/payment-activation-integration.sql"
+      - ".github/workflows/payment-activation-sql-integration.yml"
   pull_request:
     branches: [main]
     paths:

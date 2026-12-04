@@ -1,8 +1,8 @@
 {
   "expo": {
     "name": "AthleteN",
-    "slug": "AthleteN-Mobile",
-    "version": "1.0.4",
+    "slug": "athleten",
+    "version": "1.0.5",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "athleten",
@@ -14,7 +14,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.novacode.athleten",
-      "versionCode": 5
+      "versionCode": 6
     },
     "web": {
       "output": "static",
@@ -33,7 +33,8 @@
         {
           "backgroundColor": "#05070B",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 240,
+          "resizeMode": "contain"
         }
       ],
       "expo-notifications",
@@ -88,11 +89,20 @@
     },
     "extra": {
       "eas": {
-        "projectId": "7f308f88-5459-4f51-bb76-981f381eee3c"
+        "projectId": "ce8055a1-6547-4dae-b93f-1ab9b2751ad7"
       }
     },
     "ios": {
       "bundleIdentifier": "com.novacode.athleten"
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "enabled": true,
+      "url": "https://u.expo.dev/ce8055a1-6547-4dae-b93f-1ab9b2751ad7",
+      "checkAutomatically": "NEVER",
+      "fallbackToCacheTimeout": 3000
     }
   }
 }

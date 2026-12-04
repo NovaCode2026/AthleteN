@@ -46,7 +46,7 @@ export default function BadgesScreen(){
         <View style={s.icon}><Text style={s.iconText}>{d.icon||'🏅'}</Text></View>
         <View style={s.copy}><View style={s.row}><Text style={s.badge}>{b.badge_label||d.badge_label||b.badge_key}</Text>{b.permanent?<Text style={s.permanent}>PERMANENT</Text>:null}</View>
           <Text style={s.desc}>{d.description||'AthleteN achievement badge.'}</Text>
-          <Text style={s.meta}>{d.rarity?String(d.rarity).toUpperCase()+' • ':''}{new Date(b.awarded_at).toLocaleDateString()}</Text>
+          <Text style={s.meta}>{d.rarity?String(d.rarity).toUpperCase()+' • ':''}{new Date(b.awarded_at).toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'})}</Text>
         </View>
       </View>
     })}
