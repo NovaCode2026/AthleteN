@@ -56,10 +56,13 @@ The companion assertion file is `tests/sql/rls-initplan-policy-remediation-asser
 
 ## Push and background notifications
 
-- Previous production Expo push attempts returned `InvalidCredentials`: the matching EAS project could not retrieve its Android FCM credential.
-- The authorized project owner must configure Firebase Cloud Messaging V1 credentials in the matching EAS project, then verify a fresh Expo ticket and receipt. No credential should be committed to the repository or pasted into chat.
-- `cleanup-message-attachments` and `process-push-delivery-receipts` exist in repository source but were not present in the current live Edge Function inventory. Deployment and scheduling remain open.
-- Browser background Push API/VAPID subscriptions are not configured.
+- Live production audit on 4 December 2026: 114 in-app notification rows, one registered Android Expo push token, and three recorded push-delivery attempts. All three attempts failed at the Expo ticket stage with `InvalidCredentials` and the provider message that the Android FCM server key could not be retrieved.
+- The notification insert trigger `notifications_push_after_insert` is enabled and calls `dispatch_notification_push`. The `athleten-push-delivery-cycle` database cron job is active at one-minute cadence; the ten most recent inspected runs succeeded. Ticket/receipt processing and bounded retries are therefore running, but cannot repair a missing provider credential.
+- The root cause is the Android FCM V1 credential for the matching EAS project, not SMTP and not a missing database trigger. An authorized adult project owner must upload the Firebase service-account JSON in the Expo project's Android credentials for application identifier `com.novacode.athleten` and EAS project `ce8055a1-6547-4dae-b93f-1ab9b2751ad7`. Never commit or paste the private key. Expo's current setup guide: [FCM V1 credentials](https://docs.expo.dev/push-notifications/fcm-credentials/).
+- The tracked `AthleteN-Mobile/app.json` does not currently reference a `google-services.json` file. Before producing a new Android build, the release owner must also confirm that the Firebase client configuration for the same Firebase project is securely supplied to the Expo build configuration. Do not add a placeholder or private service-account JSON to source control.
+- The optional `process-push-delivery-receipts` Edge Function is not deployed, but it is not required while the database cron worker remains active; do not enable a second receipt schedule. `cleanup-message-attachments` is a separate storage-retention worker and is not part of push delivery.
+- Browser background Push API/VAPID subscriptions are not configured; web background push is a separate implementation gate.
+- After the FCM credential is configured, require a fresh test from the registered physical Android device: token remains registered, Expo ticket is accepted, receipt reports provider handoff, and the notification is visibly received in foreground, background and terminated-app states. A ticket alone is not proof of device display.
 
 ## Android release and device acceptance
 
