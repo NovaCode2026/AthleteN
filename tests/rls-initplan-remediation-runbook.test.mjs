@@ -9,6 +9,7 @@ test("RLS performance runbook is guarded against a changed live policy catalog",
   assert.match(runbook, /OPERATIONAL SQL ONLY/);
   assert.match(runbook, /NOT a Supabase migration/);
   assert.match(runbook, /IF actual IS DISTINCT FROM expected THEN/);
+  assert.match(runbook, /COLLATE "C"/);
   assert.equal((runbook.match(/^ALTER POLICY /gm) || []).length, 34);
 });
 
