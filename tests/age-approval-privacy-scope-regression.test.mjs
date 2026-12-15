@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const migration = readFileSync(
   new URL("../supabase/migrations/20261116062941_restrict_age_approval_status_to_self_and_admin.sql", import.meta.url),
   "utf8"
-);
+).replace(/\r\n/g, "\n");
 
 test("the private approval lookup cannot be called by client roles", () => {
   assert.ok(migration.includes("CREATE OR REPLACE FUNCTION private.user_age_is_approved(p_user_id uuid)"));

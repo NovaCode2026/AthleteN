@@ -15,5 +15,5 @@ export function readMigration(suffix) {
     throw new Error(`Expected exactly one migration ending in _${suffix}.sql; found ${matches.length}.`);
   }
 
-  return readFileSync(join(migrationsDirectory, matches[0]), "utf8");
+  return readFileSync(join(migrationsDirectory, matches[0]), "utf8").replace(/\r\n/g, "\n");
 }

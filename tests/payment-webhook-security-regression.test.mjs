@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const webhook = readFileSync(new URL("../netlify/functions/payment-webhook.mjs", import.meta.url), "utf8");
-const activationMigration = readFileSync(new URL("../supabase/migrations/20261118000300_harden_paid_subscription_activation.sql", import.meta.url), "utf8");
+const webhook = readFileSync(new URL("../netlify/functions/payment-webhook.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const activationMigration = readFileSync(new URL("../supabase/migrations/20261118000300_harden_paid_subscription_activation.sql", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("payment activation refuses an absent or expired billing period", () => {
   assert.ok(webhook.includes("VALID_SUBSCRIPTION_PERIOD_REQUIRED"));
