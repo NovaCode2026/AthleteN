@@ -191,11 +191,11 @@ export default function AuthScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={styles.screen} edges={['top','bottom']}>
       <View style={styles.topAccent} />
       <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <View style={[styles.content,{paddingHorizontal:wide?32:compact?18:24,paddingVertical:shortScreen?14:24,maxWidth:wide?760:undefined,width:wide?'100%':undefined,alignSelf:wide?'center':'stretch',justifyContent:shortScreen?'flex-start':'center'}]}>
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
+          <View style={[styles.content,{paddingHorizontal:wide?32:compact?18:24,paddingTop:shortScreen?14:24,paddingBottom:shortScreen?34:40,maxWidth:wide?760:undefined,width:wide?'100%':undefined,alignSelf:wide?'center':'stretch',justifyContent:shortScreen?'flex-start':'center'}]}>
         <View style={styles.brandBlock}><AthleteNLogo width={92} height={92} style={styles.logo} /></View>
 
         <Text style={styles.kicker}>{register ? 'CREATE YOUR ATHLETE PROFILE' : 'WELCOME BACK'}</Text>
@@ -247,7 +247,7 @@ export default function AuthScreen() {
           <Text style={styles.policiesButtonText}>VIEW ATHLETEN POLICIES</Text>
         </Pressable>
 
-        <Pressable onPress={() => { setRegister(!register); setPoliciesAccepted(false); setError(''); setVerificationNotice(''); }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={register ? 'Sign in to your account' : 'Create an account'} hitSlop={8} onPress={() => { setRegister(!register); setPoliciesAccepted(false); setError(''); setVerificationNotice(''); }}>
           <Text style={styles.switch}>{register ? 'Already have an account? Sign in' : 'New to AthleteN? Create an account'}</Text>
         </Pressable>
           </View>
