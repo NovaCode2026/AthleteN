@@ -1,6 +1,6 @@
 # AthleteN Known Issues and Investigations
 
-**Updated:** 27 November 2026  
+**Updated:** 15 December 2026  
 This list is a working register. Items are not considered resolved without a reproducible test and evidence.
 
 ## KNI-001 — Android startup black screen
@@ -51,3 +51,34 @@ Checkout is disabled. Recurring billing, provider plan configuration, webhook si
 ## Reporting and updating this list
 
 For each issue, record: ID, date, exact commit, reproducible steps, expected/actual behaviour, logs with secrets removed, owner, fix commit, tests and physical/staging acceptance. Close an issue only after verifying the fix on the exact candidate.
+
+## KNI-008 — Supabase security advisor findings
+
+**Status:** Open review queue  
+**Observed:** 110 authenticated-executable SECURITY DEFINER findings, 102 multiple-permissive-policy findings, 34 RLS initialization-plan findings, leaked-password protection disabled, and pg_net in public schema.  
+**Required:** Function-by-function authorization review, policy semantics review, RLS role matrix, safe Auth setting enablement, and before/after advisor evidence. Do not blanket-revoke grants or rewrite policies.
+
+## KNI-009 — Supabase preview migration replay
+
+**Status:** Release blocker  
+**Observed:** The Supabase preview branch reports MIGRATIONS_FAILED while production reports active/healthy.  
+**Required:** Reconcile trusted migration history and actual schema, restore an isolated preview branch, and prove an ordered replay before production DDL. Do not reset or bulk-apply migrations.
+
+## KNI-010 — Current main APK acceptance
+
+**Status:** Build running; device acceptance open  
+**Observed:** Main SHA `7f17d1776f48e540146cbe50c0c69f6d33c8f8c3` has a fresh Android APK workflow. Dependency installation, TypeScript, lint, WebP normalization and Expo prebuild passed; Gradle assembly was still running at the audit snapshot.  
+**Required:** Confirm artifact upload, install on a physical Android device, test clean/upgrade launch, auth/session restoration, notifications and logout.
+
+## KNI-011 — Repository visibility decision
+
+**Status:** Owner decision required  
+**Observed:** GitHub reports the AthleteN repository as public.  
+**Required:** Confirm whether public source visibility is intentional. Do not change visibility without the owner's decision.
+
+## KNI-012 — AI Coach provider integration
+
+**Status:** Integration and live test open  
+**Observed:** Gemini provider PR #86 targets a non-main branch and specifies gemini-2.5-flash-lite. Live API and production smoke tests are outstanding.  
+**Required:** Review against current main, test provider configuration and budget metering, then verify web/mobile behavior before deployment.
+

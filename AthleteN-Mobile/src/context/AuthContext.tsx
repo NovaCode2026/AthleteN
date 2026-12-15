@@ -122,6 +122,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void bootstrap();
 
+    // Supabase auth callbacks run while the client auth lock is held. Defer
+    // profile queries until after the callback returns to avoid re-entering
+    // Supabase from inside onAuthStateChange (which can deadlock refresh flows).
+    let profileLoadTimer: ReturnType<typeof setTimeout> | null = null;
+
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
       authEventVersion.current += 1;
       const nextUserId = next?.user.id ?? null;
@@ -133,14 +138,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setSession(next);
       setLoading(false);
-      if (next) void loadProfile(next.user.id);
-      else setAuthError(null);
+      if (profileLoadTimer) clearTimeout(profileLoadTimer);
+      profileLoadTimer = null;
+      if (next) {
+        const scheduledAuthEventVersion = authEventVersion.current;
+        profileLoadTimer = setTimeout(() => {
+          profileLoadTimer = null;
+          if (authEventVersion.current !== scheduledAuthEventVersion) return;
+          void loadProfile(next.user.id);
+        }, 0);
+      } else {
+        setAuthError(null);
+      }
     });
 
     return () => {
       authEventVersion.current += 1;
       profileRequestVersion.current += 1;
       activeProfileUserId.current = null;
+      if (profileLoadTimer) clearTimeout(profileLoadTimer);
       data.subscription.unsubscribe();
     };
   }, []);
