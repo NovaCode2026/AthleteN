@@ -48,26 +48,28 @@ jobs:
       - name: ESLint check
         run: npm run lint
 
-      - name: Install ImageMagick for Expo config asset validation
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y imagemagick
+      - name: Install Pillow for Expo config asset validation
+        run: python3 -m pip install --quiet Pillow
 
       - name: Normalize WebP assets for Expo validation (CI workspace only)
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import subprocess
+          from PIL import Image
           root = Path(".")
           converted = []
           for asset in root.rglob("*"):
               if not asset.is_file() or asset.suffix.lower() not in {".webp", ".png", ".jpg", ".jpeg"}:
                   continue
-              result = subprocess.run(["file", "--brief", "--mime-type", str(asset)], capture_output=True, text=True)
-              if result.stdout.strip() != "image/webp":
+              try:
+                  with Image.open(asset) as image:
+                      if image.format != "WEBP":
+                          continue
+                      converted_image = image.convert("RGBA")
+                      target = asset.with_suffix(".png")
+                      converted_image.save(target, format="PNG")
+              except (OSError, ValueError):
                   continue
-              target = asset.with_suffix(".png")
-              subprocess.run(["magick", str(asset), f"png:{target}"], check=True)
               converted.append((asset.relative_to(root).as_posix(), target.relative_to(root).as_posix()))
               if asset != target:
                   asset.unlink()
