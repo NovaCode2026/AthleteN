@@ -1,12 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { addDaysToDateIso, formatDateDmy, formatDateTimeDmy, getIndiaDateIso, getIndiaIsoWeek, getIndiaYearMonth } from "../src/lib/format-date.mjs";
+import { addDaysToDateIso, formatDateDmy, formatDateTimeDmy, getIndiaDateIso, getIndiaIsoWeek, getIndiaMonthStartDateIso, getIndiaMonthStartTimestampIso, getIndiaYearMonth } from "../src/lib/format-date.mjs";
 
 test("mobile dates use DD-MM-YYYY and validate leap days", () => {
   assert.equal(formatDateDmy("2024-02-29"), "29-02-2024");
   assert.equal(formatDateDmy("2023-02-29"), "Date unavailable");
   assert.equal(formatDateDmy("2026-13-01"), "Date unavailable");
+});
+
+test("mobile analytics month boundaries use India time", () => {
+  const now = new Date("2026-03-31T20:00:00.000Z");
+  assert.equal(getIndiaMonthStartDateIso(now), "2026-04-01");
+  assert.equal(getIndiaMonthStartDateIso(now, 1), "2026-03-01");
+  assert.equal(getIndiaMonthStartTimestampIso(now), "2026-03-31T18:30:00.000Z");
+  assert.equal(getIndiaMonthStartTimestampIso(now, 1), "2026-02-28T18:30:00.000Z");
 });
 
 test("mobile timestamps use India time without changing calendar date inputs", () => {

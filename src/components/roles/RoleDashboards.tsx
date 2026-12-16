@@ -3,6 +3,7 @@ import { Plus, RefreshCw, ShieldCheck, Users, UserPlus, ClipboardList, Building2
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 function downloadCsv(filename:string,rows:Array<Record<string,unknown>>){if(!rows.length)return;const columns=Array.from(new Set(rows.flatMap(row=>Object.keys(row))));const quote=(value:unknown)=>`"${String(value??"").replace(/"/g,'""')}"`;const csv=[columns.map(quote).join(","),...rows.map(row=>columns.map(key=>quote(row[key])).join(","))].join("\r\n");const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const anchor=document.createElement("a");anchor.href=url;anchor.download=filename;anchor.click();URL.revokeObjectURL(url);}
 import { supabase } from "../../lib/supabase";
+import { getIndiaDateIso, getIndiaMonthStartDateIso, getIndiaMonthStartTimestampIso } from "../../utils/format-date.mjs";
 import type { Profile } from "../../types";
 
 type Toast = { type: "success" | "error" | "warning" } | null;
@@ -17,7 +18,7 @@ type TrainingMetric = { user_id:string; session_date:string; minutes:number };
 type AttendanceMetric = { user_id:string; attended_at:string; status:string };
 type MedalMetric = { user_id:string; awarded_at:string|null; medal_type:string };
 type CompetitionMetric = { user_id:string; starts_at:string|null; result:string|null };
-function monthlySeries(rows:Array<{date:string|null}>,key:"sessions"|"records",months=6){const count=Math.max(3,Math.min(12,months));return Array.from({length:count},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(count-1-i));const month=d.toLocaleDateString(undefined,{month:"short"});const prefix=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;return {month,[key]:rows.filter(x=>x.date?.startsWith(prefix)).length};});}
+function monthlySeries(rows:Array<{date:string|null}>,key:"sessions"|"records",months=6){const count=Math.max(3,Math.min(12,months));return Array.from({length:count},(_,i)=>{const prefix=getIndiaMonthStartDateIso(new Date(),count-1-i);const month=new Intl.DateTimeFormat("en",{month:"short",timeZone:"UTC"}).format(new Date(`${prefix}T00:00:00Z`));return {month,[key]:rows.filter(x=>x.date?.startsWith(prefix.slice(0,7))).length};});}
 async function fetchAllPages<T>(fetchPage:(from:number,to:number)=>PromiseLike<any>):Promise<T[]>{const rows:T[]=[];for(let from=0;from<100000;from+=500){const {data,error}=await fetchPage(from,from+499);if(error)throw error;const page=(data||[]) as T[];rows.push(...page);if(page.length<500)return rows;}throw new Error("Analytics result exceeded the safe 100,000-row paging limit. Narrow the date range.");}
 
 function Card({ children }: { children: React.ReactNode }) { return <section className="card panel">{children}</section>; }
@@ -71,13 +72,13 @@ export function CoachDashboard({ profile, userId, setToast }: Props) {
     if (nutritionResult.error) setError(nutritionResult.error.message);
     setNutritionEnabled(Object.fromEntries(((nutritionResult.data || []) as any[]).map((row) => [row.athlete_user_id, row.enabled === true])));
     if(athleteIds.length){
-      const start=new Date();start.setDate(1);start.setMonth(start.getMonth()-(rangeMonths-1));
-      const startDate=[start.getFullYear(),String(start.getMonth()+1).padStart(2,"0"),"01"].join("-");
+      const startDate=getIndiaMonthStartDateIso(new Date(),rangeMonths-1);
+      const startTimestamp=getIndiaMonthStartTimestampIso(new Date(),rangeMonths-1);
       try{
         const [tr,ar,mr,cr]=await Promise.all([
           fetchAllPages<TrainingMetric>((from,to)=>supabase.from("training_sessions").select("user_id,session_date,minutes").in("user_id",athleteIds).gte("session_date",startDate).order("session_date",{ascending:false}).range(from,to)),
-          fetchAllPages<AttendanceMetric>((from,to)=>supabase.from("attendance_records").select("user_id,attended_at,status").in("user_id",athleteIds).gte("attended_at",startDate).order("attended_at",{ascending:false}).range(from,to)),
-          fetchAllPages<MedalMetric>((from,to)=>supabase.from("medals").select("user_id,awarded_at,medal_type").in("user_id",athleteIds).gte("awarded_at",startDate).order("awarded_at",{ascending:false}).range(from,to)),
+          fetchAllPages<AttendanceMetric>((from,to)=>supabase.from("attendance_records").select("user_id,attended_at,status").in("user_id",athleteIds).gte("attended_at",startTimestamp).order("attended_at",{ascending:false}).range(from,to)),
+          fetchAllPages<MedalMetric>((from,to)=>supabase.from("medals").select("user_id,awarded_at,medal_type").in("user_id",athleteIds).gte("awarded_at",startTimestamp).order("awarded_at",{ascending:false}).range(from,to)),
           fetchAllPages<CompetitionMetric>((from,to)=>supabase.from("tournaments").select("user_id,starts_at,result").in("user_id",athleteIds).gte("starts_at",startDate).order("starts_at",{ascending:false}).range(from,to))
         ]);
         setTrainingMetrics(tr);setAttendanceMetrics(ar);setMedalMetrics(mr);setCompetitionMetrics(cr);setAnalyticsUnavailable(false);
@@ -103,13 +104,13 @@ export function CoachDashboard({ profile, userId, setToast }: Props) {
   }
 
   const activeLinks = links.filter((item) => item.status === "active").length;
-  const rangeStart=useMemo(()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(rangeMonths-1));d.setHours(0,0,0,0);return d;},[rangeMonths]);
-  const filteredTrainingMetrics=useMemo(()=>trainingMetrics.filter(x=>new Date(x.session_date)>=rangeStart),[trainingMetrics,rangeStart]);
-  const filteredAttendanceMetrics=useMemo(()=>attendanceMetrics.filter(x=>new Date(x.attended_at)>=rangeStart),[attendanceMetrics,rangeStart]);
-  const filteredMedalMetrics=useMemo(()=>medalMetrics.filter(x=>x.awarded_at&&new Date(x.awarded_at)>=rangeStart),[medalMetrics,rangeStart]);
-  const filteredCompetitionMetrics=useMemo(()=>competitionMetrics.filter(x=>x.starts_at&&new Date(x.starts_at)>=rangeStart),[competitionMetrics,rangeStart]);
+  const rangeStart=getIndiaMonthStartDateIso(new Date(),rangeMonths-1);
+  const filteredTrainingMetrics=useMemo(()=>trainingMetrics.filter(x=>x.session_date>=rangeStart),[trainingMetrics,rangeStart]);
+  const filteredAttendanceMetrics=useMemo(()=>attendanceMetrics.filter(x=>getIndiaDateIso(x.attended_at)>=rangeStart),[attendanceMetrics,rangeStart]);
+  const filteredMedalMetrics=useMemo(()=>medalMetrics.filter(x=>x.awarded_at&&getIndiaDateIso(x.awarded_at)>=rangeStart),[medalMetrics,rangeStart]);
+  const filteredCompetitionMetrics=useMemo(()=>competitionMetrics.filter(x=>x.starts_at&&x.starts_at>=rangeStart),[competitionMetrics,rangeStart]);
   const trainingByMonth=useMemo(()=>monthlySeries(filteredTrainingMetrics.map(x=>({date:x.session_date})),"sessions",rangeMonths),[filteredTrainingMetrics,rangeMonths]);
-  const attendanceByMonth=useMemo(()=>monthlySeries(filteredAttendanceMetrics.map(x=>({date:x.attended_at})),"records",rangeMonths),[filteredAttendanceMetrics,rangeMonths]);
+  const attendanceByMonth=useMemo(()=>monthlySeries(filteredAttendanceMetrics.map(x=>({date:getIndiaDateIso(x.attended_at)})),"records",rangeMonths),[filteredAttendanceMetrics,rangeMonths]);
   const presentCount=filteredAttendanceMetrics.filter(x=>["present","attended","late"].includes(String(x.status).toLowerCase())).length;
   const attendanceRate=filteredAttendanceMetrics.length?Math.round(presentCount/filteredAttendanceMetrics.length*100):null;
   const totalMinutes=filteredTrainingMetrics.reduce((sum,x)=>sum+(Number(x.minutes)||0),0);
@@ -210,13 +211,13 @@ export function AcademyDashboard({ profile, userId, setToast }: Props) {
     setMemberProfiles((profileResult.data || []) as Athlete[]);
     const athleteIds=(membershipResult.data||[]).filter((membership:Membership)=>membership.role==="athlete"&&membership.status==="active").map((membership:Membership)=>membership.user_id);
     if(athleteIds.length){
-      const start=new Date();start.setDate(1);start.setMonth(start.getMonth()-(rangeMonths-1));
-      const startDate=[start.getFullYear(),String(start.getMonth()+1).padStart(2,"0"),"01"].join("-");
+      const startDate=getIndiaMonthStartDateIso(new Date(),rangeMonths-1);
+      const startTimestamp=getIndiaMonthStartTimestampIso(new Date(),rangeMonths-1);
       try{
         const [tr,ar,mr,cr]=await Promise.all([
           fetchAllPages<TrainingMetric>((from,to)=>supabase.from("training_sessions").select("user_id,session_date,minutes").in("user_id",athleteIds).gte("session_date",startDate).order("session_date",{ascending:false}).range(from,to)),
-          fetchAllPages<AttendanceMetric>((from,to)=>supabase.from("attendance_records").select("user_id,attended_at,status").eq("academy_id",id).gte("attended_at",startDate).order("attended_at",{ascending:false}).range(from,to)),
-          fetchAllPages<MedalMetric>((from,to)=>supabase.from("medals").select("user_id,awarded_at,medal_type").in("user_id",athleteIds).gte("awarded_at",startDate).order("awarded_at",{ascending:false}).range(from,to)),
+          fetchAllPages<AttendanceMetric>((from,to)=>supabase.from("attendance_records").select("user_id,attended_at,status").eq("academy_id",id).gte("attended_at",startTimestamp).order("attended_at",{ascending:false}).range(from,to)),
+          fetchAllPages<MedalMetric>((from,to)=>supabase.from("medals").select("user_id,awarded_at,medal_type").in("user_id",athleteIds).gte("awarded_at",startTimestamp).order("awarded_at",{ascending:false}).range(from,to)),
           fetchAllPages<CompetitionMetric>((from,to)=>supabase.from("tournaments").select("user_id,starts_at,result").in("user_id",athleteIds).gte("starts_at",startDate).order("starts_at",{ascending:false}).range(from,to))
         ]);
         setAcademyTraining(tr);setAcademyAttendance(ar);setAcademyMedals(mr);setAcademyCompetitions(cr);
@@ -258,13 +259,13 @@ export function AcademyDashboard({ profile, userId, setToast }: Props) {
   }
 
   const selectedAcademy = useMemo(() => academies.find((academy) => academy.id === academyId), [academies, academyId]);
-  const academyRangeStart=useMemo(()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(rangeMonths-1));d.setHours(0,0,0,0);return d;},[rangeMonths]);
-  const filteredAcademyTraining=useMemo(()=>academyTraining.filter(x=>new Date(x.session_date)>=academyRangeStart),[academyTraining,academyRangeStart]);
-  const filteredAcademyAttendance=useMemo(()=>academyAttendance.filter(x=>new Date(x.attended_at)>=academyRangeStart),[academyAttendance,academyRangeStart]);
-  const filteredAcademyMedals=useMemo(()=>academyMedals.filter(x=>x.awarded_at&&new Date(x.awarded_at)>=academyRangeStart),[academyMedals,academyRangeStart]);
-  const filteredAcademyCompetitions=useMemo(()=>academyCompetitions.filter(x=>x.starts_at&&new Date(x.starts_at)>=academyRangeStart),[academyCompetitions,academyRangeStart]);
+  const academyRangeStart=getIndiaMonthStartDateIso(new Date(),rangeMonths-1);
+  const filteredAcademyTraining=useMemo(()=>academyTraining.filter(x=>x.session_date>=academyRangeStart),[academyTraining,academyRangeStart]);
+  const filteredAcademyAttendance=useMemo(()=>academyAttendance.filter(x=>getIndiaDateIso(x.attended_at)>=academyRangeStart),[academyAttendance,academyRangeStart]);
+  const filteredAcademyMedals=useMemo(()=>academyMedals.filter(x=>x.awarded_at&&getIndiaDateIso(x.awarded_at)>=academyRangeStart),[academyMedals,academyRangeStart]);
+  const filteredAcademyCompetitions=useMemo(()=>academyCompetitions.filter(x=>x.starts_at&&x.starts_at>=academyRangeStart),[academyCompetitions,academyRangeStart]);
   const academyTrainingByMonth=useMemo(()=>monthlySeries(filteredAcademyTraining.map(x=>({date:x.session_date})),"sessions",rangeMonths),[filteredAcademyTraining,rangeMonths]);
-  const academyAttendanceByMonth=useMemo(()=>monthlySeries(filteredAcademyAttendance.map(x=>({date:x.attended_at})),"records",rangeMonths),[filteredAcademyAttendance,rangeMonths]);
+  const academyAttendanceByMonth=useMemo(()=>monthlySeries(filteredAcademyAttendance.map(x=>({date:getIndiaDateIso(x.attended_at)})),"records",rangeMonths),[filteredAcademyAttendance,rangeMonths]);
   const academyPresent=filteredAcademyAttendance.filter(x=>["present","attended","late"].includes(String(x.status).toLowerCase())).length;
   const academyAttendanceRate=filteredAcademyAttendance.length?Math.round(academyPresent/filteredAcademyAttendance.length*100):null;
   const academyHours=filteredAcademyTraining.reduce((sum,x)=>sum+(Number(x.minutes)||0),0)/60;

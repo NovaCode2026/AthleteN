@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addDaysToDateIso, formatDateDmy, formatDateTimeDmy, formatDmyDateInput, getIndiaDateIso, getIndiaIsoWeek, getIndiaYearMonth, parseDmyDateInput } from "../src/utils/format-date.mjs";
+import { addDaysToDateIso, formatDateDmy, formatDateTimeDmy, formatDmyDateInput, getIndiaDateIso, getIndiaIsoWeek, getIndiaMonthStartDateIso, getIndiaMonthStartTimestampIso, getIndiaYearMonth, parseDmyDateInput } from "../src/utils/format-date.mjs";
 import {
   addDaysToDateIso as addMobileDaysToDateIso,
   formatDateDmy as formatMobileDateDmy,
   formatDateTimeDmy as formatMobileDateTimeDmy,
   getIndiaDateIso as getMobileIndiaDateIso,
   getIndiaIsoWeek as getMobileIndiaIsoWeek,
+  getIndiaMonthStartDateIso as getMobileIndiaMonthStartDateIso,
+  getIndiaMonthStartTimestampIso as getMobileIndiaMonthStartTimestampIso,
   getIndiaYearMonth as getMobileIndiaYearMonth,
 } from "../AthleteN-Mobile/src/lib/format-date.mjs";
 
@@ -53,3 +55,13 @@ test("web date input auto-formats DMY and returns only valid canonical dates", (
   assert.equal(parseDmyDateInput("31-04-2026"), null);
   assert.equal(parseDmyDateInput("2026-04-30"), null);
 });
+
+for (const [name, monthStart, monthTimestamp] of [["web", getIndiaMonthStartDateIso, getIndiaMonthStartTimestampIso], ["Android", getMobileIndiaMonthStartDateIso, getMobileIndiaMonthStartTimestampIso]]) {
+  test(`${name} analytics month boundaries use India time`, () => {
+    const now = new Date("2026-03-31T20:00:00.000Z");
+    assert.equal(monthStart(now), "2026-04-01");
+    assert.equal(monthStart(now, 1), "2026-03-01");
+    assert.equal(monthTimestamp(now), "2026-03-31T18:30:00.000Z");
+    assert.equal(monthTimestamp(now, 1), "2026-02-28T18:30:00.000Z");
+  });
+}

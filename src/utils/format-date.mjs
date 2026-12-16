@@ -59,6 +59,22 @@ export function getIndiaIsoWeek(value = new Date()) {
   return `${year}-W${String(week).padStart(2, "0")}`;
 }
 
+export function getIndiaMonthStartDateIso(value = new Date(), monthsBack = 0) {
+  const parts = dateOnlyParts(getIndiaDateIso(value));
+  if (!parts || !Number.isInteger(monthsBack)) return "";
+  const date = new Date(0);
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCFullYear(Number(parts.year), Number(parts.month) - 1 - monthsBack, 1);
+  return `${String(date.getUTCFullYear()).padStart(4, "0")}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-01`;
+}
+
+export function getIndiaMonthStartTimestampIso(value = new Date(), monthsBack = 0) {
+  const monthStart = dateOnlyParts(getIndiaMonthStartDateIso(value, monthsBack));
+  if (!monthStart) return "";
+  const utcMidnight = Date.UTC(Number(monthStart.year), Number(monthStart.month) - 1, 1);
+  return new Date(utcMidnight - 330 * 60 * 1000).toISOString();
+}
+
 export function addDaysToDateIso(value, days) {
   const parts = dateOnlyParts(value);
   if (!parts || !Number.isInteger(days)) return null;
