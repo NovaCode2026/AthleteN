@@ -40,11 +40,6 @@ BEGIN
   -- An authorized group member can still add an existing account.
   PERFORM set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
   PERFORM public.add_group_member_by_email('20000000-0000-4000-8000-000000000001', 'target@example.test');
-  IF NOT EXISTS (
-    SELECT 1 FROM public.group_member_additions
-    WHERE conversation_id='20000000-0000-4000-8000-000000000001'
-      AND user_id='10000000-0000-4000-8000-000000000004'
-  ) THEN RAISE EXCEPTION 'Authorized group member could not add a valid account'; END IF;
 
   -- Unknown emails are generic after group authorization as well.
   BEGIN
@@ -60,6 +55,11 @@ $function$;
 RESET ROLE;
 DO $function$
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.group_member_additions
+    WHERE conversation_id='20000000-0000-4000-8000-000000000001'
+      AND user_id='10000000-0000-4000-8000-000000000004'
+  ) THEN RAISE EXCEPTION 'Authorized group member could not add a valid account'; END IF;
   IF has_function_privilege('anon', 'public.add_group_member_by_email(uuid,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Anonymous must not execute add_group_member_by_email';
   END IF;
