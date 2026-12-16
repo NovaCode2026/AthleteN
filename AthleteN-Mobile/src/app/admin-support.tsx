@@ -1,3 +1,4 @@
+import { formatDateTimeDmy } from "../lib/format-date.mjs";
 import { useCallback,useEffect,useState } from 'react';
 import { Pressable,Text,TextInput,View } from 'react-native';
 import { Screen,Header,Section,Card,Empty,c } from '@/components/mobile-ui';
@@ -56,7 +57,7 @@ export default function AdminSupportScreen(){
  }
  if(!allowed)return <Screen><Header back eyebrow="ATHLETEN SECURITY" title="Admin access required" subtitle="Support workspace access is limited to authorized support administrators."/></Screen>;
  return <Screen><Header back eyebrow="ADMIN • SUPPORT" title="Support Workspace" subtitle="Work tickets, reply, assign, resolve and close."/>
- <Section title="TICKETS">{tickets.length?tickets.map(t=><Pressable key={t.id} onPress={()=>void open(t)}><Card><View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}><Text style={{color:c.text,fontSize:13,fontWeight:'900',flex:1}}>{t.subject}</Text><Text style={{color:t.status==='closed'?c.muted:c.accentBright,fontSize:8,fontWeight:'900'}}>{String(t.status).toUpperCase()}</Text></View><Text style={{color:c.muted,fontSize:9,marginTop:4}}>{t.visibility.toUpperCase()} · {t.priority.toUpperCase()} · {new Date(t.created_at).toLocaleString()}</Text><Text style={{color:c.muted,fontSize:10,marginTop:4}} numberOfLines={2}>{t.body}</Text></Card></Pressable>):<Empty text="No support tickets."/>}</Section>
+ <Section title="TICKETS">{tickets.length?tickets.map(t=><Pressable key={t.id} onPress={()=>void open(t)}><Card><View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}><Text style={{color:c.text,fontSize:13,fontWeight:'900',flex:1}}>{t.subject}</Text><Text style={{color:t.status==='closed'?c.muted:c.accentBright,fontSize:8,fontWeight:'900'}}>{String(t.status).toUpperCase()}</Text></View><Text style={{color:c.muted,fontSize:9,marginTop:4}}>{t.visibility.toUpperCase()} · {t.priority.toUpperCase()} · {formatDateTimeDmy(t.created_at)}</Text><Text style={{color:c.muted,fontSize:10,marginTop:4}} numberOfLines={2}>{t.body}</Text></Card></Pressable>):<Empty text="No support tickets."/>}</Section>
  {selected?<Section title={selected.subject}><Card>
   <Text style={{color:c.muted,fontSize:9}}>TICKET ID · {selected.id}</Text>
   <Text style={{color:c.text,fontSize:12,lineHeight:18,marginTop:8}}>{selected.body}</Text>
@@ -64,7 +65,7 @@ export default function AdminSupportScreen(){
   <Text style={label}>PRIORITY</Text><View style={row}>{['low','normal','high','urgent'].map(v=><Pressable key={v} onPress={()=>void save({priority:v})} style={[chip,selected.priority===v&&active]}><Text style={[chipText,selected.priority===v&&activeText]}>{v.toUpperCase()}</Text></Pressable>)}</View>
   <Text style={label}>ASSIGN TO</Text><View style={row}>{admins.map(a=><Pressable key={a.user_id} onPress={()=>void save({assigned_to:a.user_id})} style={[chip,selected.assigned_to===a.user_id&&active]}><Text style={[chipText,selected.assigned_to===a.user_id&&activeText]}>{a.full_name||a.username||a.role}</Text></Pressable>)}</View>
   <Text style={label}>RESOLUTION</Text><TextInput value={resolution} onChangeText={setResolution} placeholder="Resolution / admin notes" placeholderTextColor={c.muted} style={input} multiline/>
-  {messages.map(m=><View key={m.id} style={{paddingVertical:9,borderBottomWidth:1,borderBottomColor:c.border}}><Text style={meta}>{m.sender_id===profile?.user_id?'YOU':'USER'} · {new Date(m.created_at).toLocaleString()}</Text><Text style={{color:c.text,fontSize:11,lineHeight:17}}>{m.body}</Text></View>)}
+  {messages.map(m=><View key={m.id} style={{paddingVertical:9,borderBottomWidth:1,borderBottomColor:c.border}}><Text style={meta}>{m.sender_id===profile?.user_id?'YOU':'USER'} · {formatDateTimeDmy(m.created_at)}</Text><Text style={{color:c.text,fontSize:11,lineHeight:17}}>{m.body}</Text></View>)}
   <TextInput value={reply} onChangeText={setReply} placeholder="Reply to user..." placeholderTextColor={c.muted} style={input}/>
   <Pressable disabled={busy} onPress={()=>void send()} style={primary}><Text style={{color:'#fff',fontWeight:'900'}}>{busy?'SENDING…':'SEND REPLY'}</Text></Pressable>
   <View style={row}><Pressable onPress={()=>void resolve(false)} style={secondary}><Text style={{color:c.text,fontWeight:'900'}}>MARK RESOLVED</Text></Pressable><Pressable onPress={()=>void resolve(true)} style={danger}><Text style={{color:'#ff8b9b',fontWeight:'900'}}>CLOSE TICKET</Text></Pressable></View>

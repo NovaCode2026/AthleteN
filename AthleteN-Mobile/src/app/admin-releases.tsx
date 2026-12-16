@@ -1,3 +1,4 @@
+import { formatDateTimeDmy } from "../lib/format-date.mjs";
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -225,7 +226,7 @@ export default function AdminReleasesScreen() {
             </View>
             <View style={[s.pill, published && s.pillOn]}><Text style={s.pillText}>{published ? 'LIVE' : 'NOT LIVE'}</Text></View>
           </View>
-          {current?.updated_at ? <Text style={s.small}>Last published: {new Date(current.updated_at).toLocaleString()}</Text> : null}
+          {current?.updated_at ? <Text style={s.small}>Last published: {formatDateTimeDmy(current.updated_at)}</Text> : null}
         </View>
 
         <View style={s.panel}>

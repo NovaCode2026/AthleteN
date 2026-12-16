@@ -1,3 +1,4 @@
+import { formatDateTimeDmy } from "../lib/format-date.mjs";
 import { useCallback,useEffect,useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
@@ -52,7 +53,7 @@ export default function AnnouncementOverlay(){
     <Text style={{color:c.accentBright,fontSize:9,fontWeight:'900',letterSpacing:1.5}}>ATHLETEN ANNOUNCEMENT</Text>
     <Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>{item.title}</Text>
     <Text style={{color:c.muted,fontSize:12,lineHeight:19}}>{item.body}</Text>
-    <Text style={{color:c.muted,fontSize:8}}>{new Date(item.published_at).toLocaleString()}</Text>
+    <Text style={{color:c.muted,fontSize:8}}>{formatDateTimeDmy(item.published_at)}</Text>
     <Pressable disabled={busy} onPress={()=>void close()} style={{backgroundColor:c.accent,borderRadius:13,paddingVertical:14,alignItems:'center',marginTop:4}}>
      <Text style={{color:'#fff',fontSize:10,fontWeight:'900',letterSpacing:1}}>CLOSE ANNOUNCEMENT</Text>
     </Pressable>

@@ -1,3 +1,4 @@
+import { formatDateTimeDmy } from "../lib/format-date.mjs";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -262,7 +263,7 @@ export default function AdminPanelScreen() {
           {audits.map((a) => (
             <View key={a.id} style={s.auditRow}>
               <Text style={s.auditAction}>{a.action}</Text>
-              <Text style={s.userMeta}>{a.entity_table} · {new Date(a.created_at).toLocaleString()}</Text>
+              <Text style={s.userMeta}>{a.entity_table} · {formatDateTimeDmy(a.created_at)}</Text>
             </View>
           ))}
           {!audits.length ? <Text style={s.meta}>No audit events visible.</Text> : null}

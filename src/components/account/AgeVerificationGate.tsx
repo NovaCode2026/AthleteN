@@ -1,3 +1,4 @@
+import { formatDateTimeDmy } from "../../utils/format-date.mjs";
 import { useEffect, useState } from "react";
 import { BadgeCheck, Clock3, ShieldCheck } from "lucide-react";
 import { requireSupabase } from "../../lib/supabase";
@@ -100,7 +101,7 @@ export default function AgeVerificationGate({ profile, refresh, children }: Prop
       {status?.status === "pending" ? <>
         <div className="notice" role="status"><Clock3 size={16} /> Waiting for parent/guardian approval.</div>
         <p>We sent an approval link to the parent/guardian email on file. The athlete account stays locked until approval is completed.</p>
-        {status.token_expires_at && <p className="muted">Approval link expires {new Date(status.token_expires_at).toLocaleString()}.</p>}
+        {status.token_expires_at && <p className="muted">Approval link expires {formatDateTimeDmy(status.token_expires_at)}.</p>}
         <button className="btn primary" onClick={() => void startApproval()} disabled={busy}>{busy ? "Sending..." : "Resend approval email"}</button>
       </> : <>
         <p>Enter your date of birth accurately. AthleteN uses it only to determine whether parent/guardian approval is required.</p>

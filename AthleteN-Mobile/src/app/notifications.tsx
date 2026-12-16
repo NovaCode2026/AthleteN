@@ -1,3 +1,4 @@
+import { formatDateTimeDmy } from "../lib/format-date.mjs";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, Text, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -440,7 +441,7 @@ export default function NotificationsScreen() {
                 </View>
               </View>
               {row.body ? <Text style={{ color: c.muted, fontSize: 11, lineHeight: 17 }}>{row.body}</Text> : null}
-              <Text style={{ color: c.muted, fontSize: 8, marginTop: 3 }}>{row.created_at ? new Date(row.created_at).toLocaleString() : '—'}</Text>
+              <Text style={{ color: c.muted, fontSize: 8, marginTop: 3 }}>{row.created_at ? formatDateTimeDmy(row.created_at) : '—'}</Text>
               <Text style={{ color: c.accentBright, fontSize: 9, fontWeight: '900' }}>OPEN SOURCE  →</Text>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={'Delete notification: ' + (row.title || 'AthleteN notification')} onPress={() => deleteNotification(row)} disabled={busy} hitSlop={8} style={{ padding: 8 }}>
@@ -455,7 +456,7 @@ export default function NotificationsScreen() {
             <Text style={{ color: c.accentBright, fontSize: 9, fontWeight: '900', letterSpacing: 1.3 }}>ORIGINAL ANNOUNCEMENT</Text>
             <Text style={{ color: c.text, fontSize: 21, fontWeight: '900' }}>{announcement?.title}</Text>
             <Text style={{ color: c.muted, fontSize: 12, lineHeight: 19 }}>{announcement?.body}</Text>
-            {announcement?.published_at ? <Text style={{ color: c.muted, fontSize: 9 }}>{new Date(announcement.published_at).toLocaleString()}</Text> : null}
+            {announcement?.published_at ? <Text style={{ color: c.muted, fontSize: 9 }}>{formatDateTimeDmy(announcement.published_at)}</Text> : null}
             <Pressable onPress={() => setAnnouncement(null)} style={{ backgroundColor: c.accent, borderRadius: 11, padding: 13, alignItems: 'center' }}>
               <Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>CLOSE</Text>
             </Pressable>
@@ -484,7 +485,7 @@ export default function NotificationsScreen() {
             <Text style={{ color: c.text, fontSize: 21, fontWeight: '900' }}>{attendance?.title || 'Training session'}</Text>
             {attendance?.date ? <Text style={{ color: c.muted, fontSize: 10 }}>Session date: {attendance.date}</Text> : null}
             <Text style={{ color: c.text, fontSize: 12, fontWeight: '800' }}>Attendance: {attendance?.status}</Text>
-            {attendance?.attended_at ? <Text style={{ color: c.muted, fontSize: 9 }}>Recorded: {new Date(attendance.attended_at).toLocaleString()}</Text> : null}
+            {attendance?.attended_at ? <Text style={{ color: c.muted, fontSize: 9 }}>Recorded: {formatDateTimeDmy(attendance.attended_at)}</Text> : null}
             <Text style={{ color: c.muted, fontSize: 12, lineHeight: 19 }}>{attendance?.notes || 'No additional attendance notes were recorded.'}</Text>
             <Pressable onPress={() => setAttendance(null)} style={{ backgroundColor: c.accent, borderRadius: 11, padding: 13, alignItems: 'center' }}>
               <Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>CLOSE</Text>

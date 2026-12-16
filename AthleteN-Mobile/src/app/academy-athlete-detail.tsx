@@ -1,3 +1,4 @@
+import { formatDateDmy } from "../lib/format-date.mjs";
 // @ts-nocheck
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -9,7 +10,7 @@ import { supabase } from '@/lib/supabase';
 const pad=(value:number)=>String(value).padStart(2,'0');
 const dayKey=(date:Date)=>date.getFullYear()+'-'+pad(date.getMonth()+1)+'-'+pad(date.getDate());
 const parseDay=(value:string)=>new Date(String(value).slice(0,10)+'T12:00:00');
-const prettyDate=(value?:string|null)=>value?parseDay(String(value)).toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'}):'Date not set';
+const prettyDate=(value?:string|null)=>value?formatDateDmy(value):'Date not set';
 const statusColor=(status:string)=>status==='present'?c.success:status==='late'?c.warning:status==='absent'?c.danger:status==='excused'?c.muted:c.textSecondary;
 
 function Stat({label,value,color=c.text}:{label:string;value:string|number;color?:string}){

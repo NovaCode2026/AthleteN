@@ -1,3 +1,4 @@
+import { formatDateDmy } from "../lib/format-date.mjs";
 // @ts-nocheck
 import { useNavigationScrollToTop } from '@/components/mobile-ui';
 import { useCallback, useEffect, useState } from 'react';
@@ -160,13 +161,13 @@ export default function ProfileScreen() {
       <PerformanceLine title="Weight trend" subtitle="Latest saved measurements" data={weightChart} unit="kg" accent={c.success}/>
       <View style={s.inlineFields}><Field label="Current weight" value={weight} onChangeText={setWeight} placeholder="50.0" keyboardType="decimal-pad" compact/><Field label="Target" value={target} onChangeText={setTarget} placeholder="Optional" keyboardType="decimal-pad" compact/></View>
       <Button title="LOG WEIGHT" onPress={addWeight} busy={busy}/>
-      {weights.slice(0,4).map(w=><View style={s.listRow} key={w.id}><View><Text style={s.listTitle}>{Number(w.weight_kg).toFixed(1)} kg</Text><Text style={s.meta}>{w.logged_at}</Text></View><Pressable onPress={()=>remove('weight_logs',w.id)}><Text style={s.delete}>DELETE</Text></Pressable></View>)}
+      {weights.slice(0,4).map(w=><View style={s.listRow} key={w.id}><View><Text style={s.listTitle}>{Number(w.weight_kg).toFixed(1)} kg</Text><Text style={s.meta}>{formatDateDmy(w.logged_at)}</Text></View><Pressable onPress={()=>remove('weight_logs',w.id)}><Text style={s.delete}>DELETE</Text></Pressable></View>)}
       {!weights.length?<Text style={s.meta}>No weight measurements saved yet.</Text>:null}
     </View></Section>
 
     <Section title="GOALS"><View style={s.card}>
       <Field label="Goal" value={goalTitle} onChangeText={setGoalTitle} placeholder="What are you working toward?"/><DateField label="Target date" value={goalDate} onChange={setGoalDate} placeholder="Select target date" minDate={new Date().toISOString().slice(0,10)}/><Field label="Starting progress %" value={goalProgress} onChangeText={setGoalProgress} placeholder="0" keyboardType="number-pad"/><Button title="ADD GOAL" onPress={addGoal} busy={busy}/>
-      {goals.map(g=><View style={s.goalRow} key={g.id}><View style={s.goalTop}><Text style={s.listTitle}>{g.title}</Text><Text style={s.progressText}>{String(g.progress)}%</Text></View><View style={s.progressTrack}><View style={[s.progressFill,{width:`${Math.max(0,Math.min(100,Number(g.progress)))}%` as any}]}/></View><Text style={s.meta}>{g.target_date?new Date(g.target_date+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'}):'No target date'} • {String(g.status)}</Text><View style={s.goalActions}><Pressable style={s.smallButton} onPress={()=>updateGoal(g,-10)}><Text style={s.smallText}>−10</Text></Pressable><Pressable style={s.smallButton} onPress={()=>updateGoal(g,10)}><Text style={s.smallText}>+10</Text></Pressable><Pressable style={s.smallButton} onPress={()=>remove('goals',g.id)}><Text style={s.delete}>DELETE</Text></Pressable></View></View>)}
+      {goals.map(g=><View style={s.goalRow} key={g.id}><View style={s.goalTop}><Text style={s.listTitle}>{g.title}</Text><Text style={s.progressText}>{String(g.progress)}%</Text></View><View style={s.progressTrack}><View style={[s.progressFill,{width:`${Math.max(0,Math.min(100,Number(g.progress)))}%` as any}]}/></View><Text style={s.meta}>{g.target_date?formatDateDmy(g.target_date):'No target date'} • {String(g.status)}</Text><View style={s.goalActions}><Pressable style={s.smallButton} onPress={()=>updateGoal(g,-10)}><Text style={s.smallText}>−10</Text></Pressable><Pressable style={s.smallButton} onPress={()=>updateGoal(g,10)}><Text style={s.smallText}>+10</Text></Pressable><Pressable style={s.smallButton} onPress={()=>remove('goals',g.id)}><Text style={s.delete}>DELETE</Text></Pressable></View></View>)}
       {!goals.length?<Text style={s.meta}>No goals saved yet.</Text>:null}
     </View></Section>
 

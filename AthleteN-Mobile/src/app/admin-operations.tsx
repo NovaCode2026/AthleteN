@@ -1,3 +1,4 @@
+import { formatDateDmy, formatDateTimeDmy } from "../lib/format-date.mjs";
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -338,7 +339,7 @@ export default function AdminOperationsScreen() {
           <Pressable style={s.secondaryButton} disabled={busy} onPress={()=>void searchAthleteReviews()}><Text style={s.buttonText}>SEARCH ATHLETES</Text></Pressable>
           {athleteReviews.map((row)=><View key={row.user_id} style={s.request}>
             <Text style={s.userName}>{row.full_name || 'Athlete account'} · {row.verified_athlete ? 'VERIFIED' : 'NOT VERIFIED'}</Text>
-            <Text style={s.meta}>@{row.username || 'username not set'} · Joined {new Date(row.created_at).toLocaleDateString()}</Text>
+            <Text style={s.meta}>@{row.username || 'username not set'} · Joined {formatDateDmy(row.created_at)}</Text>
             <Text style={s.code}>{row.user_id}</Text>
             {canManageAthleteVerification ? <>
               <TextInput value={athleteReasons[row.user_id] || ''} onChangeText={(value)=>setAthleteReasons((values)=>({...values,[row.user_id]:value}))} placeholder="Evidence reviewed / reason (5–500 characters)" placeholderTextColor={c.muted} style={[s.input,s.multiline]} multiline maxLength={500}/>
@@ -355,7 +356,7 @@ export default function AdminOperationsScreen() {
           <Text style={s.meta}>Student plan proof reviews only. Coach and Academy checks continue to use their existing account-email and verified-workspace gates.</Text>
           {queue.map((row)=><View key={row.id} style={s.request}>
             <Text style={s.userName}>{row.full_name || 'Athlete account'}</Text>
-            <Text style={s.meta}>@{row.username || 'username not set'} · {row.document_type.replace(/_/g,' ')} · {new Date(row.created_at).toLocaleDateString()}</Text>
+            <Text style={s.meta}>@{row.username || 'username not set'} · {row.document_type.replace(/_/g,' ')} · {formatDateDmy(row.created_at)}</Text>
             <Text style={s.code}>{row.user_id}</Text>
             <Pressable style={s.secondaryButton} disabled={busy || !row.file_path} onPress={()=>void openProof(row)}><Text style={s.buttonText}>OPEN PRIVATE PROOF</Text></Pressable>
             <TextInput value={reviewReasons[row.id] || ''} onChangeText={(value)=>setReviewReasons((v)=>({...v,[row.id]:value}))} placeholder="Evidence-based reason (5–500 characters)" placeholderTextColor={c.muted} style={[s.input,s.multiline]} multiline maxLength={500}/>
@@ -372,7 +373,7 @@ export default function AdminOperationsScreen() {
           <Text style={s.meta}>Read-only status review. This panel deliberately omits date of birth, guardian contact details and approval tokens. Parent/guardian approval remains an explicit action in the existing consent workflow; administrators cannot approve it here.</Text>
           {ageReviews.map((row)=><View key={row.id} style={s.auditRow}>
             <Text style={s.userName}>Account {row.user_id.slice(0,8)}… · {row.status.replace(/_/g,' ').toUpperCase()}</Text>
-            <Text style={s.meta}>Submitted {new Date(row.created_at).toLocaleDateString()} · Approved {row.approved_at?new Date(row.approved_at).toLocaleDateString():'—'} · Rejected {row.rejected_at?new Date(row.rejected_at).toLocaleDateString():'—'}</Text>
+            <Text style={s.meta}>Submitted {formatDateDmy(row.created_at)} · Approved {row.approved_at?formatDateDmy(row.approved_at):'—'} · Rejected {row.rejected_at?formatDateDmy(row.rejected_at):'—'}</Text>
           </View>)}
           {!ageReviews.length ? <Text style={s.meta}>No age-consent records are available.</Text> : null}
         </View> : null}
@@ -383,7 +384,7 @@ export default function AdminOperationsScreen() {
           <Text style={s.controlLabel}>{supportTickets.filter((row)=>['open','pending'].includes(row.status)).length} OPEN / PENDING</Text>
           {supportTickets.map((row)=><View key={row.id} style={s.request}>
             <Text style={s.userName}>{row.subject}</Text>
-            <Text style={s.meta}>{row.status.toUpperCase()} · {row.priority.toUpperCase()} · {new Date(row.created_at).toLocaleString()}</Text>
+            <Text style={s.meta}>{row.status.toUpperCase()} · {row.priority.toUpperCase()} · {formatDateTimeDmy(row.created_at)}</Text>
             <Text style={s.code}>Account {row.user_id}</Text>
             {row.body ? <Text style={s.meta}>{row.body}</Text> : null}
             {canManageSupport ? <>
@@ -415,13 +416,13 @@ export default function AdminOperationsScreen() {
           {subscriptions.map((row)=><View key={row.id} style={s.auditRow}>
             <Text style={s.userName}>{row.plan_id.toUpperCase()} · {row.status.toUpperCase()}</Text>
             <Text style={s.meta}>Account {row.user_id}</Text>
-            <Text style={s.meta}>Provider {row.provider||'—'} · Period end {row.current_period_end?new Date(row.current_period_end).toLocaleDateString():'—'}</Text>
+            <Text style={s.meta}>Provider {row.provider||'—'} · Period end {row.current_period_end?formatDateDmy(row.current_period_end):'—'}</Text>
           </View>)}
           <Text style={s.controlLabel}>PAYMENT EVENTS ({paymentEvents.length})</Text>
           {paymentEvents.map((row)=><View key={row.id} style={s.auditRow}>
             <Text style={s.userName}>{row.provider.toUpperCase()} · {row.event_type}</Text>
             <Text style={s.meta}>{row.user_id||'Unknown account'} · {row.status||'No status'}</Text>
-            <Text style={s.meta}>{row.amount_minor==null?'—':String(row.currency||'INR')+' '+(row.amount_minor/100).toFixed(2)} · {new Date(row.created_at).toLocaleString()}</Text>
+            <Text style={s.meta}>{row.amount_minor==null?'—':String(row.currency||'INR')+' '+(row.amount_minor/100).toFixed(2)} · {formatDateTimeDmy(row.created_at)}</Text>
           </View>)}
         </View> : null}
 
@@ -435,7 +436,7 @@ export default function AdminOperationsScreen() {
           <Pressable style={s.primaryButton} disabled={busy} onPress={()=>void publishAnnouncement()}><Text style={s.buttonText}>PUBLISH ANNOUNCEMENT</Text></Pressable>
           {announcements.slice(0,8).map((item)=><View key={item.id} style={s.auditRow}>
             <Text style={s.userName}>{item.title}</Text>
-            <Text style={s.meta}>{item.audience.toUpperCase()} · {item.published_at ? new Date(item.published_at).toLocaleString() : 'DRAFT'}</Text>
+            <Text style={s.meta}>{item.audience.toUpperCase()} · {item.published_at ? formatDateTimeDmy(item.published_at) : 'DRAFT'}</Text>
             <Text style={s.meta}>{item.body}</Text>
           </View>)}
         </View> : null}
@@ -464,12 +465,12 @@ export default function AdminOperationsScreen() {
             <TextInput value={accountReason} onChangeText={setAccountReason} placeholder="Reason (5–500 characters)" placeholderTextColor={c.muted} style={[s.input,s.multiline]} multiline maxLength={500}/>
             <Pressable style={s.dangerButton} disabled={busy} onPress={()=>void changeAccess()}><Text style={s.buttonText}>{accountStatus==='active'?'RESTORE ACCESS':'APPLY ACCESS CONTROL'}</Text></Pressable>
           </View> : null}
-          {accessRows.map((row)=><View key={row.user_id} style={s.auditRow}><Text style={s.userName}>{row.full_name || row.username || row.user_id} · {row.status}</Text><Text style={s.meta}>{row.reason}</Text><Text style={s.meta}>{row.expires_at ? new Date(row.expires_at).toLocaleString() : 'No expiry'}</Text></View>)}
+          {accessRows.map((row)=><View key={row.user_id} style={s.auditRow}><Text style={s.userName}>{row.full_name || row.username || row.user_id} · {row.status}</Text><Text style={s.meta}>{row.reason}</Text><Text style={s.meta}>{row.expires_at ? formatDateTimeDmy(row.expires_at) : 'No expiry'}</Text></View>)}
         </View> : null}
 
         {canReadAudit ? <View style={s.panel}>
           <Text style={s.section}>ADMINISTRATIVE AUDIT TRAIL</Text>
-          {auditRows.map((row)=><View key={row.id} style={s.auditRow}><Text style={s.userName}>{row.action}</Text><Text style={s.meta}>{new Date(row.created_at).toLocaleString()} · actor {row.actor_user_id?.slice(0,8)||'—'} · target {row.target_user_id?.slice(0,8)||'—'}</Text><Text style={s.meta}>{row.reason || 'No reason supplied'}</Text></View>)}
+          {auditRows.map((row)=><View key={row.id} style={s.auditRow}><Text style={s.userName}>{row.action}</Text><Text style={s.meta}>{formatDateTimeDmy(row.created_at)} · actor {row.actor_user_id?.slice(0,8)||'—'} · target {row.target_user_id?.slice(0,8)||'—'}</Text><Text style={s.meta}>{row.reason || 'No reason supplied'}</Text></View>)}
           {!auditRows.length ? <Text style={s.meta}>No audit events available.</Text> : null}
         </View> : null}
 

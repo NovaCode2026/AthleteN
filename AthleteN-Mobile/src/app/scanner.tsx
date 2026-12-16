@@ -5,6 +5,7 @@ import { Colors } from '@/constants/theme';
 import { Header, useNavigationScrollToTop } from '@/components/mobile-ui';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { formatDateTimeDmy } from '@/lib/format-date.mjs';
 
 const c=Colors.dark;
 type SourceType='website'|'instagram';
@@ -14,7 +15,7 @@ type Scan={id:string;source_url:string;tournament_name?:string|null;tournament_d
 const clean=(v:any)=>String(v??'').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/\s+/g,' ').trim();
 const isInstagram=(u:string)=>/instagram\.com/i.test(u);
 const labelize=(v:string)=>v.replace(/_/g,' ').replace(/\b\w/g,x=>x.toUpperCase());
-const fmt=(v?:string|null)=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?v:d.toLocaleString();};
+const fmt=(v?:string|null)=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?v:formatDateTimeDmy(v);};
 const scanStatusLabel=(status?:string|null)=>{const value=String(status||'').toLowerCase();if(value==='checked')return 'REVIEW REQUIRED';if(value==='blocked')return 'BLOCKED';if(value==='failed')return 'FAILED';if(value==='pending')return 'PENDING';return 'UNKNOWN';};
 const scanStatusColor=(status?:string|null)=>{const value=String(status||'').toLowerCase();return ['checked','blocked','failed','pending'].includes(value)?c.warning:c.muted;};
 const validInstagram=(u:string)=>{try{const x=new URL(u);const p=x.pathname.split('/').filter(Boolean);if(!/(^|\.)instagram\.com$/i.test(x.hostname)||!p.length)return false;if((p[0]==='p'||p[0]==='reel'||p[0]==='reels')&&p[1])return true;return p.length===1&&/^[a-zA-Z0-9._]{1,30}$/.test(p[0])}catch{return false}};

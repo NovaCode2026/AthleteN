@@ -1,3 +1,4 @@
+import { formatDateTimeDmy } from "../../utils/format-date.mjs";
 import { useEffect, useState, type ChangeEvent } from "react";
 import { AlertTriangle, RefreshCw, ShieldCheck, UploadCloud } from "lucide-react";
 import { supabase } from "../../lib/supabase";
@@ -264,7 +265,7 @@ export default function MobileReleaseControl({ role, userId }: Props) {
           </label>
           <div className="admin-foot">
             <span>Release notes: {notes.length}/10,000</span>
-            {current?.updated_at ? <span>Last published: {new Date(current.updated_at).toLocaleString()}</span> : <span>First release has not been published</span>}
+            {current?.updated_at ? <span>Last published: {formatDateTimeDmy(current.updated_at)}</span> : <span>First release has not been published</span>}
           </div>
           <div className="inline-actions">
             <button type="button" className="btn primary" disabled={busy || loading || !version.trim() || !versionCode.trim() || !minimumVersionCode.trim() || (!apkFile && !downloadUrl.trim())} onClick={()=>void publish()}>

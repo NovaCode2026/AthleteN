@@ -1,3 +1,4 @@
+import { formatDateDmy, formatDateTimeDmy } from "../../utils/format-date.mjs";
 import { useCallback, useEffect, useState } from "react";
 import { Award, Gift, RefreshCw, ShieldCheck } from "lucide-react";
 import { requireSupabase } from "../../lib/supabase";
@@ -97,7 +98,7 @@ export default function RewardsCentrePage() {
   }, [loadingMore, requestWallet, wallet?.nextCursor]);
 
   const expiryLabel = (value: string | null) => value
-    ? new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
+    ? formatDateDmy(value)
     : "No expiry";
   const eventLabel = (event: RewardEvent) => {
     if (event.eventType === "earned") return "Reward earned";
@@ -143,7 +144,7 @@ export default function RewardsCentrePage() {
         const definition = badgeDefinitions[badge.badge_key] || {};
         return <article className="rewards-badge" key={badge.id}>
           <span>{definition.icon || "🏅"}</span>
-          <div><strong>{badge.badge_label}</strong><small>{definition.description || "AthleteN achievement"} · {new Date(badge.awarded_at).toLocaleDateString()}</small></div>
+          <div><strong>{badge.badge_label}</strong><small>{definition.description || "AthleteN achievement"} · {formatDateDmy(badge.awarded_at)}</small></div>
           {badge.permanent ? <em>PERMANENT</em> : null}
         </article>;
       })}</div> : <p className="rewards-muted">Badges earned through your AthleteN journey will appear here. Recognition badges are separate from redeemable AI credits.</p>}
@@ -156,7 +157,7 @@ export default function RewardsCentrePage() {
       {busy && !wallet ? <p className="muted">Loading reward history…</p> : null}
       {!busy && !error && wallet?.history.length === 0 ? <div className="empty"><strong>No rewards yet</strong><p>Verified reward credits and their expiry dates will appear here when available.</p></div> : null}
       {wallet?.history.map(event => <article className="rewards-history-row" key={event.id}>
-        <div><strong>{eventLabel(event)}</strong><small>{new Date(event.createdAt).toLocaleString()} · Expires {expiryLabel(event.expiresAt)}</small></div>
+        <div><strong>{eventLabel(event)}</strong><small>{formatDateTimeDmy(event.createdAt)} · Expires {expiryLabel(event.expiresAt)}</small></div>
         <b className={event.amount < 0 ? "negative" : "positive"}>{event.amount > 0 ? "+" : ""}{event.amount}</b>
       </article>)}
       {wallet?.nextCursor ? <button className="btn" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? "Loading…" : "Load older history"}</button> : null}

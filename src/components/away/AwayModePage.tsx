@@ -1,4 +1,5 @@
 import { useCallback,useEffect,useState } from "react";
+import { formatDateDmy } from "../../utils/format-date.mjs";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../hooks/useAuth";
 
@@ -20,7 +21,7 @@ function AwayPlanCard({plan,onUpdate,onDelete,busy}:{plan:AwayPlan;onUpdate:(pla
  const addItinerary=async()=>{const title=itineraryTitle.trim();if(!title)return;await onUpdate(plan,{itinerary_items:[...itinerary,{id:makeId(),title,time:itineraryTime}]});setItineraryTitle("");setItineraryTime("");};
  const done=packing.filter(x=>x.packed).length;
  return <section className="card panel">
-  <div className="parity-row"><div><h3>{plan.event_name}</h3><p className="empty-copy">{plan.event_date||"Date not set"} · {plan.venue||"Venue not set"}</p><p className="messaging-help">Travel dates: {plan.departure_date||"—"} to {plan.return_date||"—"} · {plan.status.toUpperCase()}</p></div><button className="plain danger" disabled={busy} onClick={()=>onDelete(plan)}>Delete</button></div>
+  <div className="parity-row"><div><h3>{plan.event_name}</h3><p className="empty-copy">{formatDateDmy(plan.event_date,"Date not set")} · {plan.venue||"Venue not set"}</p><p className="messaging-help">Travel dates: {formatDateDmy(plan.departure_date,"—")} to {formatDateDmy(plan.return_date,"—")} · {plan.status.toUpperCase()}</p></div><button className="plain danger" disabled={busy} onClick={()=>onDelete(plan)}>Delete</button></div>
   <div className="parity-row"><strong>Packing checklist</strong><span>{done}/{packing.length} packed</span></div>
   {packing.map(item=><label key={item.id} className="parity-row" style={{justifyContent:"flex-start",gap:10}}><input type="checkbox" checked={Boolean(item.packed)} disabled={busy} onChange={()=>toggle(item)}/><span>{item.label}</span></label>)}
   <div className="form-grid"><label className="field"><span>Add packing item</span><input value={packingDraft} maxLength={100} onChange={e=>setPackingDraft(e.target.value)} placeholder="Add an item"/></label><div className="inline-actions"><button className="btn" disabled={busy||!packingDraft.trim()} onClick={()=>void addPacking()}>Add item</button></div></div>

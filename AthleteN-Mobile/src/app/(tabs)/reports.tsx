@@ -1,3 +1,4 @@
+import { formatDateTimeDmy } from "../../lib/format-date.mjs";
 // @ts-nocheck
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
@@ -193,8 +194,8 @@ export default function Reports(){
   </>}
   {message?<Text style={{color:c.accentBright,fontSize:10,lineHeight:16}}>{message}</Text>:null}
   <Section title="SAVED REPORT HISTORY">
-   {loading?<ActivityIndicator color={c.accent}/>:history.length?history.map(x=><Pressable key={x.id} onPress={()=>setCurrent(x)} style={{marginBottom:8}}><Card><Text style={{color:c.text,fontSize:12,fontWeight:'900'}}>{x.title}</Text><Text style={{color:c.muted,fontSize:9,marginTop:4}}>{String(x.report_type).toUpperCase()} · {new Date(x.created_at).toLocaleString()}</Text></Card></Pressable>):<Empty text="No AI reports generated yet."/>}
+   {loading?<ActivityIndicator color={c.accent}/>:history.length?history.map(x=><Pressable key={x.id} onPress={()=>setCurrent(x)} style={{marginBottom:8}}><Card><Text style={{color:c.text,fontSize:12,fontWeight:'900'}}>{x.title}</Text><Text style={{color:c.muted,fontSize:9,marginTop:4}}>{String(x.report_type).toUpperCase()} · {formatDateTimeDmy(x.created_at)}</Text></Card></Pressable>):<Empty text="No AI reports generated yet."/>}
   </Section>
-  {active?<Section title="REPORT PREVIEW"><Card><Text style={{color:c.text,fontSize:15,fontWeight:'900'}}>{active.title}</Text><Text style={{color:c.muted,fontSize:9,marginTop:5}}>{new Date(active.created_at).toLocaleString()}</Text><Text selectable style={{color:c.text,fontSize:11,lineHeight:18,marginTop:12}}>{active.content}</Text><Pressable onPress={()=>void share(active)} style={{marginTop:12,borderWidth:1,borderColor:c.accent,borderRadius:11,padding:12,alignItems:'center'}}><Text style={{color:c.accentBright,fontSize:9,fontWeight:'900'}}>SHARE REPORT</Text></Pressable></Card></Section>:null}
+  {active?<Section title="REPORT PREVIEW"><Card><Text style={{color:c.text,fontSize:15,fontWeight:'900'}}>{active.title}</Text><Text style={{color:c.muted,fontSize:9,marginTop:5}}>{formatDateTimeDmy(active.created_at)}</Text><Text selectable style={{color:c.text,fontSize:11,lineHeight:18,marginTop:12}}>{active.content}</Text><Pressable onPress={()=>void share(active)} style={{marginTop:12,borderWidth:1,borderColor:c.accent,borderRadius:11,padding:12,alignItems:'center'}}><Text style={{color:c.accentBright,fontSize:9,fontWeight:'900'}}>SHARE REPORT</Text></Pressable></Card></Section>:null}
  </Screen>;
 }

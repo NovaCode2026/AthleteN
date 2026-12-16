@@ -1,3 +1,4 @@
+import { formatDateTimeDmy } from "../../utils/format-date.mjs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, RefreshCw, Share2, Sparkles, Swords } from "lucide-react";
 import { supabase } from "../../lib/supabase";
@@ -214,7 +215,7 @@ export default function IntelligenceReportsPage({ setToast, profile }: { setToas
       </div>
     </>}
     <section className="card panel"><div className="section-heading"><h3>Saved report history</h3></div>
-      {loading?<p>Loading reports…</p>:reports.length?<div className="grid two">{reports.map(report=><button key={report.id} className="btn" onClick={()=>setSelectedReport(report)} style={{display:"block",textAlign:"left",padding:14}}><strong>{report.title}</strong><br/><small>{report.report_type.toUpperCase()} · {new Date(report.created_at).toLocaleString()}</small></button>)}</div>:<p className="empty-copy">No AI reports generated yet.</p>}
+      {loading?<p>Loading reports…</p>:reports.length?<div className="grid two">{reports.map(report=><button key={report.id} className="btn" onClick={()=>setSelectedReport(report)} style={{display:"block",textAlign:"left",padding:14}}><strong>{report.title}</strong><br/><small>{report.report_type.toUpperCase()} · {formatDateTimeDmy(report.created_at)}</small></button>)}</div>:<p className="empty-copy">No AI reports generated yet.</p>}
     </section>
     {currentReport&&<section className="card panel"><div className="section-heading"><div><p className="eyebrow">SAVED REPORT</p><h3>{currentReport.title}</h3></div><div className="inline-actions"><button className="btn" onClick={()=>void share(currentReport)}><Share2 size={14}/> Share</button><button className="btn" onClick={()=>download(currentReport)}><Download size={14}/> Download</button></div></div><div className="answer" style={{whiteSpace:"pre-wrap"}}>{currentReport.content}</div></section>}
   </Page>;

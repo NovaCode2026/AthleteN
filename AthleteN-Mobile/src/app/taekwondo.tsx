@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatDateDmy } from '@/lib/format-date.mjs';
 import { useRouter } from 'expo-router';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
@@ -158,7 +159,7 @@ export default function TaekwondoScreen() {
           <Section title="RECENT PRACTICE">
             {training.length ? training.slice(0,8).map(x=><Card key={x.id}>
               <Text style={{color:c.text,fontSize:13,fontWeight:'900'}}>{x.poomsae_name || x.title}</Text>
-              <Text style={{color:c.muted,fontSize:10}}>{x.session_date} · {x.category || 'Category not set'} · {x.focus || 'Focus not set'}</Text>
+              <Text style={{color:c.muted,fontSize:10}}>{formatDateDmy(x.session_date)} · {x.category || 'Category not set'} · {x.focus || 'Focus not set'}</Text>
               <Text style={{color:c.muted,fontSize:10}}>{x.repetitions === null || x.repetitions === undefined ? 'Repetitions not recorded' : String(x.repetitions) + ' repetitions'}</Text>
               {x.notes ? <Text style={{color:c.muted,fontSize:10}}>{x.notes}</Text> : null}
             </Card>) : <Empty text="No Poomsae practice logged yet. Start with Log Form Practice." />}
@@ -199,7 +200,7 @@ export default function TaekwondoScreen() {
       <Section title={isPoomsae ? 'POOMSAE TRAINING HISTORY' : 'KYORUGI TRAINING HISTORY'}>
         {training.length ? training.slice(0,8).map(x=><Card key={x.id}>
           <Text style={{color:c.text,fontSize:13,fontWeight:'900'}}>{x.title}</Text>
-          <Text style={{color:c.muted,fontSize:10}}>{x.session_date} · {x.focus || 'General'}{x.rounds ? ' · ' + x.rounds + ' rounds' : ''}{x.repetitions ? ' · ' + x.repetitions + ' reps' : ''}</Text>
+          <Text style={{color:c.muted,fontSize:10}}>{formatDateDmy(x.session_date)} · {x.focus || 'General'}{x.rounds ? ' · ' + x.rounds + ' rounds' : ''}{x.repetitions ? ' · ' + x.repetitions + ' reps' : ''}</Text>
         </Card>) : <Empty text="No discipline-specific sessions logged yet." />}
       </Section>
       {message ? <Text style={{color:c.accentBright,fontSize:10,lineHeight:16}}>{message}</Text> : null}

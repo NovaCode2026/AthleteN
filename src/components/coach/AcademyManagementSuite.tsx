@@ -1,3 +1,4 @@
+import { formatDateTimeDmy } from "../../utils/format-date.mjs";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import type { Profile } from "../../types";
@@ -188,7 +189,7 @@ export default function AcademyManagementSuite({profile,setToast}:Props){
 
     {section==="announcements"&&<div className="grid two">
       <article className="card panel"><h3>Academy broadcast</h3><p>Publish to all active Academy members or only athletes / coaches.</p>{input("Title",announcement.title,v=>setAnnouncement(p=>({...p,title:v})))}<label className="academy-suite-field"><span>Message</span><textarea value={announcement.body} onChange={e=>setAnnouncement(p=>({...p,body:e.target.value}))}/></label><select value={announcement.audience} onChange={e=>setAnnouncement(p=>({...p,audience:e.target.value}))}><option value="all">All members</option><option value="athletes">Athletes</option><option value="coaches">Coaches</option></select>{button("Publish announcement",publish)}</article>
-      <article className="card panel"><h3>Published notices</h3>{announcements.map(x=><div className="academy-suite-row" key={x.id}><strong>{x.title}</strong><span>{x.audience} · {x.published_at?new Date(x.published_at).toLocaleString():"Draft"}</span><p>{x.body}</p></div>)}</article>
+      <article className="card panel"><h3>Published notices</h3>{announcements.map(x=><div className="academy-suite-row" key={x.id}><strong>{x.title}</strong><span>{x.audience} · {x.published_at?formatDateTimeDmy(x.published_at):"Draft"}</span><p>{x.body}</p></div>)}</article>
     </div>}
 
     {section==="guardians"&&<div className="grid two">
@@ -196,7 +197,7 @@ export default function AcademyManagementSuite({profile,setToast}:Props){
       <article className="card panel"><h3>Guardian consent queue</h3>{guardians.map(x=><div className="academy-suite-row" key={x.id}><strong>{memberName(x.athlete_user_id)} · {x.relationship}</strong><span>{x.guardian_user_id} · {x.status}</span>{x.guardian_user_id===userId&&x.status==="pending_guardian"&&button("Accept invitation",()=>acceptGuardian(x))}{x.athlete_user_id===userId&&x.status==="pending_athlete"&&<div><div className="academy-suite-checks">{["announcements","calendar","attendance_summary","fee_status"].map(scope=><label key={scope}><input type="checkbox" checked={guardian.scopes.includes(scope)} onChange={()=>toggleScope(scope)}/>{scope.replace("_"," ")}</label>)}</div>{button("Approve selected scopes",()=>approveGuardian(x))}</div>}{x.guardian_user_id===userId&&x.status==="active"&&<button type="button" className="btn" onClick={async()=>{const r=await rpc("academy_guardian_portal_summary",{p_link_id:x.id});if(r.error)setToast({type:"error",message:r.error.message});else setToast({type:"success",message:JSON.stringify(r.data)});}}>View guardian summary</button>}</div>)}</article>
     </div>}
 
-    {section==="reports"&&<div className="card panel"><h3>Academy reports</h3><p>Generate a CSV download from records your signed-in account is already allowed to read. Exports are audit-logged.</p><select value={reportType} onChange={e=>setReportType(e.target.value)}>{["athletes","coaches","attendance","fees","competitions","achievements","finance"].map(x=><option key={x}>{x}</option>)}</select>{button("Download CSV report",()=>void exportCsv())}<div className="academy-suite-row">{exports.map(x=><p key={x.id}>{x.report_type} · {x.format} · {new Date(x.created_at).toLocaleString()}</p>)}</div></div>}
+    {section==="reports"&&<div className="card panel"><h3>Academy reports</h3><p>Generate a CSV download from records your signed-in account is already allowed to read. Exports are audit-logged.</p><select value={reportType} onChange={e=>setReportType(e.target.value)}>{["athletes","coaches","attendance","fees","competitions","achievements","finance"].map(x=><option key={x}>{x}</option>)}</select>{button("Download CSV report",()=>void exportCsv())}<div className="academy-suite-row">{exports.map(x=><p key={x.id}>{x.report_type} · {x.format} · {formatDateTimeDmy(x.created_at)}</p>)}</div></div>}
 
     {section==="seats"&&<div className="grid two">
       <article className="card panel"><h3>Coach seat lifecycle</h3><p>Approve requests for included seats. Additional paid seats remain pending until a payment provider confirms settlement.</p>{button("Request an additional seat",()=>requestSeat("additional"))}{button("Request seat removal",()=>requestSeat("remove"),true)}</article>
@@ -210,6 +211,6 @@ export default function AcademyManagementSuite({profile,setToast}:Props){
       <article className="card panel"><h3>Current assignments</h3>{staff.map(x=><div className="academy-suite-row" key={x.id}><strong>{memberName(x.user_id)} · {x.role_key}</strong><p>{x.permissions.join(" · ")}</p>{isAdmin&&button("Remove",()=>removeStaff(x),true)}</div>)}</article>
     </div>}
 
-    {section==="audit"&&<article className="card panel"><h3>Immutable audit log</h3><p>Action names and changed field names are recorded. Sensitive field values are not copied into this log.</p>{audit.map(x=><div className="academy-suite-row" key={x.id}><strong>{x.action.toUpperCase()} · {x.entity_type}</strong><span>{x.actor_user_id||"System"} · {new Date(x.created_at).toLocaleString()}</span><small>{(x.changed_fields||[]).join(", ")}</small></div>)}</article>}
+    {section==="audit"&&<article className="card panel"><h3>Immutable audit log</h3><p>Action names and changed field names are recorded. Sensitive field values are not copied into this log.</p>{audit.map(x=><div className="academy-suite-row" key={x.id}><strong>{x.action.toUpperCase()} · {x.entity_type}</strong><span>{x.actor_user_id||"System"} · {formatDateTimeDmy(x.created_at)}</span><small>{(x.changed_fields||[]).join(", ")}</small></div>)}</article>}
   </section>;
 }

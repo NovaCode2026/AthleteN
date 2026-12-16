@@ -1,3 +1,4 @@
+import { formatDateDmy, formatDateTimeDmy } from "../lib/format-date.mjs";
 // @ts-nocheck
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, Share, Text, View } from 'react-native';
@@ -152,7 +153,7 @@ export default function AcademyOperations(){
     {section==='fees'?<View style={{gap:9}}>
       <Text style={titleStyle}>Academy fee management</Text><Text style={hintStyle}>Create invoices and record payments received outside AthleteN. This is not online payment collection.</Text>
       <Card><Text style={{color:c.text,fontSize:13,fontWeight:'900'}}>New invoice</Text><Field label="ATHLETE USER ID" value={feeAthlete} onChangeText={setFeeAthlete} placeholder="Paste active Academy athlete ID"/><Field label="FEE TITLE" value={feeTitle} onChangeText={setFeeTitle}/><Field label="AMOUNT (INR)" value={feeAmount} onChangeText={setFeeAmount} keyboardType="decimal-pad" placeholder="1500"/><Field label="DUE DATE" value={feeDue} onChangeText={setFeeDue} placeholder="YYYY-MM-DD"/><Field label="DESCRIPTION" value={feeDescription} onChangeText={setFeeDescription} placeholder="Monthly tuition"/><Button title="CREATE INVOICE" onPress={createInvoice} busy={busy}/></Card>
-      {invoices.map(x=><Card key={x.id}><Text style={{color:c.text,fontSize:12,fontWeight:'900'}}>{x.title} · {memberName(x.athlete_user_id)}</Text><Text style={hintStyle}>{money(x.amount)} · Due {x.due_date||'not set'} · {x.status}</Text>{payments.filter(p=>p.invoice_id===x.id).map(p=><Text key={p.id} style={{color:c.muted,fontSize:8,marginTop:4}}>Received {money(p.amount)} via {p.method.replace('_',' ')} · {new Date(p.received_at).toLocaleDateString('en-IN')}</Text>)}{!['paid','cancelled'].includes(x.status)?<View style={{gap:6,marginTop:8}}><Field label="RECEIVED AMOUNT" value={paymentAmounts[x.id]||''} onChangeText={v=>setPaymentAmounts((p:any)=>({...p,[x.id]:v}))} keyboardType="decimal-pad" placeholder="Amount received"/><View style={{flexDirection:'row',gap:7,flexWrap:'wrap'}}>{['cash','bank_transfer','upi_manual','other'].map(m=><Pressable key={m} onPress={()=>setPaymentMethods((p:any)=>({...p,[x.id]:m}))} style={{padding:7,borderRadius:8,backgroundColor:(paymentMethods[x.id]||'upi_manual')===m?c.accent:c.surface}}><Text style={{color:c.text,fontSize:8}}>{m.replace('_',' ')}</Text></Pressable>)}</View><Button title="RECORD MANUAL PAYMENT" onPress={()=>recordPayment(x)} busy={busy} secondary/></View>:null}</Card>)}
+      {invoices.map(x=><Card key={x.id}><Text style={{color:c.text,fontSize:12,fontWeight:'900'}}>{x.title} · {memberName(x.athlete_user_id)}</Text><Text style={hintStyle}>{money(x.amount)} · Due {x.due_date?formatDateDmy(x.due_date):'not set'} · {x.status}</Text>{payments.filter(p=>p.invoice_id===x.id).map(p=><Text key={p.id} style={{color:c.muted,fontSize:8,marginTop:4}}>Received {money(p.amount)} via {p.method.replace('_',' ')} · {formatDateDmy(p.received_at)}</Text>)}{!['paid','cancelled'].includes(x.status)?<View style={{gap:6,marginTop:8}}><Field label="RECEIVED AMOUNT" value={paymentAmounts[x.id]||''} onChangeText={v=>setPaymentAmounts((p:any)=>({...p,[x.id]:v}))} keyboardType="decimal-pad" placeholder="Amount received"/><View style={{flexDirection:'row',gap:7,flexWrap:'wrap'}}>{['cash','bank_transfer','upi_manual','other'].map(m=><Pressable key={m} onPress={()=>setPaymentMethods((p:any)=>({...p,[x.id]:m}))} style={{padding:7,borderRadius:8,backgroundColor:(paymentMethods[x.id]||'upi_manual')===m?c.accent:c.surface}}><Text style={{color:c.text,fontSize:8}}>{m.replace('_',' ')}</Text></Pressable>)}</View><Button title="RECORD MANUAL PAYMENT" onPress={()=>recordPayment(x)} busy={busy} secondary/></View>:null}</Card>)}
     </View>:null}
 
     {section==='coach'?<View style={{gap:9}}>
@@ -184,7 +185,7 @@ export default function AcademyOperations(){
     {section==='reports'?<View style={{gap:9}}>
       <Text style={titleStyle}>Academy reports</Text><Text style={hintStyle}>Share CSV reports using only data your current account can read. Each export is logged.</Text>
       <Card><View style={{flexDirection:'row',gap:7,flexWrap:'wrap'}}>{['athletes','coaches','attendance','fees','competitions','achievements','finance'].map(x=><Pressable key={x} onPress={()=>setReportType(x)} style={{padding:8,borderRadius:8,backgroundColor:reportType===x?c.accent:c.surface}}><Text style={{color:c.text,fontSize:9}}>{x}</Text></Pressable>)}</View><Button title="SHARE CSV REPORT" onPress={exportReport} busy={busy}/></Card>
-      {reportExports.slice(0,20).map(x=><Card key={x.id}><Text style={{color:c.text,fontWeight:'900'}}>{x.report_type.toUpperCase()} · {x.format.toUpperCase()}</Text><Text style={hintStyle}>{new Date(x.created_at).toLocaleString('en-IN')}</Text></Card>)}
+      {reportExports.slice(0,20).map(x=><Card key={x.id}><Text style={{color:c.text,fontWeight:'900'}}>{x.report_type.toUpperCase()} · {x.format.toUpperCase()}</Text><Text style={hintStyle}>{formatDateTimeDmy(x.created_at)}</Text></Card>)}
     </View>:null}
 
     {section==='seats'?<View style={{gap:9}}>
@@ -206,7 +207,7 @@ export default function AcademyOperations(){
 
     {section==='audit'?<View style={{gap:9}}>
       <Text style={titleStyle}>Academy audit log</Text><Text style={hintStyle}>Append-only action history. It records action names and changed field names, not private values.</Text>
-      {auditRows.length?auditRows.map(x=><Card key={x.id}><Text style={{color:c.text,fontWeight:'900'}}>{x.action.toUpperCase()} · {x.entity_type}</Text><Text style={hintStyle}>{x.actor_user_id||'System'} · {new Date(x.created_at).toLocaleString('en-IN')}</Text><Text style={hintStyle}>Changed: {(x.changed_fields||[]).join(', ')||'—'}</Text></Card>):<Card><Text style={{color:c.text,fontWeight:'900'}}>No audit events or permission unavailable</Text></Card>}
+      {auditRows.length?auditRows.map(x=><Card key={x.id}><Text style={{color:c.text,fontWeight:'900'}}>{x.action.toUpperCase()} · {x.entity_type}</Text><Text style={hintStyle}>{x.actor_user_id||'System'} · {formatDateTimeDmy(x.created_at)}</Text><Text style={hintStyle}>Changed: {(x.changed_fields||[]).join(', ')||'—'}</Text></Card>):<Card><Text style={{color:c.text,fontWeight:'900'}}>No audit events or permission unavailable</Text></Card>}
     </View>:null}
     <View style={{height:35}}/>
   </Screen>;

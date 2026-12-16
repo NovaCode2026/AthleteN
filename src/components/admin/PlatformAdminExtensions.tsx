@@ -1,3 +1,4 @@
+import { formatDateDmy, formatDateTimeDmy } from "../../utils/format-date.mjs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, BadgeCheck, Clock3, ExternalLink, RefreshCw, Search, Shield, ShieldCheck, UserRoundCog } from "lucide-react";
 import { supabase } from "../../lib/supabase";
@@ -41,7 +42,7 @@ type AuditEntry = {
 };
 
 const text = (value: unknown) => value == null ? "" : String(value);
-const localDateTime = (value: string | null) => value ? new Date(value).toLocaleString() : "No expiry";
+const localDateTime = (value: string | null) => value ? formatDateTimeDmy(value) : "No expiry";
 
 export default function PlatformAdminExtensions({ userId, role }: { userId: string; role: string }) {
   const [permission, setPermission] = useState<PermissionPayload | null>(null);
@@ -431,7 +432,7 @@ export default function PlatformAdminExtensions({ userId, role }: { userId: stri
         <p>Search individual Athlete accounts. Grant or revoke the verified badge only after reviewing credible supporting records. Every decision requires a reason and is audited. Student-plan proof review is a separate workflow below.</p></div><BadgeCheck size={20}/></div>
       <div className="platform-admin-account-search"><label>Find Athlete<input value={athleteQuery} onChange={(event)=>setAthleteQuery(event.target.value)} placeholder="Athlete name, username or user ID prefix"/></label><button type="button" className="btn" disabled={busyKey==="athlete-search"} onClick={()=>void searchAthleteReviews()}><Search size={14}/> Search Athletes</button></div>
       {athleteReviews.map((row)=><article className="platform-admin-verification" key={row.user_id}>
-        <div className="platform-admin-verification-summary"><div><b>{row.full_name || "Athlete account"}</b><small>@{row.username || "username not set"} · Joined {new Date(row.created_at).toLocaleDateString()}</small><code>{row.user_id}</code></div>
+        <div className="platform-admin-verification-summary"><div><b>{row.full_name || "Athlete account"}</b><small>@{row.username || "username not set"} · Joined {formatDateDmy(row.created_at)}</small><code>{row.user_id}</code></div>
           <span className="platform-admin-count">{row.verified_athlete ? "Verified" : "Not verified"}</span></div>
         {canManageAthleteVerification ? <>
           <label>Evidence reviewed / decision reason<textarea rows={2} maxLength={500} value={athleteReasons[row.user_id] || ""} onChange={(event)=>setAthleteReasons((values)=>({...values,[row.user_id]:event.target.value}))} placeholder="Record the evidence source reviewed and reason (5–500 characters)."/></label>
@@ -448,7 +449,7 @@ export default function PlatformAdminExtensions({ userId, role }: { userId: stri
       <div className="platform-admin-panel-head"><div><span className="admin-section-label">Trust & safety</span><h4>Student Verification Queue</h4>
         <p>{pendingCount} pending Athlete proof review(s). Coach and Academy trust checks continue using their existing email and workspace verification gates.</p></div><span className="platform-admin-count">{pendingCount} pending</span></div>
       {verificationQueue.length ? verificationQueue.map((row)=><article className="platform-admin-verification" key={row.id}>
-        <div className="platform-admin-verification-summary"><div><b>{row.full_name || "Athlete account"}</b><small>@{row.username || "username not set"} · {row.document_type.replace(/_/g," ")} · {new Date(row.created_at).toLocaleDateString()}</small><code>{row.user_id}</code></div>
+        <div className="platform-admin-verification-summary"><div><b>{row.full_name || "Athlete account"}</b><small>@{row.username || "username not set"} · {row.document_type.replace(/_/g," ")} · {formatDateDmy(row.created_at)}</small><code>{row.user_id}</code></div>
           <button className="btn" type="button" onClick={()=>void openProof(row)} disabled={!row.file_path||busyKey==="proof:"+row.id}><ExternalLink size={13}/> {busyKey==="proof:"+row.id?"Opening…":"Open proof"}</button></div>
         <label>Decision reason<textarea rows={2} maxLength={500} value={reviewReasons[row.id] || ""} onChange={(event)=>setReviewReasons((values)=>({...values,[row.id]:event.target.value}))} placeholder="Record the evidence-based reason for this decision (5–500 characters)."/></label>
         <div className="inline-actions"><button className="btn primary" type="button" disabled={busyKey==="review:"+row.id} onClick={()=>void review(row,"approved")}>Approve</button><button className="btn danger" type="button" disabled={busyKey==="review:"+row.id} onClick={()=>void review(row,"rejected")}>Reject</button></div>
@@ -460,7 +461,7 @@ export default function PlatformAdminExtensions({ userId, role }: { userId: stri
         <p>Support tickets and feedback are visible to Support Admins. Status and priority changes are permission-gated and recorded by database audit triggers. Ticket content is not copied into audit metadata.</p></div><Shield size={20}/></div>
       <div className="platform-admin-count">{supportTickets.filter((row)=>["open","pending"].includes(row.status)).length} open / pending tickets</div>
       {supportTickets.map((row)=><article className="platform-admin-verification" key={row.id}>
-        <div className="platform-admin-verification-summary"><div><b>{row.subject}</b><small>{row.status} · {row.priority} · {new Date(row.created_at).toLocaleString()}</small><code>Account {row.user_id}</code></div>
+        <div className="platform-admin-verification-summary"><div><b>{row.subject}</b><small>{row.status} · {row.priority} · {formatDateTimeDmy(row.created_at)}</small><code>Account {row.user_id}</code></div>
           {row.assigned_to===userId ? <span className="platform-admin-count">Assigned to you</span> : canManageSupport ? <button type="button" className="btn" disabled={busyKey==="ticket:"+row.id} onClick={()=>void updateSupportTicket(row,{assigned_to:userId})}>Assign to me</button> : null}</div>
         {row.body && <p className="platform-admin-ticket-body">{row.body}</p>}
         {canManageSupport && <div className="platform-admin-assignment-form">
@@ -491,9 +492,9 @@ export default function PlatformAdminExtensions({ userId, role }: { userId: stri
       <div className="platform-admin-panel-head"><div><span className="admin-section-label">Finance operations</span><h4>Subscription & Payment Ledger</h4>
         <p>Read-only provider-backed records. This workspace cannot change plan entitlements, mark a payment successful, issue refunds or alter settlement state.</p></div><ShieldCheck size={20}/></div>
       <h4>Subscriptions ({subscriptions.length})</h4>
-      <div className="platform-admin-table-wrap"><table><thead><tr><th>Account</th><th>Plan</th><th>Provider</th><th>Status</th><th>Period end</th></tr></thead><tbody>{subscriptions.map((row)=><tr key={row.id}><td><code>{row.user_id}</code></td><td>{row.plan_id}</td><td>{row.provider || "—"}</td><td>{row.status}</td><td>{row.current_period_end ? new Date(row.current_period_end).toLocaleDateString() : "—"}</td></tr>)}</tbody></table></div>
+      <div className="platform-admin-table-wrap"><table><thead><tr><th>Account</th><th>Plan</th><th>Provider</th><th>Status</th><th>Period end</th></tr></thead><tbody>{subscriptions.map((row)=><tr key={row.id}><td><code>{row.user_id}</code></td><td>{row.plan_id}</td><td>{row.provider || "—"}</td><td>{row.status}</td><td>{row.current_period_end ? formatDateDmy(row.current_period_end) : "—"}</td></tr>)}</tbody></table></div>
       <h4>Payment events ({paymentEvents.length})</h4>
-      <div className="platform-admin-table-wrap"><table><thead><tr><th>Created</th><th>Account</th><th>Provider</th><th>Event</th><th>Amount</th><th>Status</th></tr></thead><tbody>{paymentEvents.map((row)=><tr key={row.id}><td>{new Date(row.created_at).toLocaleString()}</td><td><code>{row.user_id || "—"}</code></td><td>{row.provider}</td><td>{row.event_type}</td><td>{row.amount_minor==null?"—":String(row.currency || "INR")+" "+(row.amount_minor/100).toFixed(2)}</td><td>{row.status || "—"}</td></tr>)}</tbody></table></div>
+      <div className="platform-admin-table-wrap"><table><thead><tr><th>Created</th><th>Account</th><th>Provider</th><th>Event</th><th>Amount</th><th>Status</th></tr></thead><tbody>{paymentEvents.map((row)=><tr key={row.id}><td>{formatDateTimeDmy(row.created_at)}</td><td><code>{row.user_id || "—"}</code></td><td>{row.provider}</td><td>{row.event_type}</td><td>{row.amount_minor==null?"—":String(row.currency || "INR")+" "+(row.amount_minor/100).toFixed(2)}</td><td>{row.status || "—"}</td></tr>)}</tbody></table></div>
     </div>}
 
     {(canManageFlags || canManageAnnouncements) && <div className="platform-admin-panel">
@@ -515,7 +516,7 @@ export default function PlatformAdminExtensions({ userId, role }: { userId: stri
         <label>Message<textarea rows={3} maxLength={4000} value={announcementDraft.body} onChange={(event)=>setAnnouncementDraft(v=>({...v,body:event.target.value}))} placeholder="Write a clear platform announcement."/></label>
         <button className="btn primary" type="button" disabled={busyKey==="announcement"} onClick={()=>void publishAnnouncement()}>Publish announcement</button>
         {announcements.slice(0,8).map((item)=><article className="platform-admin-announcement" key={item.id}>
-          <div><b>{item.title}</b><small>{item.audience} · {item.published_at ? new Date(item.published_at).toLocaleString() : "Draft"}</small></div><p>{item.body}</p>
+          <div><b>{item.title}</b><small>{item.audience} · {item.published_at ? formatDateTimeDmy(item.published_at) : "Draft"}</small></div><p>{item.body}</p>
         </article>)}
       </div>}
     </div>}
@@ -527,7 +528,7 @@ export default function PlatformAdminExtensions({ userId, role }: { userId: stri
         <label>Permission scope<select value={assignmentScope} onChange={(event)=>setAssignmentScope(event.target.value)}><option value="support">Support Admin</option><option value="verification">Verification Reviewer</option><option value="finance">Finance Admin (read-only settlement)</option><option value="operations">Operations Admin</option><option value="full">Full Admin (all capabilities)</option></select></label>
         <label>Assignment reason<textarea rows={2} maxLength={500} value={assignmentReason} onChange={(event)=>setAssignmentReason(event.target.value)} placeholder="Document the permission-scope reason (5–500 characters)."/></label>
         <button className="btn primary" type="button" disabled={busyKey==="assignment"} onClick={()=>void changeAssignment()}>Save permission scope</button></div>
-      <div className="platform-admin-table-wrap"><table><thead><tr><th>Account</th><th>Base role</th><th>Scope</th><th>Updated</th></tr></thead><tbody>{assignments.map((row)=><tr key={row.admin_user_id}><td>{row.full_name || row.username || row.admin_user_id}</td><td>{row.base_role}</td><td>{row.permission_role || "Full Admin"}</td><td>{new Date(row.updated_at).toLocaleString()}</td></tr>)}</tbody></table></div>
+      <div className="platform-admin-table-wrap"><table><thead><tr><th>Account</th><th>Base role</th><th>Scope</th><th>Updated</th></tr></thead><tbody>{assignments.map((row)=><tr key={row.admin_user_id}><td>{row.full_name || row.username || row.admin_user_id}</td><td>{row.base_role}</td><td>{row.permission_role || "Full Admin"}</td><td>{formatDateTimeDmy(row.updated_at)}</td></tr>)}</tbody></table></div>
     </div>}
 
     {canManageAccounts && <div className="platform-admin-panel">
@@ -548,12 +549,12 @@ export default function PlatformAdminExtensions({ userId, role }: { userId: stri
         <label>Expiry {accessStatus==="restricted"?"(required)": "(optional)"}<input type="datetime-local" value={accessExpiry} onChange={(event)=>setAccessExpiry(event.target.value)} disabled={accessStatus==="active"}/></label>
         <label className="full">Reason<textarea rows={2} maxLength={500} value={accessReason} onChange={(event)=>setAccessReason(event.target.value)} placeholder="Document the policy or security reason (5–500 characters)."/></label>
         <button type="button" className="btn danger" disabled={busyKey==="access"} onClick={()=>void applyAccountAccess()}>{accessStatus==="active"?"Restore account":"Apply access control"}</button></div></div>}
-      {accessRows.length>0&&<div className="platform-admin-table-wrap"><table><thead><tr><th>Account</th><th>Status</th><th>Reason</th><th>Expiry</th><th>Updated</th></tr></thead><tbody>{accessRows.map((row)=><tr key={row.user_id}><td>{row.full_name || row.username || row.user_id}</td><td>{row.status}</td><td>{row.reason}</td><td>{localDateTime(row.expires_at)}</td><td>{new Date(row.updated_at).toLocaleString()}</td></tr>)}</tbody></table></div>}
+      {accessRows.length>0&&<div className="platform-admin-table-wrap"><table><thead><tr><th>Account</th><th>Status</th><th>Reason</th><th>Expiry</th><th>Updated</th></tr></thead><tbody>{accessRows.map((row)=><tr key={row.user_id}><td>{row.full_name || row.username || row.user_id}</td><td>{row.status}</td><td>{row.reason}</td><td>{localDateTime(row.expires_at)}</td><td>{formatDateTimeDmy(row.updated_at)}</td></tr>)}</tbody></table></div>}
     </div>}
 
     {canReadAudit && <div className="platform-admin-panel">
       <div className="platform-admin-panel-head"><div><span className="admin-section-label">Governance history</span><h4>Administrative Audit Trail</h4><p>Role, verification and account-access changes are recorded with actor, target, reason and timestamp.</p></div><Clock3 size={20}/></div>
-      <div className="platform-admin-table-wrap"><table><thead><tr><th>Time</th><th>Actor</th><th>Target</th><th>Action</th><th>Reason</th></tr></thead><tbody>{audit.map((row)=><tr key={row.id}><td>{new Date(row.created_at).toLocaleString()}</td><td><code>{text(row.actor_user_id).slice(0,8)||"—"}</code></td><td><code>{text(row.target_user_id).slice(0,8)||"—"}</code></td><td>{row.action}</td><td>{row.reason || "—"}</td></tr>)}</tbody></table></div>
+      <div className="platform-admin-table-wrap"><table><thead><tr><th>Time</th><th>Actor</th><th>Target</th><th>Action</th><th>Reason</th></tr></thead><tbody>{audit.map((row)=><tr key={row.id}><td>{formatDateTimeDmy(row.created_at)}</td><td><code>{text(row.actor_user_id).slice(0,8)||"—"}</code></td><td><code>{text(row.target_user_id).slice(0,8)||"—"}</code></td><td>{row.action}</td><td>{row.reason || "—"}</td></tr>)}</tbody></table></div>
     </div>}
     {role==="super_admin"&&<p className="platform-admin-guardrail">Payment activation, refunds and subscription settlement remain provider/webhook-controlled. This panel does not allow administrators to mark a payment successful manually. Coach and Academy verification states are derived from the existing confirmed-email and verified-workspace checks.</p>}
   </section>;

@@ -1,3 +1,4 @@
+import { formatDateDmy } from "../lib/format-date.mjs";
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -185,7 +186,7 @@ export default function PlansScreen() {
     {subscriptions.map((subscription) => {
       const providerManaged = ['stripe', 'razorpay'].includes(String(subscription.provider || ''));
       const periodEnd = subscription.current_period_end
-        ? new Date(subscription.current_period_end).toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'})
+        ? formatDateDmy(subscription.current_period_end)
         : 'Not available';
       return <View key={subscription.id} style={s.note}>
         <Text style={s.noteTitle}>{PLAN_NAMES[subscription.plan_id as PlanId] || subscription.plan_id} SUBSCRIPTION</Text>
@@ -282,7 +283,7 @@ export default function PlansScreen() {
           </Pressable>
         </View>;
       })}
-      {subscriptions.length > 1 ? <View style={s.subscriptionList}><Text style={s.sectionKicker}>ACTIVE SUBSCRIPTIONS</Text>{subscriptions.map((sub) => <Text key={sub.plan_id} style={s.subscriptionItem}>• {String(sub.plan_id).toUpperCase()} — {sub.status}{sub.current_period_end ? ' · renews ' + String(sub.current_period_end).slice(0,10) : ''}</Text>)}</View> : null}
+      {subscriptions.length > 1 ? <View style={s.subscriptionList}><Text style={s.sectionKicker}>ACTIVE SUBSCRIPTIONS</Text>{subscriptions.map((sub) => <Text key={sub.plan_id} style={s.subscriptionItem}>• {String(sub.plan_id).toUpperCase()} — {sub.status}{sub.current_period_end ? ' · renews ' + formatDateDmy(sub.current_period_end) : ''}</Text>)}</View> : null}
     </View>
 
     <View style={s.accountGuide}>
