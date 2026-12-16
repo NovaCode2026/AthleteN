@@ -234,3 +234,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f tests/sql/platform-admin-control-centre-assertions.sql
+
+      - name: Create isolated group-member email privacy database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h 127.0.0.1 -U postgres athleten_group_member_email_privacy_test
+      - name: Create messaging fixture and apply email privacy hardening
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d athleten_group_member_email_privacy_test -v ON_ERROR_STOP=1 -f tests/sql/group-member-email-privacy-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d athleten_group_member_email_privacy_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261216123000_harden_group_member_email_lookup.sql
+      - name: Verify unauthorized callers cannot enumerate account email state
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d athleten_group_member_email_privacy_test -v ON_ERROR_STOP=1 -f tests/sql/group-member-email-privacy-assertions.sql
