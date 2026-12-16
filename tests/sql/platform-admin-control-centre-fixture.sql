@@ -94,26 +94,20 @@ CREATE TABLE public.athlete_record_verifications (
   reviewed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE TABLE public.taekwondo_belt_history (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  athlete_user_id uuid NOT NULL,
-  coach_user_id uuid,
-  academy_id uuid,
-  previous_belt text,
-  new_belt text NOT NULL,
-  approved_at timestamptz,
-  notes text
-);
-CREATE TABLE public.taekwondo_weight_category_decisions (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  athlete_user_id uuid NOT NULL,
-  coach_user_id uuid,
-  academy_id uuid,
-  athlete_weight_kg numeric,
-  category text NOT NULL,
-  decided_at timestamptz NOT NULL DEFAULT now(),
-  notes text
-);
+ALTER TABLE public.taekwondo_belt_history
+  ADD COLUMN IF NOT EXISTS coach_user_id uuid,
+  ADD COLUMN IF NOT EXISTS academy_id uuid,
+  ADD COLUMN IF NOT EXISTS previous_belt text,
+  ADD COLUMN IF NOT EXISTS new_belt text,
+  ADD COLUMN IF NOT EXISTS approved_at timestamptz,
+  ADD COLUMN IF NOT EXISTS notes text;
+ALTER TABLE public.taekwondo_weight_category_decisions
+  ADD COLUMN IF NOT EXISTS coach_user_id uuid,
+  ADD COLUMN IF NOT EXISTS academy_id uuid,
+  ADD COLUMN IF NOT EXISTS athlete_weight_kg numeric,
+  ADD COLUMN IF NOT EXISTS category text,
+  ADD COLUMN IF NOT EXISTS decided_at timestamptz DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS notes text;
 CREATE TABLE public.announcements (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   title text NOT NULL,
