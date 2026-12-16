@@ -244,7 +244,7 @@ test("age-verification guardian approval remains separate and generic admin data
 
 test("scoped administrators cannot use uncovered legacy table or RPC gates", () => {
   assert.match(scopeHardening, /create or replace function private\.platform_admin_resource_allowed/i);
-  assert.match(scopeHardening, /when 'finance_accounts' then[\s\S]*?billing\.read/);
+  assert.match(scopeHardening, /when 'finance_accounts','finance_transactions' then[\s\S]*?billing\.read/);
   assert.match(scopeHardening, /when 'support_ticket_messages' then[\s\S]*?support\.manage/);
   assert.match(scopeHardening, /when 'athlete_record_verifications' then[\s\S]*?verification\.read/);
   assert.match(scopeHardening, /create policy platform_admin_scope_select[\s\S]*?as restrictive/i);
@@ -253,6 +253,7 @@ test("scoped administrators cannot use uncovered legacy table or RPC gates", () 
     "'athlete_record_verifications'",
     "'connection_codes'",
     "'finance_accounts'",
+    "'finance_transactions'",
     "'support_ticket_messages'",
     "'user_navigation_preferences'",
   ]) {
@@ -264,6 +265,7 @@ test("scoped administrators cannot use uncovered legacy table or RPC gates", () 
     "'account.manage'",
     "'announcements.manage'",
     "'verification.review'",
+    "'verification.read'",
   ]) {
     assert.ok(scopeHardening.includes(permission), `missing scoped RPC permission ${permission}`);
   }
