@@ -249,3 +249,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d athleten_group_member_email_privacy_test -v ON_ERROR_STOP=1 -f tests/sql/group-member-email-privacy-assertions.sql
+
+      - name: Create isolated direct-message email privacy database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h 127.0.0.1 -U postgres athleten_direct_message_email_privacy_test
+      - name: Create direct-message fixture and apply email privacy hardening
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d athleten_direct_message_email_privacy_test -v ON_ERROR_STOP=1 -f tests/sql/direct-message-email-privacy-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d athleten_direct_message_email_privacy_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261216130000_revoke_email_direct_message_lookup.sql
+      - name: Verify email-based direct messaging is unavailable to client roles
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d athleten_direct_message_email_privacy_test -v ON_ERROR_STOP=1 -f tests/sql/direct-message-email-privacy-assertions.sql
