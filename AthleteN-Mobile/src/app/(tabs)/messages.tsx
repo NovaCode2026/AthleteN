@@ -1,5 +1,5 @@
-import { formatDateDmy, formatDateTimeDmy } from "../../lib/format-date.mjs";
 // @ts-nocheck
+import { formatDateDmy, formatDateTimeDmy } from "../../lib/format-date.mjs";
 function isMissingGroupSettingsSchema(error:any){const message=String(error?.message||'').toLowerCase();return error?.code==='42703'||error?.code==='PGRST204'||/column .* does not exist|schema cache.*group_|could not find the .*group_.* column/.test(message)}
 function makeClientMessageId(){return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,ch=>{const r=Math.random()*16|0;return (ch==='x'?r:(r&0x3|0x8)).toString(16)})}
 function getReceiptStatus(rows:any[],isGroup:boolean){

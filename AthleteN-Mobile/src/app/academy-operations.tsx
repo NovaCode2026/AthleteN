@@ -1,5 +1,5 @@
-import { formatDateDmy, formatDateTimeDmy } from "../lib/format-date.mjs";
 // @ts-nocheck
+import { formatDateDmy, formatDateTimeDmy } from "../lib/format-date.mjs";
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';

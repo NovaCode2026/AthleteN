@@ -1,5 +1,5 @@
-import { formatDateDmy } from "../lib/format-date.mjs";
 // @ts-nocheck
+import { formatDateDmy } from "../lib/format-date.mjs";
 import { useNavigationScrollToTop } from '@/components/mobile-ui';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';

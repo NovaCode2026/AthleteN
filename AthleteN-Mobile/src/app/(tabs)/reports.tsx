@@ -1,5 +1,5 @@
-import { formatDateTimeDmy } from "../../lib/format-date.mjs";
 // @ts-nocheck
+import { formatDateTimeDmy } from "../../lib/format-date.mjs";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
