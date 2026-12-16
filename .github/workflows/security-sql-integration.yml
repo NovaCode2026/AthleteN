@@ -13,6 +13,7 @@ on:
       - "supabase/migrations/*_tournament_scan_single_flight_locks.sql"
       - "supabase/migrations/*_parent_approval_email_send_rate_limit.sql"
       - "supabase/migrations/*_platform_admin_control_centre.sql"
+      - "supabase/migrations/*_harden_scoped_platform_admin_boundaries.sql"
       - "supabase/migrations/20261130101500_harden_academy_tournament_read_membership.sql"
       - "supabase/migrations/20261130102000_revoke_anonymous_public_table_mutation.sql"
       - "tests/platform-admin-control-centre.test.mjs"
@@ -36,6 +37,7 @@ on:
       - "supabase/migrations/*_tournament_scan_single_flight_locks.sql"
       - "supabase/migrations/*_parent_approval_email_send_rate_limit.sql"
       - "supabase/migrations/*_platform_admin_control_centre.sql"
+      - "supabase/migrations/*_harden_scoped_platform_admin_boundaries.sql"
       - "tests/platform-admin-control-centre.test.mjs"
       - "tests/sql/platform-admin-control-centre-*.sql"
       - "tests/sql/**"
@@ -224,6 +226,10 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f tests/sql/platform-admin-control-centre-fixture.sql
           psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_platform_admin_control_centre.sql' -print -quit)
+      - name: Apply candidate scoped-admin boundary hardening
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_harden_scoped_platform_admin_boundaries.sql' -print -quit)
       - name: Verify scoped admin access, Student proof reviews, payment safety and account restrictions
         env:
           PGPASSWORD: postgres
