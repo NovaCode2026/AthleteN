@@ -165,6 +165,9 @@ BEGIN
   IF NOT public.is_age_approved('00000000-0000-0000-0000-000000000006') THEN
     RAISE EXCEPTION 'Verification Admin with verification.read must inspect the Athlete age-approval state';
   END IF;
+  IF NOT public.can_view_athlete('00000000-0000-0000-0000-000000000006') THEN
+    RAISE EXCEPTION 'Verification Admin with verification.read must use the athlete access helper';
+  END IF;
 
   IF NOT private.platform_admin_has_permission('verification.athlete.manage') THEN
     RAISE EXCEPTION 'Verification Admin is missing Athlete verification management permission';
@@ -557,6 +560,9 @@ BEGIN
   END IF;
   IF public.is_age_approved('00000000-0000-0000-0000-000000000006') THEN
     RAISE EXCEPTION 'Finance scope unexpectedly read another user age-approval state';
+  END IF;
+  IF public.can_view_athlete('00000000-0000-0000-0000-000000000006') THEN
+    RAISE EXCEPTION 'Finance scope unexpectedly used the athlete access helper';
   END IF;
   SELECT count(*) INTO v_transactions FROM public.finance_transactions;
   IF v_transactions <> 1 THEN RAISE EXCEPTION 'Finance scope should read finance transactions'; END IF;

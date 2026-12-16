@@ -34,6 +34,23 @@ AS $function$
   )
 $function$;
 
+-- Keep the production helper's platform-admin authorization gate so the
+-- candidate migration proves scoped roles are permission-checked for direct
+-- SECURITY DEFINER calls as well as RLS policy evaluation.
+CREATE OR REPLACE FUNCTION public.can_view_athlete(target_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT auth.uid() IS NOT NULL
+    AND (
+      public.is_platform_admin()
+      OR target_user_id=(SELECT auth.uid())
+    );
+$function$;
+
 CREATE OR REPLACE FUNCTION public.is_age_approved(p_user_id uuid)
 RETURNS boolean
 LANGUAGE sql

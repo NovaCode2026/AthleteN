@@ -271,4 +271,5 @@ test("scoped administrators cannot use uncovered legacy table or RPC gates", () 
   }
   assert.match(scopeHardening, /Expected exactly one reviewed authorization gate/);
   assert.match(scopeHardening, /Expected authorization function .* is missing/);
+  assert.match(scopeHardening, /public\.can_view_athlete\(uuid\).*verification\.read/);
 });

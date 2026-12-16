@@ -206,6 +206,7 @@ begin
       ('public.evaluate_athlete_badges(uuid)', 'not public.is_platform_admin()', 'not private.platform_admin_has_permission(''verification.athlete.manage'')'),
       ('public.close_support_ticket(uuid,text)', 'private.is_platform_admin()', 'private.platform_admin_has_permission(''support.manage'')'),
       ('public.find_user_by_account_code(text)', 'public.is_platform_admin()', 'private.platform_admin_has_permission(''account.manage'')'),
+      ('public.can_view_athlete(uuid)', 'public.is_platform_admin()', 'private.platform_admin_has_permission(''verification.read'')'),
       ('public.is_age_approved(uuid)', 'private.is_platform_admin()', 'private.platform_admin_has_permission(''verification.read'')'),
       ('public.publish_announcement(text,text)', 'private.is_platform_admin()', 'private.platform_admin_has_permission(''announcements.manage'')'),
       ('public.review_record_verification(uuid,text,text)', 'private.is_platform_admin()', 'private.platform_admin_has_permission(''verification.review'')'),
