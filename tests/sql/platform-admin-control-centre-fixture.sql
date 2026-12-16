@@ -71,16 +71,6 @@ CREATE TABLE public.support_ticket_messages (
   internal boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE TABLE public.finance_accounts (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_user_id uuid,
-  academy_id uuid,
-  owner_type text NOT NULL,
-  name text NOT NULL,
-  currency text NOT NULL DEFAULT 'INR',
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
 CREATE TABLE public.connection_codes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text NOT NULL,
