@@ -575,13 +575,19 @@ RESET ROLE;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',true);
 SET LOCAL ROLE authenticated;
 DO $test$
-DECLARE v_challenges integer; v_finance integer; v_messages integer;
+DECLARE v_challenges integer; v_finance integer; v_messages integer; v_deleted integer;
 BEGIN
   SELECT count(*) INTO v_challenges FROM public.athlete_challenges;
   SELECT count(*) INTO v_finance FROM public.finance_accounts;
   SELECT count(*) INTO v_messages FROM public.support_ticket_messages;
   IF v_challenges <> 1 THEN RAISE EXCEPTION 'Scoped Operations Admin should retain only its own challenge row'; END IF;
   IF v_finance <> 0 OR v_messages <> 0 THEN RAISE EXCEPTION 'Operations scope crossed a finance or support row boundary'; END IF;
+  DELETE FROM public.athlete_challenges WHERE user_id='00000000-0000-0000-0000-000000000006';
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  IF v_deleted <> 0 THEN RAISE EXCEPTION 'Operations Admin deleted another athlete challenge'; END IF;
+  DELETE FROM public.athlete_challenges WHERE user_id=(SELECT auth.uid());
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  IF v_deleted <> 1 THEN RAISE EXCEPTION 'Operations Admin could not delete its own challenge'; END IF;
   IF private.platform_admin_resource_allowed('support_ticket_messages','select')
      OR private.platform_admin_resource_allowed('finance_accounts','select')
      OR private.platform_admin_resource_allowed('athlete_record_verifications','select') THEN

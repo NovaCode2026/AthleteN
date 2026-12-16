@@ -248,6 +248,7 @@ test("scoped administrators cannot use uncovered legacy table or RPC gates", () 
   assert.match(scopeHardening, /when 'support_ticket_messages' then[\s\S]*?support\.manage/);
   assert.match(scopeHardening, /when 'athlete_record_verifications' then[\s\S]*?verification\.read/);
   assert.match(scopeHardening, /create policy platform_admin_scope_select[\s\S]*?as restrictive/i);
+  assert.match(scopeHardening, /v_self_delete := ' or user_id=\(select auth\.uid\(\)\)'/i);
   for (const table of [
     "'athlete_record_verifications'",
     "'connection_codes'",

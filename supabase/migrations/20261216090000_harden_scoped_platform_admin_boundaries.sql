@@ -98,6 +98,7 @@ begin
         v_self_select := ' or user_id=(select auth.uid())';
         v_self_insert := ' or user_id=(select auth.uid())';
         v_self_update := ' or user_id=(select auth.uid())';
+        v_self_delete := ' or user_id=(select auth.uid())';
       elsif t='connection_codes' then
         v_self_select := ' or owner_user_id=(select auth.uid())';
         v_self_insert := ' or owner_user_id=(select auth.uid())';
