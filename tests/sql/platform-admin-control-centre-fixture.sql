@@ -530,8 +530,8 @@ VALUES ('00000000-0000-0000-0000-000000000006','open','Athlete help request');
 INSERT INTO public.support_ticket_messages(ticket_id,sender_id,body)
 SELECT id,'00000000-0000-0000-0000-000000000006','Help request details'
 FROM public.support_tickets WHERE user_id='00000000-0000-0000-0000-000000000006' LIMIT 1;
-INSERT INTO public.finance_accounts(owner_user_id,owner_type,name)
-VALUES ('00000000-0000-0000-0000-000000000006','coach','Test finance account');
+INSERT INTO public.finance_accounts(owner_user_id,owner_type,name,currency)
+VALUES ('00000000-0000-0000-0000-000000000006','coach','Test finance account','INR');
 INSERT INTO public.athlete_challenges(user_id,title,target_value,current_value,unit)
 VALUES ('00000000-0000-0000-0000-000000000006','Athlete challenge',10,1,'sessions'),
        ('00000000-0000-0000-0000-000000000004','Operations admin challenge',10,1,'sessions');
