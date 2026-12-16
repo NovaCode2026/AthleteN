@@ -170,7 +170,7 @@ export default function TaekwondoScreen() {
                 <Text style={{color:c.text,fontSize:13,fontWeight:'900',flex:1}}>{x.poomsae_name}</Text>
                 <Text style={{color:c.accentBright,fontSize:10,fontWeight:'900'}}>{x.result ? String(x.result).toUpperCase() : 'RECORDED'}</Text>
               </View>
-              <Text style={{color:c.muted,fontSize:10}}>{x.event_name} · {x.event_date || 'Date not set'} · {x.category || 'Category not set'}</Text>
+              <Text style={{color:c.muted,fontSize:10}}>{x.event_name} · {formatDateDmy(x.event_date)} · {x.category || 'Category not set'}</Text>
               <Text style={{color:c.muted,fontSize:10}}>Score: {x.score ?? '—'} / 10 · {x.placing ? 'Place ' + x.placing : 'Placing not recorded'}</Text>
               {x.notes ? <Text style={{color:c.muted,fontSize:10}}>{x.notes}</Text> : null}
             </Card>) : <Empty text="No official Poomsae results yet. Record a result after an event." />}
@@ -190,7 +190,7 @@ export default function TaekwondoScreen() {
                 <Text style={{color:c.text,fontSize:13,fontWeight:'900',flex:1}}>{x.opponent_name || 'Opponent not set'}</Text>
                 <Text style={{color:x.result==='win'?c.success:x.result==='loss'?c.danger:c.warning,fontWeight:'900',fontSize:9}}>{String(x.result||'PENDING').toUpperCase()}</Text>
               </View>
-              <Text style={{color:c.muted,fontSize:10}}>{x.event_name || 'Event'} · {x.event_date || 'Date not set'}{x.athlete_score != null ? ' · ' + x.athlete_score + '–' + x.opponent_score : ''}</Text>
+              <Text style={{color:c.muted,fontSize:10}}>{x.event_name || 'Event'} · {formatDateDmy(x.event_date)}{x.athlete_score != null ? ' · ' + x.athlete_score + '–' + x.opponent_score : ''}</Text>
               {x.round_name ? <Text style={{color:c.muted,fontSize:10}}>Round: {x.round_name}</Text> : null}
             </Card>) : <Empty text="No Kyorugi bouts recorded yet." />}
           </Section>

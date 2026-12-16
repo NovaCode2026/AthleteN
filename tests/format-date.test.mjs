@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatDateDmy, formatDateTimeDmy } from "../src/utils/format-date.mjs";
+import { formatDateDmy, formatDateTimeDmy, formatDmyDateInput, parseDmyDateInput } from "../src/utils/format-date.mjs";
 import {
   formatDateDmy as formatMobileDateDmy,
   formatDateTimeDmy as formatMobileDateTimeDmy,
@@ -22,3 +22,12 @@ for (const [name, formatDate, formatDateTime] of [
     assert.equal(formatDateTime("2025-12-31T20:00:00.000Z"), "01-01-2026 01:30");
   });
 }
+
+test("web date input auto-formats DMY and returns only valid canonical dates", () => {
+  assert.equal(formatDmyDateInput("29022024"), "29-02-2024");
+  assert.equal(formatDmyDateInput("2902"), "29-02");
+  assert.equal(parseDmyDateInput("29-02-2024"), "2024-02-29");
+  assert.equal(parseDmyDateInput("29-02-2023"), null);
+  assert.equal(parseDmyDateInput("31-04-2026"), null);
+  assert.equal(parseDmyDateInput("2026-04-30"), null);
+});

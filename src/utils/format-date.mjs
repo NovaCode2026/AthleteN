@@ -15,6 +15,21 @@ function dateOnlyParts(value) {
     : null;
 }
 
+export function parseDmyDateInput(value) {
+  if (typeof value !== "string") return null;
+  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(value);
+  if (!match) return null;
+  const parts = dateOnlyParts(`${match[3]}-${match[2]}-${match[1]}`);
+  return parts ? `${parts.year}-${parts.month}-${parts.day}` : null;
+}
+
+export function formatDmyDateInput(value) {
+  const digits = String(value || "").replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}-${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+}
+
 function partsFor(value) {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return null;

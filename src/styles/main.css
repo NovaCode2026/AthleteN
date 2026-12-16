@@ -1176,3 +1176,5 @@ tbody tr:hover { background:rgba(75,137,220,.055); }
  .sidebar nav button{min-width:58px;padding:5px 6px;font-size:9px}
  .sidebar nav button svg{width:17px;height:17px}
 }
+
+.athleten-date-row{position:relative;display:flex;align-items:center;gap:8px}.athleten-date-row>input:first-child{flex:1;min-width:0}.athleten-date-picker-button{flex:none;border:1px solid var(--border,#334155);border-radius:10px;background:var(--surface,#111b2a);color:inherit;padding:9px 12px;cursor:pointer}.athleten-date-picker-button:disabled{opacity:.55;cursor:not-allowed}.athleten-date-picker-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;right:8px;top:50%;pointer-events:none}.athleten-date-error{color:#ff8a98;font-size:.8rem}

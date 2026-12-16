@@ -1,5 +1,6 @@
 import { useCallback,useEffect,useState } from "react";
 import { formatDateDmy } from "../../utils/format-date.mjs";
+import DateField from "../DateField";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../hooks/useAuth";
 
@@ -85,10 +86,10 @@ export default function AwayModePage({setToast}:{setToast:Toast}) {
  return <><div className="page-head"><div><p className="eyebrow">AthleteN · Athlete workspace</p><h2>Away Mode</h2><p className="messaging-help">A private competition travel planner for the athlete. No live location tracking or shared lodging details.</p></div><div className="inline-actions"><button className="btn" onClick={()=>void load()} disabled={loading}>Refresh</button></div></div>
   <section className="card panel"><h3>Create a travel plan</h3><div className="form-grid">
    <label className="field"><span>Event / competition</span><input value={eventName} maxLength={120} onChange={e=>setEventName(e.target.value)} placeholder="Competition name"/></label>
-   <label className="field"><span>Event date</span><input type="date" value={eventDate} onChange={e=>setEventDate(e.target.value)}/></label>
+   <DateField label="Event date" value={eventDate} onChange={setEventDate} />
    <label className="field"><span>Venue</span><input value={venue} maxLength={180} onChange={e=>setVenue(e.target.value)} placeholder="Public venue name"/></label>
-   <label className="field"><span>Departure date</span><input type="date" value={departureDate} onChange={e=>setDepartureDate(e.target.value)}/></label>
-   <label className="field"><span>Return date</span><input type="date" value={returnDate} onChange={e=>setReturnDate(e.target.value)}/></label>
+   <DateField label="Departure date" value={departureDate} onChange={setDepartureDate} />
+   <DateField label="Return date" value={returnDate} onChange={setReturnDate} minDate={departureDate||undefined} />
    <label className="field"><span>Private notes (non-sensitive only)</span><textarea value={notes} maxLength={1200} rows={3} onChange={e=>setNotes(e.target.value)} placeholder="Reminders that do not include room numbers or identity-document numbers."/></label>
   </div><p className="messaging-help">Travel plans are private to your account. Do not store room numbers, passwords, identity-document numbers or other highly sensitive details.</p><button className="btn primary" disabled={busy} onClick={()=>void createPlan()}>{busy?"Saving…":"Create travel plan"}</button></section>
   <div className="page-head"><div><h2>Your travel plans</h2></div></div>
