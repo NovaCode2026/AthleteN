@@ -36,6 +36,11 @@ test("training streaks and quest periods use India calendar helpers", async () =
   assert.match(quests, /getIndiaDateIso\(date\)/);
   assert.match(quests, /getIndiaIsoWeek\(date\)/);
   assert.match(quests, /getIndiaYearMonth\(date\)/);
+  const home = await readFile(new URL("../src/app/home.tsx", import.meta.url), "utf8");
+  const widget = await readFile(new URL("../src/widgets/widget-task-handler.tsx", import.meta.url), "utf8");
+  assert.match(home, /addDaysToDateIso\(today,\s*-i\)/);
+  assert.match(widget, /getIndiaDateIso\(now\)/);
+  assert.match(widget, /addDaysToDateIso\(today, -6\)/);
 });
 
 test("away planning accepts DMY date input and renders DMY event and travel dates", async () => {
