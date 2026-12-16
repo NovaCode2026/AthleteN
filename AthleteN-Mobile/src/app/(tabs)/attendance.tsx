@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { formatDateDmy } from '@/lib/format-date.mjs';
+import { formatDateDmy, getIndiaDateIso } from '@/lib/format-date.mjs';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Screen, Header, Section, Card, c } from '@/components/mobile-ui';
 import { useAuth } from '@/context/AuthContext';
@@ -64,7 +64,7 @@ export default function AttendanceScreen() {
           .from('training_group_sessions')
           .select('id,group_id,session_date,start_time,title,status')
           .in('group_id', groupIds)
-          .lte('session_date', new Date().toISOString().slice(0, 10))
+          .lte('session_date', getIndiaDateIso())
           .neq('status', 'cancelled')
           .order('session_date', { ascending: false })
           .limit(200),

@@ -1,9 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatDateDmy, formatDateTimeDmy, formatDmyDateInput, parseDmyDateInput } from "../src/utils/format-date.mjs";
+import { addDaysToDateIso, formatDateDmy, formatDateTimeDmy, formatDmyDateInput, getIndiaDateIso, getIndiaIsoWeek, getIndiaYearMonth, parseDmyDateInput } from "../src/utils/format-date.mjs";
 import {
+  addDaysToDateIso as addMobileDaysToDateIso,
   formatDateDmy as formatMobileDateDmy,
   formatDateTimeDmy as formatMobileDateTimeDmy,
+  getIndiaDateIso as getMobileIndiaDateIso,
+  getIndiaIsoWeek as getMobileIndiaIsoWeek,
+  getIndiaYearMonth as getMobileIndiaYearMonth,
 } from "../AthleteN-Mobile/src/lib/format-date.mjs";
 
 for (const [name, formatDate, formatDateTime] of [
@@ -20,6 +24,24 @@ for (const [name, formatDate, formatDateTime] of [
     assert.equal(formatDate("2026-01-01"), "01-01-2026");
     assert.equal(formatDate("2025-12-31T20:00:00.000Z"), "01-01-2026");
     assert.equal(formatDateTime("2025-12-31T20:00:00.000Z"), "01-01-2026 01:30");
+  });
+}
+
+for (const [name, today, addDays, isoWeek, yearMonth] of [
+  ["web", getIndiaDateIso, addDaysToDateIso, getIndiaIsoWeek, getIndiaYearMonth],
+  ["Android", getMobileIndiaDateIso, addMobileDaysToDateIso, getMobileIndiaIsoWeek, getMobileIndiaYearMonth],
+]) {
+  test(`${name} date-only helpers use India calendar dates across UTC midnight`, () => {
+    assert.equal(today(new Date("2026-12-15T20:00:00.000Z")), "2026-12-16");
+    assert.equal(today(new Date("2026-12-16T18:29:59.000Z")), "2026-12-16");
+    assert.equal(today(new Date("2026-12-16T18:30:00.000Z")), "2026-12-17");
+    assert.equal(addDays("2024-02-28", 1), "2024-02-29");
+    assert.equal(addDays("2024-03-01", -1), "2024-02-29");
+    assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+    assert.equal(addDays("not-a-date", 1), null);
+    assert.equal(yearMonth("2026-03-31T20:00:00.000Z"), "2026-04");
+    assert.equal(isoWeek("2026-12-15T20:00:00.000Z"), "2026-W51");
+    assert.equal(isoWeek("2021-01-03T20:00:00.000Z"), "2021-W01");
   });
 }
 

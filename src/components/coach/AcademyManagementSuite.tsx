@@ -1,4 +1,4 @@
-import { formatDateTimeDmy } from "../../utils/format-date.mjs";
+import { formatDateTimeDmy, getIndiaDateIso } from "../../utils/format-date.mjs";
 import DateField from "../DateField";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
@@ -36,7 +36,7 @@ export default function AcademyManagementSuite({profile,setToast}:Props){
   const [prefs,setPrefs]=useState<any>({announcements:true,fees:true,transfers:true,seat_updates:true,reports:true,staff_updates:true});
   const [audit,setAudit]=useState<any[]>([]);
   const [fee,setFee]=useState<any>({athlete:"",title:"Monthly training fee",amount:"",due:"",description:""});
-  const [coachRecord,setCoachRecord]=useState<any>({date:new Date().toISOString().slice(0,10),status:"present",weekday:"1",start:"16:00",end:"19:00",availability:"available"});
+  const [coachRecord,setCoachRecord]=useState<any>({date:getIndiaDateIso(),status:"present",weekday:"1",start:"16:00",end:"19:00",availability:"available"});
   const [transfer,setTransfer]=useState<any>({target:"",reason:""});
   const [announcement,setAnnouncement]=useState<any>({title:"",body:"",audience:"all"});
   const [guardian,setGuardian]=useState<any>({athlete:"",user:"",relationship:"parent",scopes:["announcements","calendar"]});
@@ -157,7 +157,7 @@ export default function AcademyManagementSuite({profile,setToast}:Props){
       if(log.error)throw log.error;
       const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
       const url=URL.createObjectURL(blob);
-      const a=document.createElement("a");a.href=url;a.download="athleten-"+reportType+"-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(url);
+      const a=document.createElement("a");a.href=url;a.download="athleten-"+reportType+"-"+getIndiaDateIso()+".csv";a.click();URL.revokeObjectURL(url);
       setToast({type:"success",message:"CSV export created and logged."});await load();
     }catch(e){setToast({type:"error",message:e instanceof Error?e.message:"CSV export failed."})}
     finally{setBusy(false)}

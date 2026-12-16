@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { formatDateDmy } from '@/lib/format-date.mjs';
+import { addDaysToDateIso, formatDateDmy, getIndiaDateIso } from '@/lib/format-date.mjs';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,8 +27,8 @@ export default function HomeScreen(){
   else if(['academy_admin','academy'].includes(String(profile.role)))router.replace('/academy');
  },[session?.user.id,profile?.role,router]);
  const load=useCallback(async()=>{
-  if(!session)return; const uid=session.user.id; const now=new Date(); const days:string[]=[];
-  for(let i=13;i>=0;i--){const d=new Date(now);d.setDate(now.getDate()-i);days.push([d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'))}const historyStart=new Date(now);historyStart.setDate(historyStart.getDate()-365);const historyKey=[historyStart.getFullYear(),String(historyStart.getMonth()+1).padStart(2,'0'),String(historyStart.getDate()).padStart(2,'0')].join('-');
+  if(!session)return; const uid=session.user.id; const now=new Date(); const today=getIndiaDateIso(now); const days:string[]=[];
+  for(let i=13;i>=0;i--){days.push(addDaysToDateIso(today,-i)||today)}const historyKey=addDaysToDateIso(today,-365)||today;
   const [t,w,m,e,n,q]=await Promise.all([
    supabase.from('training_sessions').select('minutes,session_date').eq('user_id',uid).gte('session_date',historyKey).order('session_date',{ascending:false}).limit(1000),
    supabase.from('weight_logs').select('weight_kg').eq('user_id',uid).order('logged_at',{ascending:false}).limit(1).maybeSingle(),
@@ -40,7 +40,7 @@ export default function HomeScreen(){
   let nextGroupSessions:any[]=[];
   if(profile?.role==='athlete'){
    const membership=await supabase.from('training_group_members').select('group_id').eq('athlete_user_id',uid).eq('status','active');
-   const todayKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+   const todayKey=today;
    const linkedGroupIds=[...new Set((membership.data||[]).map((row:any)=>String(row.group_id)))];
    if(linkedGroupIds.length){
     const groupsResult=await supabase.from('training_groups').select('id,name,academy_id,schedule_source').in('id',linkedGroupIds);

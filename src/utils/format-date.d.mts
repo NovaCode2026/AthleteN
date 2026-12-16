@@ -11,3 +11,9 @@ export function formatDateTimeDmy(
 export function parseDmyDateInput(value: string): string | null;
 
 export function formatDmyDateInput(value: string): string;
+
+export function getIndiaDateIso(value?: Date | string | number): string;
+export function getIndiaYearMonth(value?: Date | string | number): string;
+export function getIndiaIsoWeek(value?: Date | string | number): string;
+
+export function addDaysToDateIso(value: string, days: number): string | null;

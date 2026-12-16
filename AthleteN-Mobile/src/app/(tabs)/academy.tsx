@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { formatDateDmy } from "../../lib/format-date.mjs";
+import { addDaysToDateIso, formatDateDmy, getIndiaDateIso } from "../../lib/format-date.mjs";
 import { useEffect, useState } from 'react';
 import { DeviceEventEmitter } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -83,15 +83,15 @@ export default function Academy(){
 
  const load=async()=>{
   if(!profile?.academy_id)return;
-  const today=new Date().toISOString().slice(0,10);
-  const start=new Date(Date.now()-6*86400000).toISOString().slice(0,10);
-  const monthStart=new Date(); monthStart.setDate(1);
+  const today=getIndiaDateIso();
+  const start=addDaysToDateIso(today, -6) || today;
+
   setDataError('');
   const [a,m,cc,usage]=await Promise.all([
    supabase.from('academies').select('id,name,city,state,country,status').eq('id',profile.academy_id).maybeSingle(),
    supabase.from('academy_memberships').select('*').eq('academy_id',profile.academy_id).order('created_at',{ascending:false}),
    supabase.rpc('get_my_connection_code'),
-   supabase.from('subscription_usage').select('ai_requests_used,ai_requests_limit').eq('user_id',session?.user?.id||'').eq('usage_month',monthStart.toISOString().slice(0,10)).maybeSingle()
+   supabase.from('subscription_usage').select('ai_requests_used,ai_requests_limit').eq('user_id',session?.user?.id||'').eq('usage_month',`${today.slice(0,7)}-01`).maybeSingle()
   ]);
   if(a.error||m.error){setDataError(a.error?.message||m.error?.message||'Could not load academy data.');}
   setAcademy(a.data);
@@ -111,7 +111,7 @@ export default function Academy(){
 
   const activeAthleteIds=base.filter(x=>x.role==='athlete'&&x.status==='active').map(x=>x.user_id);
   const coachIds=base.filter(x=>x.role==='coach'&&x.status==='active').map(x=>x.user_id);
-  const cutoff=new Date(Date.now()-90*86400000).toISOString().slice(0,10);
+  const cutoff=addDaysToDateIso(today, -90) || today;
   const [eventResult,groupResult,linkResult,approvalResult,seatResult,trainingResult,medalResult,certificateResult,documentResult,calendarResult]=await Promise.all([
    activeAthleteIds.length?supabase.from('tournaments').select('id,user_id,name,starts_at,location,status,result,coach_user_id,discipline,verification_status').in('user_id',activeAthleteIds).gte('starts_at',cutoff).order('starts_at',{ascending:false}).limit(100):Promise.resolve({data:[],error:null}),
    supabase.from('training_groups').select('id,name,academy_id,focus_area,coach_user_id,conversation_id,active,recurrence_days,start_time,duration_minutes,default_venue').eq('academy_id',profile.academy_id).eq('active',true).order('name'),
@@ -146,7 +146,7 @@ export default function Academy(){
    setSessions(allSessions.filter((x:any)=>x.session_date>=today&&x.status!=='cancelled').sort((x:any,y:any)=>String(x.session_date).localeCompare(String(y.session_date))).slice(0,40) as Session[]);
    const lastSeven=allSessions.filter((x:any)=>x.session_date>=start&&x.session_date<=today);
    const marks=attendanceResult.data||[];
-   setAttendance(Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));const day=d.toISOString().slice(0,10);const sessionIds=new Set(lastSeven.filter((x:any)=>x.session_date===day).map((x:any)=>x.id));return marks.filter((x:any)=>sessionIds.has(x.session_id)&&['present','late'].includes(x.status)).length}));
+   setAttendance(Array.from({length:7},(_,i)=>{const day=addDaysToDateIso(today, i-6) || today;const sessionIds=new Set(lastSeven.filter((x:any)=>x.session_date===day).map((x:any)=>x.id));return marks.filter((x:any)=>sessionIds.has(x.session_id)&&['present','late'].includes(x.status)).length}));
   }else{
    setSessions([]);setActiveGroupCount(0);setGroupRows([]);setAttendanceRows([]);setAttendance(Array(7).fill(0));
   }
@@ -269,7 +269,7 @@ export default function Academy(){
   ...events.map((x:any)=>({...x,calendarKind:'Competition',session_date:String(x.starts_at||'').slice(0,10),start_time:''})),
   ...calendarRows.map((x:any)=>({...x,calendarKind:'Athlete calendar',session_date:String(x.event_date||'').slice(0,10),start_time:''}))
  ].filter((x:any)=>x.session_date).sort((a:any,b:any)=>String(a.session_date).localeCompare(String(b.session_date)));
- const upcomingCompetitionCount=events.filter((x:any)=>String(x.starts_at).slice(0,10)>=new Date().toISOString().slice(0,10)).length;
+ const upcomingCompetitionCount=events.filter((x:any)=>getIndiaDateIso(x.starts_at)>=getIndiaDateIso()).length;
  const financeIncome=financeTx.filter((x:any)=>x.type==='income').reduce((n:number,x:any)=>n+Number(x.amount||0),0);
  const financeExpense=financeTx.filter((x:any)=>x.type==='expense').reduce((n:number,x:any)=>n+Number(x.amount||0),0);
  const financeBalance=financeIncome-financeExpense;
@@ -490,7 +490,7 @@ export default function Academy(){
    </View>
    <Card><Text style={{color:c.text,fontWeight:'900',fontSize:12}}>Training activity · Last 90 days</Text><Text style={{color:c.accentBright,fontSize:23,fontWeight:'900',marginTop:5}}>{Math.round(totalTrainingMinutes/60*10)/10} hours</Text><Text style={{color:c.muted,fontSize:9,marginTop:3}}>Total minutes recorded by active Academy athletes. No extra activity is required to improve this number.</Text></Card>
    <Card><Text style={{color:c.text,fontWeight:'900',fontSize:12}}>Coach workload</Text>{activeCoaches.map((coach:any)=><View key={coach.user_id} style={{flexDirection:'row',justifyContent:'space-between',paddingVertical:8,borderBottomWidth:1,borderBottomColor:c.border}}><Text style={{color:c.text,fontSize:10}}>{coach.full_name||coach.username||'Coach'}</Text><Text style={{color:c.accentBright,fontSize:9,fontWeight:'900'}}>{coachLinks.filter((x:any)=>x.coach_user_id===coach.user_id).length} athlete links · {groupRows.filter((x:any)=>x.coach_user_id===coach.user_id).length} groups</Text></View>)}</Card>
-   <Card><Text style={{color:c.text,fontWeight:'900',fontSize:12}}>Competition trends</Text><Text style={{color:c.muted,fontSize:9,marginTop:5}}>{events.filter((x:any)=>x.status==='completed'||x.result).length} completed/result records · {events.filter((x:any)=>String(x.starts_at)>=new Date().toISOString().slice(0,10)).length} upcoming records.</Text><Text style={{color:c.muted,fontSize:8,marginTop:5}}>Only saved Academy athlete records are counted. Missing records are not treated as losses or poor performance.</Text></Card>
+  <Card><Text style={{color:c.text,fontWeight:'900',fontSize:12}}>Competition trends</Text><Text style={{color:c.muted,fontSize:9,marginTop:5}}>{events.filter((x:any)=>x.status==='completed'||x.result).length} completed/result records · {events.filter((x:any)=>getIndiaDateIso(x.starts_at)>=getIndiaDateIso()).length} upcoming records.</Text><Text style={{color:c.muted,fontSize:8,marginTop:5}}>Only saved Academy athlete records are counted. Missing records are not treated as losses or poor performance.</Text></Card>
   </View>:null}
 
   {tab==='Achievements'?<View style={{gap:10}}>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { formatDateDmy } from '@/lib/format-date.mjs';
+import { formatDateDmy, getIndiaDateIso } from '@/lib/format-date.mjs';
 import { useRouter } from 'expo-router';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
@@ -18,7 +18,7 @@ const POOMSAE_FORMS = [
 ];
 const CATEGORIES = ['Individual','Pair','Team','Freestyle','Other'];
 const FOCUS_OPTIONS = ['Stance & balance','Technique accuracy','Timing & rhythm','Power & control','Presentation','Freestyle choreography'];
-const today = () => new Date().toISOString().slice(0,10);
+const today = () => getIndiaDateIso();
 const normalizeDiscipline = (value: unknown): Discipline | null => {
   const current = String(value || '').toLowerCase();
   return current === 'poomsae' ? 'poomsae' : current === 'kyorugi' ? 'kyorugi' : null;

@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { formatDateDmy } from "../lib/format-date.mjs";
+import { formatDateDmy, getIndiaDateIso } from "../lib/format-date.mjs";
 import { useNavigationScrollToTop } from '@/components/mobile-ui';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -117,7 +117,7 @@ export default function ProfileScreen() {
     const value=Number(weight); const t=target.trim()?Number(target):null;
     if(!session||!Number.isFinite(value)||value<=0){setMessage('Enter a valid weight.');return}
     setBusy(true);
-    const {error}=await supabase.from('weight_logs').insert({user_id:session.user.id,logged_at:new Date().toISOString().slice(0,10),weight_kg:value,target_weight_kg:t});
+    const {error}=await supabase.from('weight_logs').insert({user_id:session.user.id,logged_at:getIndiaDateIso(),weight_kg:value,target_weight_kg:t});
     setBusy(false); if(error)setMessage(error.message); else {setWeight('');setTarget('');setMessage('Weight saved.');await load()}
   }
   async function addGoal(){
@@ -151,7 +151,7 @@ export default function ProfileScreen() {
     </Pressable>
 
     <Section title="ATHLETE IDENTITY"><View style={s.card}>
-      <Field label="Full name" value={name} onChangeText={setName} placeholder="Your full name"/><DateField label="Date of birth" value={dob} onChange={setDob} placeholder="Select date" disabled={!!profile?.date_of_birth} maxDate={new Date().toISOString().slice(0,10)}/>{profile?.date_of_birth?<Text style={s.meta}>Date of birth is locked after first submission. Contact support for a correction request.</Text>:null}<Field label="Gender" value={gender} onChangeText={setGender} placeholder="Gender"/><Text style={s.label}>1 · SPORT</Text><View style={s.choiceRow}><Choice title="🥋 Taekwondo" active={sport==='taekwondo'} onPress={()=>{if(sport!=='taekwondo'){setSport('taekwondo');setDiscipline(null)}}}/></View><Text style={s.meta}>Taekwondo is the only supported sport in this release. Additional sports will appear only after their own disciplines and tools are ready.</Text>
+      <Field label="Full name" value={name} onChangeText={setName} placeholder="Your full name"/><DateField label="Date of birth" value={dob} onChange={setDob} placeholder="Select date" disabled={!!profile?.date_of_birth} maxDate={getIndiaDateIso()}/>{profile?.date_of_birth?<Text style={s.meta}>Date of birth is locked after first submission. Contact support for a correction request.</Text>:null}<Field label="Gender" value={gender} onChangeText={setGender} placeholder="Gender"/><Text style={s.label}>1 · SPORT</Text><View style={s.choiceRow}><Choice title="🥋 Taekwondo" active={sport==='taekwondo'} onPress={()=>{if(sport!=='taekwondo'){setSport('taekwondo');setDiscipline(null)}}}/></View><Text style={s.meta}>Taekwondo is the only supported sport in this release. Additional sports will appear only after their own disciplines and tools are ready.</Text>
       <Field label="Coach / Academy connection code (optional)" value={connectionCode} onChangeText={setConnectionCode} placeholder="Enter coach or academy code" autoCapitalize="characters" autoCorrect={false}/><Text style={s.meta}>You can add the code later. Use the code provided by your coach or academy to connect your account.</Text>
       <Text style={s.label}>2 · TAEKWONDO DISCIPLINE</Text>{sport==='taekwondo'?<><View style={s.choiceRow}><Choice title="Kyorugi · Sparring" active={discipline==='kyorugi'} onPress={()=>setDiscipline('kyorugi')}/><Choice title="Poomsae · Forms" active={discipline==='poomsae'} onPress={()=>setDiscipline('poomsae')}/></View><Text style={s.meta}>Kyorugi opens sparring and bout tools. Poomsae opens form practice, repetitions, categories, score and placing records.</Text></>:<Text style={s.meta}>Select a sport first to see its available disciplines.</Text>}<Button title="SAVE PROFILE" onPress={saveProfile} busy={busy}/>
     </View></Section>
@@ -166,7 +166,7 @@ export default function ProfileScreen() {
     </View></Section>
 
     <Section title="GOALS"><View style={s.card}>
-      <Field label="Goal" value={goalTitle} onChangeText={setGoalTitle} placeholder="What are you working toward?"/><DateField label="Target date" value={goalDate} onChange={setGoalDate} placeholder="Select target date" minDate={new Date().toISOString().slice(0,10)}/><Field label="Starting progress %" value={goalProgress} onChangeText={setGoalProgress} placeholder="0" keyboardType="number-pad"/><Button title="ADD GOAL" onPress={addGoal} busy={busy}/>
+      <Field label="Goal" value={goalTitle} onChangeText={setGoalTitle} placeholder="What are you working toward?"/><DateField label="Target date" value={goalDate} onChange={setGoalDate} placeholder="Select target date" minDate={getIndiaDateIso()}/><Field label="Starting progress %" value={goalProgress} onChangeText={setGoalProgress} placeholder="0" keyboardType="number-pad"/><Button title="ADD GOAL" onPress={addGoal} busy={busy}/>
       {goals.map(g=><View style={s.goalRow} key={g.id}><View style={s.goalTop}><Text style={s.listTitle}>{g.title}</Text><Text style={s.progressText}>{String(g.progress)}%</Text></View><View style={s.progressTrack}><View style={[s.progressFill,{width:`${Math.max(0,Math.min(100,Number(g.progress)))}%` as any}]}/></View><Text style={s.meta}>{g.target_date?formatDateDmy(g.target_date):'No target date'} • {String(g.status)}</Text><View style={s.goalActions}><Pressable style={s.smallButton} onPress={()=>updateGoal(g,-10)}><Text style={s.smallText}>−10</Text></Pressable><Pressable style={s.smallButton} onPress={()=>updateGoal(g,10)}><Text style={s.smallText}>+10</Text></Pressable><Pressable style={s.smallButton} onPress={()=>remove('goals',g.id)}><Text style={s.delete}>DELETE</Text></Pressable></View></View>)}
       {!goals.length?<Text style={s.meta}>No goals saved yet.</Text>:null}
     </View></Section>

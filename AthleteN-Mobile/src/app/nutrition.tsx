@@ -1,3 +1,4 @@
+import { getIndiaDateIso } from '@/lib/format-date.mjs';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -10,7 +11,7 @@ export default function NutritionScreen() {
  const [enabled,setEnabled]=useState(false),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const [mealType,setMealType]=useState('meal'),[note,setNote]=useState(''),[calories,setCalories]=useState(''),[protein,setProtein]=useState(''),[carbs,setCarbs]=useState(''),[fat,setFat]=useState(''),[water,setWater]=useState('');
  const [meals,setMeals]=useState<any[]>([]),[waterLogs,setWaterLogs]=useState<any[]>([]);
- const today=()=>new Date().toISOString().slice(0,10);
+ const today=()=>getIndiaDateIso();
  const load=useCallback(async()=>{if(!session)return;setLoading(true);const isBaseAthlete=!profile?.role||profile?.role==='athlete';const on=isBaseAthlete;setEnabled(on);if(on){const [m,h]=await Promise.all([supabase.from('nutrition_logs').select('id,log_date,meal_type,meal_note,calories,protein_g,carbs_g,fat_g').eq('user_id',session.user.id).eq('log_date',today()).order('created_at',{ascending:false}),supabase.from('hydration_logs').select('id,log_date,water_ml,note').eq('user_id',session.user.id).eq('log_date',today()).order('created_at',{ascending:false})]);if(m.error||h.error)setMessage(m.error?.message||h.error?.message||'Could not load nutrition data.');setMeals(m.data||[]);setWaterLogs(h.data||[])}setLoading(false)},[session]);
  useEffect(()=>{void load()},[load]);
  async function addMeal(){if(!session)return;const item={user_id:session.user.id,log_date:today(),meal_type:mealType,meal_note:note.trim()||null,calories:calories.trim()?Number(calories):null,protein_g:protein.trim()?Number(protein):null,carbs_g:carbs.trim()?Number(carbs):null,fat_g:fat.trim()?Number(fat):null};if(item.calories!==null&&(!Number.isFinite(item.calories)||item.calories<0)){setMessage('Enter valid calories.');return}setBusy(true);const {error}=await supabase.from('nutrition_logs').insert(item);setBusy(false);if(error)setMessage(error.message);else{setNote('');setCalories('');setProtein('');setCarbs('');setFat('');setMessage('Meal saved.');await load()}}

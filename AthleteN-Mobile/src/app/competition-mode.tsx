@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { formatDateDmy } from '@/lib/format-date.mjs';
+import { formatDateDmy, getIndiaDateIso } from '@/lib/format-date.mjs';
 import { useCallback,useEffect,useState } from 'react';
 import { Pressable,Text,View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -9,7 +9,7 @@ import { Screen,Header,Section,Card,FeatureRow,c,RefreshButton } from '@/compone
 
 export default function CompetitionMode(){
  const {session}=useAuth();const router=useRouter();const [event,setEvent]=useState<any>(null);const [open,setOpen]=useState<any[]>([]);const [busy,setBusy]=useState(false);
- const load=useCallback(async()=>{if(!session)return;setBusy(true);const uid=session.user.id;const [e,c1]=await Promise.all([supabase.from('tournaments').select('id,name,starts_at,location,status,result,opponent_notes,match_notes').eq('user_id',uid).gte('starts_at',new Date().toISOString().slice(0,10)).order('starts_at',{ascending:true}).limit(1).maybeSingle(),supabase.from('competition_checklists').select('id,item,category,completed').eq('user_id',uid).eq('completed',false).order('created_at',{ascending:true}).limit(6)]);setEvent(e.data||null);setOpen(c1.data||[]);setBusy(false)},[session]);
+ const load=useCallback(async()=>{if(!session)return;setBusy(true);const uid=session.user.id;const [e,c1]=await Promise.all([supabase.from('tournaments').select('id,name,starts_at,location,status,result,opponent_notes,match_notes').eq('user_id',uid).gte('starts_at',getIndiaDateIso()).order('starts_at',{ascending:true}).limit(1).maybeSingle(),supabase.from('competition_checklists').select('id,item,category,completed').eq('user_id',uid).eq('completed',false).order('created_at',{ascending:true}).limit(6)]);setEvent(e.data||null);setOpen(c1.data||[]);setBusy(false)},[session]);
  useEffect(()=>{void load()},[load]);
  return <Screen><Header back eyebrow="COMPETITION MODE" title="Competition cockpit" subtitle="One place for preparation, event-day context and the review that comes after." right={<RefreshButton onPress={()=>void load()} busy={busy}/>}/>
  {event?<Card accent><Text style={{color:c.accentBright,fontSize:9,fontWeight:'900'}}>NEXT EVENT</Text><Text style={{color:c.text,fontSize:22,fontWeight:'900',marginTop:4}}>{event.name}</Text><Text style={{color:c.muted,fontSize:11,marginTop:3}}>{formatDateDmy(event.starts_at)} • {event.location||'Location not set'}</Text><Text style={{color:c.muted,fontSize:10,marginTop:8}}>Status: {event.status||'planned'}{event.result?' • Result: '+event.result:''}</Text></Card>:<Card><Text style={{color:c.text,fontSize:16,fontWeight:'900'}}>No upcoming competition</Text><Text style={{color:c.muted,fontSize:10}}>Add an event in Compete and this cockpit will automatically pick it up.</Text></Card>}

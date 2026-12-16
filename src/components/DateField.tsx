@@ -13,11 +13,12 @@ type DateFieldProps = {
 
 export default function DateField({ label, value, onChange, minDate, maxDate, required, readOnly }: DateFieldProps) {
   const pickerRef = useRef<HTMLInputElement>(null);
+  const editingRef = useRef(false);
   const [typed, setTyped] = useState(() => formatDateDmy(value, ""));
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setTyped(formatDateDmy(value, ""));
+    if (!editingRef.current) setTyped(formatDateDmy(value, ""));
   }, [value]);
 
   function validateAndCommit(next: string) {
@@ -47,6 +48,7 @@ export default function DateField({ label, value, onChange, minDate, maxDate, re
   }
 
   function onType(raw: string) {
+    editingRef.current = true;
     const next = formatDmyDateInput(raw);
     setTyped(next);
     validateAndCommit(next);
@@ -80,7 +82,8 @@ export default function DateField({ label, value, onChange, minDate, maxDate, re
           required={required}
           type="text"
           value={typed}
-          onBlur={() => validateAndCommit(typed)}
+          onFocus={() => { editingRef.current = true; }}
+          onBlur={() => { validateAndCommit(typed); editingRef.current = false; }}
           onChange={(event) => onType(event.target.value)}
         />
         <button
