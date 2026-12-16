@@ -46,7 +46,7 @@ begin
       return p_action in ('select','update') and private.platform_admin_has_permission('flags.manage');
     when 'announcements' then
       return p_action in ('select','insert','update') and private.platform_admin_has_permission('announcements.manage');
-    when 'finance_accounts' then
+    when 'finance_accounts','finance_transactions' then
       return p_action='select' and private.platform_admin_has_permission('billing.read');
     when 'athlete_record_verifications' then
       return p_action='select' and private.platform_admin_has_permission('verification.read');
@@ -60,6 +60,46 @@ $function$;
 revoke all on function private.platform_admin_resource_allowed(text,text) from public, anon;
 grant execute on function private.platform_admin_resource_allowed(text,text) to authenticated;
 
+-- Finance transaction RLS previously delegated to a legacy helper that treated
+-- every platform-admin role as full finance access. Keep only full platform
+-- admins and actual account owners in that write-capable helper; scoped Finance
+-- admins receive read-only rows through the permission-specific policy below.
+create or replace function public.can_manage_finance_account(account uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select auth.uid() is not null
+    and (
+      '*' = any(private.platform_admin_permissions_for((select auth.uid())))
+      or (
+        public.is_age_approved((select auth.uid()))
+        and exists (
+          select 1 from public.finance_accounts f
+          where f.id=account
+            and (
+              (f.owner_type='coach' and f.owner_user_id=(select auth.uid())
+                and exists(select 1 from public.profiles p where p.user_id=(select auth.uid()) and p.role='coach'))
+              or
+              (f.owner_type='academy'
+                and exists(select 1 from public.profiles p where p.user_id=(select auth.uid()) and p.role='academy_admin')
+                and (
+                  exists(select 1 from public.academy_memberships am
+                    where am.academy_id=f.academy_id and am.user_id=(select auth.uid())
+                      and am.role='academy_admin' and am.status='active')
+                  or exists(select 1 from public.academies a
+                    where a.id=f.academy_id and a.owner_user_id=(select auth.uid()))
+                ))
+            )
+        )
+      )
+    );
+$function$;
+revoke all on function public.can_manage_finance_account(uuid) from public, anon;
+grant execute on function public.can_manage_finance_account(uuid) to authenticated, service_role;
+
 -- The previous scope migration added restrictive policies to only a subset of
 -- tables with legacy admin policies. Add overlays to the remaining tables.
 do $scope_missing_tables$
@@ -68,7 +108,7 @@ declare
   v_tables text[] := array[
     'athlete_challenges','athlete_milestones','athlete_record_verifications','athlete_seasons',
     'athlete_timeline_events','competition_journals','connection_codes','dashboard_widgets',
-    'fight_iq_entries','finance_accounts','hydration_logs','instagram_connections',
+    'fight_iq_entries','finance_accounts','finance_transactions','hydration_logs','instagram_connections',
     'instagram_discovery_connections','instagram_discovery_oauth_states','instagram_oauth_states',
     'kyorugi_bouts','kyorugi_training_metrics','nutrition_logs','personal_records',
     'poomsae_performances','poomsae_training_metrics','support_ticket_messages',
@@ -139,6 +179,13 @@ begin
 end;
 $scope_missing_tables$;
 
+-- Restore the explicit read path for scoped Finance admins. Writes still flow
+-- only through can_manage_finance_account and the restrictive scope policies.
+drop policy if exists platform_admin_finance_transactions_select on public.finance_transactions;
+create policy platform_admin_finance_transactions_select
+  on public.finance_transactions for select to authenticated
+  using (private.platform_admin_has_permission('billing.read'));
+
 -- Tighten legacy SECURITY DEFINER gates while preserving each function body.
 -- If a live function has drifted from the reviewed source, fail instead of
 -- silently leaving a scoped-role bypass in place.
@@ -159,6 +206,7 @@ begin
       ('public.evaluate_athlete_badges(uuid)', 'not public.is_platform_admin()', 'not private.platform_admin_has_permission(''verification.athlete.manage'')'),
       ('public.close_support_ticket(uuid,text)', 'private.is_platform_admin()', 'private.platform_admin_has_permission(''support.manage'')'),
       ('public.find_user_by_account_code(text)', 'public.is_platform_admin()', 'private.platform_admin_has_permission(''account.manage'')'),
+      ('public.is_age_approved(uuid)', 'private.is_platform_admin()', 'private.platform_admin_has_permission(''verification.read'')'),
       ('public.publish_announcement(text,text)', 'private.is_platform_admin()', 'private.platform_admin_has_permission(''announcements.manage'')'),
       ('public.review_record_verification(uuid,text,text)', 'private.is_platform_admin()', 'private.platform_admin_has_permission(''verification.review'')'),
       ('public.review_weight_verification(uuid,text)', 'private.is_platform_admin()', 'private.platform_admin_has_permission(''verification.review'')'),

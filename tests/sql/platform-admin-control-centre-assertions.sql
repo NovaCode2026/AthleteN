@@ -6,6 +6,8 @@ BEGIN;
 INSERT INTO public.student_verifications(user_id,status,document_type,file_path)
 VALUES ('00000000-0000-0000-0000-000000000006','pending','bonafide',
         '00000000-0000-0000-0000-000000000006/bonafide.pdf');
+INSERT INTO public.age_verifications(user_id,date_of_birth,status)
+VALUES ('00000000-0000-0000-0000-000000000006',(current_date - interval '20 years')::date,'approved');
 INSERT INTO storage.objects(bucket_id,name)
 VALUES ('verification-proofs','00000000-0000-0000-0000-000000000006/bonafide.pdf');
 
@@ -160,6 +162,9 @@ BEGIN
 
   SELECT count(*) INTO v_queue FROM public.search_athlete_verification_reviews('Test Athlete',20);
   IF v_queue <> 1 THEN RAISE EXCEPTION 'Verification Admin should find one matching Athlete account'; END IF;
+  IF NOT public.is_age_approved('00000000-0000-0000-0000-000000000006') THEN
+    RAISE EXCEPTION 'Verification Admin with verification.read must inspect the Athlete age-approval state';
+  END IF;
 
   IF NOT private.platform_admin_has_permission('verification.athlete.manage') THEN
     RAISE EXCEPTION 'Verification Admin is missing Athlete verification management permission';
@@ -536,7 +541,7 @@ $test$;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
 SET LOCAL ROLE authenticated;
 DO $test$
-DECLARE v_finance integer; v_updated integer;
+DECLARE v_finance integer; v_updated integer; v_transactions integer; v_deleted integer;
 BEGIN
   IF NOT private.platform_admin_resource_allowed('finance_accounts','select')
      OR private.platform_admin_resource_allowed('finance_accounts','update') THEN
@@ -547,6 +552,28 @@ BEGIN
   UPDATE public.finance_accounts SET name='unauthorized finance mutation';
   GET DIAGNOSTICS v_updated = ROW_COUNT;
   IF v_updated <> 0 THEN RAISE EXCEPTION 'Finance scope unexpectedly changed a finance account'; END IF;
+  IF public.can_manage_finance_account((SELECT id FROM public.finance_accounts LIMIT 1)) THEN
+    RAISE EXCEPTION 'Finance scope unexpectedly received write-capable account management';
+  END IF;
+  IF public.is_age_approved('00000000-0000-0000-0000-000000000006') THEN
+    RAISE EXCEPTION 'Finance scope unexpectedly read another user age-approval state';
+  END IF;
+  SELECT count(*) INTO v_transactions FROM public.finance_transactions;
+  IF v_transactions <> 1 THEN RAISE EXCEPTION 'Finance scope should read finance transactions'; END IF;
+  UPDATE public.finance_transactions SET amount=999;
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+  IF v_updated <> 0 THEN RAISE EXCEPTION 'Finance scope unexpectedly mutated finance transactions'; END IF;
+  DELETE FROM public.finance_transactions;
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  IF v_deleted <> 0 THEN RAISE EXCEPTION 'Finance scope unexpectedly deleted finance transactions'; END IF;
+  BEGIN
+    INSERT INTO public.finance_transactions(account_id,user_id,type,amount,category,transaction_date)
+    SELECT id,'00000000-0000-0000-0000-000000000006','expense',200,'unauthorized',current_date
+    FROM public.finance_accounts LIMIT 1;
+    RAISE EXCEPTION 'Finance scope unexpectedly inserted a finance transaction';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
 END;
 $test$;
 RESET ROLE;
@@ -575,13 +602,14 @@ RESET ROLE;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',true);
 SET LOCAL ROLE authenticated;
 DO $test$
-DECLARE v_challenges integer; v_finance integer; v_messages integer; v_deleted integer;
+DECLARE v_challenges integer; v_finance integer; v_finance_transactions integer; v_messages integer; v_deleted integer;
 BEGIN
   SELECT count(*) INTO v_challenges FROM public.athlete_challenges;
   SELECT count(*) INTO v_finance FROM public.finance_accounts;
+  SELECT count(*) INTO v_finance_transactions FROM public.finance_transactions;
   SELECT count(*) INTO v_messages FROM public.support_ticket_messages;
   IF v_challenges <> 1 THEN RAISE EXCEPTION 'Scoped Operations Admin should retain only its own challenge row'; END IF;
-  IF v_finance <> 0 OR v_messages <> 0 THEN RAISE EXCEPTION 'Operations scope crossed a finance or support row boundary'; END IF;
+  IF v_finance <> 0 OR v_finance_transactions <> 0 OR v_messages <> 0 THEN RAISE EXCEPTION 'Operations scope crossed a finance or support row boundary'; END IF;
   DELETE FROM public.athlete_challenges WHERE user_id='00000000-0000-0000-0000-000000000006';
   GET DIAGNOSTICS v_deleted = ROW_COUNT;
   IF v_deleted <> 0 THEN RAISE EXCEPTION 'Operations Admin deleted another athlete challenge'; END IF;

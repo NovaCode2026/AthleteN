@@ -478,6 +478,11 @@ CREATE POLICY fixture_admin_finance_accounts ON public.finance_accounts
   FOR ALL TO authenticated
   USING (private.is_platform_admin() OR owner_user_id=(SELECT auth.uid()))
   WITH CHECK (private.is_platform_admin() OR owner_user_id=(SELECT auth.uid()));
+DROP POLICY IF EXISTS "finance transactions owner" ON public.finance_transactions;
+CREATE POLICY "finance transactions owner" ON public.finance_transactions
+  FOR ALL TO authenticated
+  USING (public.can_manage_finance_account(account_id))
+  WITH CHECK (public.can_manage_finance_account(account_id));
 
 CREATE POLICY fixture_admin_support_ticket_messages ON public.support_ticket_messages
   FOR ALL TO authenticated
@@ -532,6 +537,9 @@ SELECT id,'00000000-0000-0000-0000-000000000006','Help request details'
 FROM public.support_tickets WHERE user_id='00000000-0000-0000-0000-000000000006' LIMIT 1;
 INSERT INTO public.finance_accounts(owner_user_id,owner_type,name,currency)
 VALUES ('00000000-0000-0000-0000-000000000006','coach','Test finance account','INR');
+INSERT INTO public.finance_transactions(account_id,user_id,type,amount,category,transaction_date)
+SELECT id,'00000000-0000-0000-0000-000000000006','expense',100,'test',current_date
+FROM public.finance_accounts WHERE owner_user_id='00000000-0000-0000-0000-000000000006';
 INSERT INTO public.athlete_challenges(user_id,payload)
 VALUES ('00000000-0000-0000-0000-000000000006','{"title":"Athlete challenge"}'::jsonb),
        ('00000000-0000-0000-0000-000000000004','{"title":"Operations admin challenge"}'::jsonb);

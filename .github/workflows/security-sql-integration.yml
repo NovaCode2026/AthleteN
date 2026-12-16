@@ -226,6 +226,7 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f tests/sql/platform-admin-control-centre-fixture.sql
           psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_platform_admin_control_centre.sql' -print -quit)
+          psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f tests/sql/platform-admin-scope-authorization-fixture.sql
       - name: Apply candidate scoped-admin boundary hardening
         env:
           PGPASSWORD: postgres
