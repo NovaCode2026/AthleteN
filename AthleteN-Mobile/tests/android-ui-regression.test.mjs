@@ -43,3 +43,11 @@ test('shared More screen uses both safe-area edges and scroll content clears the
   assert.match(source, /paddingBottom:190/);
   assert.match(source, /paddingBottom:88/);
 });
+
+test('global render-error fallback keeps exception details out of the Android UI', () => {
+  const source = read('../src/app/_layout.tsx');
+  assert.match(source, /console\.error\('\[AthleteN\] render error', error\)/);
+  assert.match(source, /A temporary app error stopped this screen from loading/);
+  assert.doesNotMatch(source, /this\.state\.error\.message/);
+  assert.match(source, /RETRY SCREEN/);
+});
