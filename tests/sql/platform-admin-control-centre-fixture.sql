@@ -532,9 +532,9 @@ SELECT id,'00000000-0000-0000-0000-000000000006','Help request details'
 FROM public.support_tickets WHERE user_id='00000000-0000-0000-0000-000000000006' LIMIT 1;
 INSERT INTO public.finance_accounts(owner_user_id,owner_type,name,currency)
 VALUES ('00000000-0000-0000-0000-000000000006','coach','Test finance account','INR');
-INSERT INTO public.athlete_challenges(user_id,title,target_value,current_value,unit)
-VALUES ('00000000-0000-0000-0000-000000000006','Athlete challenge',10,1,'sessions'),
-       ('00000000-0000-0000-0000-000000000004','Operations admin challenge',10,1,'sessions');
+INSERT INTO public.athlete_challenges(user_id,payload)
+VALUES ('00000000-0000-0000-0000-000000000006','{"title":"Athlete challenge"}'::jsonb),
+       ('00000000-0000-0000-0000-000000000004','{"title":"Operations admin challenge"}'::jsonb);
 INSERT INTO public.feedback_items(user_id,title,details,status,priority)
 VALUES ('00000000-0000-0000-0000-000000000006','Training feedback','Test feedback details','new','normal');
 INSERT INTO public.subscriptions(user_id,plan_id,provider,status,current_period_end)
