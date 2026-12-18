@@ -8,10 +8,12 @@ import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { PerformanceBars } from '@/components/performance-chart';
 import { Icon } from '@/components/mobile-ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const c = Colors.dark;
 
 export default function CompeteScreen() {
+ const insets=useSafeAreaInsets();
  const scrollRef=useNavigationScrollToTop();
  const { session, profile, syncVersion } = useAuth();
  const [tournaments,setTournaments]=useState<any[]>([]); const [selected,setSelected]=useState<string|null>(null); const [matches,setMatches]=useState<any[]>([]); const [medals,setMedals]=useState<any[]>([]); const [checklist,setChecklist]=useState<any[]>([]);
@@ -35,10 +37,10 @@ export default function CompeteScreen() {
  async function toggleCheck(x:any){const {error}=await supabase.from('competition_checklists').update({completed:!x.completed}).eq('id',x.id).eq('user_id',session?.user.id);if(error)setMessage(error.message);else await load()}
  function remove(table:string,id:string,label:string){Alert.alert('Are you sure?',`Delete ${label}? This cannot be undone.`,[{text:'Cancel',style:'cancel'},{text:'Delete',style:'destructive',onPress:async()=>{setBusy(true);const {error}=await supabase.from(table).delete().eq('id',id).eq('user_id',session?.user.id);setBusy(false);if(error)setMessage(error.message);else await load()}}])}
 
- return <ScrollView ref={scrollRef} style={s.screen} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+ return <ScrollView ref={scrollRef} style={s.screen} contentContainerStyle={[s.content,{paddingTop:Math.max(insets.top,16)}]} showsVerticalScrollIndicator={false}>
   <View><Text style={s.kicker}>ATHLETEN PERFORMANCE</Text><Text style={s.title}>Compete</Text><Text style={s.sub}>Events, matches, medals and your competition checklist.</Text></View>
   <View style={s.summary}><View><Text style={s.summaryKicker}>ATHLETE</Text><Text style={s.summaryTitle}>{profile?.discipline||'Taekwondo'} competitor</Text></View><Icon name="event" size={30} color={c.accentBright}/></View>
-  <Section title="ADD TOURNAMENT"><Field label="TOURNAMENT NAME *" value={name} onChangeText={setName} placeholder="State / National Championship"/><View style={s.row}><View style={s.half}><DateField label="DATE" value={date} onChange={setDate} placeholder="Select tournament date"/></View><View style={s.half}><Field label="LOCATION" value={location} onChangeText={setLocation} placeholder="Venue"/></View></View><Button title="SAVE TOURNAMENT" onPress={addTournament} busy={busy}/></Section>
+  <Section title="ADD TOURNAMENT"><Field label="TOURNAMENT NAME *" value={name} onChangeText={setName} placeholder="State / National Championship"/><DateField label="DATE" value={date} onChange={setDate} placeholder="Select tournament date"/><Field label="LOCATION" value={location} onChangeText={setLocation} placeholder="Venue"/><Button title="SAVE TOURNAMENT" onPress={addTournament} busy={busy}/></Section>
   <SectionHeader title="TOURNAMENTS" count={tournaments.length}/>
   <PerformanceBars title="Medal record" subtitle="Saved competition results" data={medalChart} unit="" accent={c.accentBright}/>
   {!tournaments.length?<Empty text="No tournaments saved yet."/>:tournaments.map(t=><Pressable key={t.id} onPress={()=>setSelected(t.id)} style={[s.event,t.id===selected&&s.eventActive]}><View style={s.eventTop}><View style={s.eventIcon}><Icon name="event" size={17} color={c.accentBright}/></View><View style={s.eventCopy}><Text style={s.eventTitle}>{t.name}</Text><Text style={s.meta}>{t.starts_at?formatDateDmy(t.starts_at):'Date not set'}{t.location?' • '+t.location:''}</Text></View><Icon name="arrow" size={16} color={c.muted}/></View><Text style={s.status}>{(t.status||'planned').toUpperCase()}</Text></Pressable>)}
