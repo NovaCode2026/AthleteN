@@ -35,3 +35,18 @@ test("Coach athlete detail dialog has responsive layout and modal layering", () 
   assert.match(styles, /\.coach-detail-grid\{[^}]*grid-template-columns:repeat\(2/);
   assert.match(styles, /@media\(max-width:560px\)\{\.coach-detail-backdrop/);
 });
+
+test("Academy management tabs and coach-request decisions are restricted to academy admins", () => {
+  assert.match(dashboard, /const isAcademyAdmin=profile\.role==="academy_admin"/);
+  assert.match(dashboard, /\.\.\.\(isAcademyAdmin\?\[\["academy"/);
+  assert.match(dashboard, /r\.status==="pending"&&isAcademyAdmin/);
+  assert.match(dashboard, /tab==="academy"&&isAcademyAdmin/);
+  assert.match(dashboard, /tab==="billing"&&isAcademyAdmin/);
+  assert.match(dashboard, /tab==="operations"&&isAcademyAdmin/);
+});
+
+test("Academy coaches do not fetch academy-wide seats or member profiles", () => {
+  assert.match(dashboard, /if\(isAcademyAdmin\)\{\s*const \[sq,mq\]=await Promise\.all/);
+  assert.match(dashboard, /select\("user_id,full_name,username,role,academy_id"\)/);
+  assert.match(dashboard, /setSeats\(\[\]\);\s*\}\s*setMembers\(academyMembers\)/);
+});
