@@ -156,3 +156,59 @@ REVOKE ALL ON FUNCTION public.connect_coach_to_academy_by_code(text) FROM PUBLIC
 GRANT EXECUTE ON FUNCTION public.connect_coach_to_academy_by_code(text) TO authenticated;
 REVOKE ALL ON FUNCTION public.review_academy_coach_join_request(uuid,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.review_academy_coach_join_request(uuid,text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.academy_assign_athlete_coach(
+  p_academy_id uuid, p_athlete_user_id uuid, p_coach_user_id uuid
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $function$
+DECLARE
+  v_link_id uuid;
+  v_academy_name text;
+  v_athlete_name text;
+BEGIN
+  IF auth.uid() IS NULL OR NOT private.user_is_approved_academy_admin(p_academy_id) THEN
+    RAISE EXCEPTION 'Only an approved administrator of this Academy may assign athletes';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.academy_memberships m
+    WHERE m.academy_id=p_academy_id AND m.user_id=p_athlete_user_id
+      AND m.role='athlete' AND m.status='active'
+  ) THEN RAISE EXCEPTION 'Athlete must be an active member of this Academy'; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.academy_memberships m
+    JOIN public.academy_coach_seats s
+      ON s.academy_id=m.academy_id AND s.coach_user_id=m.user_id AND s.status='active'
+    JOIN public.profiles p ON p.user_id=m.user_id AND p.role='coach'
+    WHERE m.academy_id=p_academy_id AND m.user_id=p_coach_user_id
+      AND m.role='coach' AND m.status='active'
+  ) THEN RAISE EXCEPTION 'Target Coach must have an active Academy membership and seat'; END IF;
+  IF NOT private.user_age_is_approved(p_athlete_user_id)
+     OR NOT private.user_age_is_approved(p_coach_user_id) THEN
+    RAISE EXCEPTION 'Athlete and Coach account approval is required';
+  END IF;
+
+  UPDATE public.coach_athlete_links SET status='ended',updated_at=now()
+  WHERE academy_id=p_academy_id AND athlete_user_id=p_athlete_user_id
+    AND status='active' AND coach_user_id<>p_coach_user_id;
+  INSERT INTO public.coach_athlete_links(coach_user_id,athlete_user_id,academy_id,status)
+  VALUES(p_coach_user_id,p_athlete_user_id,p_academy_id,'active')
+  ON CONFLICT(coach_user_id,athlete_user_id,academy_id)
+  DO UPDATE SET status='active',updated_at=now()
+  RETURNING id INTO v_link_id;
+
+  UPDATE public.profiles
+  SET coach_user_id=p_coach_user_id,
+      coach=(SELECT p.full_name FROM public.profiles p WHERE p.user_id=p_coach_user_id),
+      updated_at=now()
+  WHERE user_id=p_athlete_user_id AND academy_id=p_academy_id;
+
+  SELECT name INTO v_academy_name FROM public.academies WHERE id=p_academy_id;
+  SELECT full_name INTO v_athlete_name FROM public.profiles WHERE user_id=p_athlete_user_id;
+  INSERT INTO public.notifications(user_id,title,body,notification_type)
+  VALUES
+    (p_coach_user_id,'Athlete assigned',''||coalesce(v_athlete_name,'An athlete')||' has been assigned to you at '||coalesce(v_academy_name,'your Academy')||'.','academy'),
+    (p_athlete_user_id,'Coach assigned','Your Academy assigned you to a Coach.','academy');
+  RETURN v_link_id;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.academy_assign_athlete_coach(uuid,uuid,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.academy_assign_athlete_coach(uuid,uuid,uuid) TO authenticated;
