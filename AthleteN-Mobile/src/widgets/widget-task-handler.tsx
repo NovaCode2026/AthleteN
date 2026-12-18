@@ -1,3 +1,4 @@
+import { addDaysToDateIso, formatDateDmy, getIndiaDateIso } from '@/lib/format-date.mjs';
 import React from 'react';
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { supabase } from '@/lib/supabase';
@@ -6,8 +7,6 @@ import { AthletePulseWidget, TrainingPlannerWidget, CompetitionCountdownWidget }
 export const emptyPulse = { streak: 0, sessions: 0, minutes: 0, signedIn: false };
 export const emptyTraining = { title: 'Your next session', detail: 'Open AthleteN to plan training', sessions: 0, signedIn: false };
 export const emptyCompetition = { title: 'No event added', detail: 'Add a tournament in Compete', days: '—', signedIn: false };
-const dateKey = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
-
 export async function loadWidgetData() {
   try {
     const { data: sessionResult } = await supabase.auth.getSession();
@@ -15,29 +14,25 @@ export async function loadWidgetData() {
     if (!userId) return { pulse: emptyPulse, training: emptyTraining, competition: emptyCompetition };
 
     const now = new Date();
-    const weekStart = new Date(now);
-    weekStart.setHours(0, 0, 0, 0);
-    weekStart.setDate(weekStart.getDate() - 6);
-    const streakStart = new Date(now);
-    streakStart.setHours(0, 0, 0, 0);
-    streakStart.setDate(streakStart.getDate() - 364);
+    const today = getIndiaDateIso(now);
+    const weekStart = addDaysToDateIso(today, -6) || today;
+    const streakStart = addDaysToDateIso(today, -364) || today;
     const [trainingResult, tournamentResult] = await Promise.all([
       supabase.from('training_sessions').select('session_date,minutes').eq('user_id', userId)
-        .gte('session_date', dateKey(streakStart)).lte('session_date', dateKey(now))
+        .gte('session_date', streakStart).lte('session_date', today)
         .order('session_date', { ascending: false }).limit(500),
       supabase.from('tournaments').select('name,starts_at,location').eq('user_id', userId)
         .gte('starts_at', now.toISOString()).order('starts_at', { ascending: true }).limit(1).maybeSingle(),
     ]);
     const rows = trainingResult.data || [];
     const dates = [...new Set(rows.map((row: { session_date: string }) => String(row.session_date).slice(0, 10)))];
-    const weekRows = rows.filter((row: { session_date: string }) => String(row.session_date).slice(0, 10) >= dateKey(weekStart));
+    const weekRows = rows.filter((row: { session_date: string }) => String(row.session_date).slice(0, 10) >= weekStart);
     let streak = 0;
-    const cursor = new Date(now);
-    cursor.setHours(0, 0, 0, 0);
-    if (!dates.includes(dateKey(cursor))) cursor.setDate(cursor.getDate() - 1);
-    while (dates.includes(dateKey(cursor)) && streak < 365) {
+    let cursor = today;
+    if (!dates.includes(cursor)) cursor = addDaysToDateIso(cursor, -1) || cursor;
+    while (dates.includes(cursor) && streak < 365) {
       streak += 1;
-      cursor.setDate(cursor.getDate() - 1);
+      cursor = addDaysToDateIso(cursor, -1) || '';
     }
     const sessions = weekRows.length;
     const minutes = weekRows.reduce((sum: number, row: { minutes?: number | null }) => sum + (Number(row.minutes) || 0), 0);
@@ -51,11 +46,11 @@ export async function loadWidgetData() {
     const event = tournamentResult.data;
     let competition = emptyCompetition;
     if (event?.starts_at) {
-      const eventDate = new Date(event.starts_at);
-      const days = Math.max(0, Math.ceil((eventDate.getTime() - now.getTime()) / 86400000));
+      const eventDate = getIndiaDateIso(event.starts_at);
+      const days = Math.max(0, Math.round((Date.parse(`${eventDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000));
       competition = {
         title: String(event.name || 'Upcoming competition').slice(0, 36),
-        detail: [eventDate.toLocaleDateString(undefined, { day:'2-digit', month:'2-digit' }), event.location].filter(Boolean).join(' • '),
+        detail: [formatDateDmy(event.starts_at), event.location].filter(Boolean).join(' • '),
         days: days === 0 ? 'TODAY' : days + ' DAYS',
         signedIn: true,
       };

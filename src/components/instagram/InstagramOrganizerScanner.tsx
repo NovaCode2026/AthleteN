@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ExternalLink, FileText, Globe, Instagram, Loader2, MapPin, RefreshCw, ShieldCheck, GitMerge, Sparkles, FolderPlus } from "lucide-react";
 import { supabase } from "../../lib/supabase";
+import { formatDateTimeDmy } from "../../utils/format-date.mjs";
 import "../../styles/tournament-scanner.css";
 
 type SourceType = "website" | "instagram";
@@ -35,7 +36,7 @@ function parseInstagramInput(value: string): InstagramInput | null {
 function formatDate(value?: string | null) {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? value : formatDateTimeDmy(date);
 }
 function scanStatusLabel(status?: string | null) {
   const value = String(status || "").toLowerCase();

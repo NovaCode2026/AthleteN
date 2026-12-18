@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { formatDateDmy } from '@/lib/format-date.mjs';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen, Header, Section, Card, c } from '@/components/mobile-ui';
@@ -98,14 +99,14 @@ export default function CoachAthleteDetail() {
     </Section>
     <Section title="COACHING ACTIONS"><Card><View style={{flexDirection:'row',gap:8}}><Pressable onPress={async()=>{if(!athleteId)return;const r=await supabase.rpc('create_direct_conversation_by_user',{p_recipient_id:athleteId});if(!r.error&&r.data)router.push({pathname:'/conversation',params:{id:String(r.data)}});}} style={{flex:1,backgroundColor:c.accent,borderRadius:12,padding:12,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'900'}}>MESSAGE ATHLETE</Text></Pressable><Pressable onPress={()=>router.push('/coach-training')} style={{flex:1,borderWidth:1,borderColor:c.accent,borderRadius:12,padding:12,alignItems:'center'}}><Text style={{color:c.accentBright,fontWeight:'900'}}>ADD TO TRAINING</Text></Pressable></View></Card></Section>
     <Section title="RECENT TRAINING">
-      {sessions.length ? sessions.map((s, i) => <Card key={String(s.session_date) + i}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><View style={{ flex: 1 }}><Text style={{ color: c.text, fontWeight: '900' }}>{s.title || 'Training session'}</Text><Text style={{ color: c.muted, fontSize: 9, marginTop: 3 }}>{s.session_date || 'Date not set'}</Text></View><Text style={{ color: c.accentBright, fontWeight: '900' }}>{Number(s.minutes || 0)}m</Text></View>{s.notes ? <Text style={{ color: c.muted, fontSize: 9, marginTop: 5 }}>{s.notes}</Text> : null}</Card>) : <Card><Text style={{ color: c.muted }}>No training records yet.</Text></Card>}
+      {sessions.length ? sessions.map((s, i) => <Card key={String(s.session_date) + i}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><View style={{ flex: 1 }}><Text style={{ color: c.text, fontWeight: '900' }}>{s.title || 'Training session'}</Text><Text style={{ color: c.muted, fontSize: 9, marginTop: 3 }}>{formatDateDmy(s.session_date) || 'Date not set'}</Text></View><Text style={{ color: c.accentBright, fontWeight: '900' }}>{Number(s.minutes || 0)}m</Text></View>{s.notes ? <Text style={{ color: c.muted, fontSize: 9, marginTop: 5 }}>{s.notes}</Text> : null}</Card>) : <Card><Text style={{ color: c.muted }}>No training records yet.</Text></Card>}
     </Section>
     <Section title="SHARED TRAINING SCHEDULE">
       {scheduledSessions.length ? scheduledSessions.map((item:any) => <Card key={item.id}>
         <View style={{flexDirection:'row',justifyContent:'space-between',gap:10}}>
           <View style={{flex:1}}>
             <Text style={{color:c.text,fontWeight:'900'}}>{item.title || 'Training session'}</Text>
-            <Text style={{color:c.muted,fontSize:9,marginTop:3}}>{new Date(String(item.session_date).slice(0,10)+'T12:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})} · {String(item.start_time || '').slice(0,5) || 'Time not set'}</Text>
+            <Text style={{color:c.muted,fontSize:9,marginTop:3}}>{formatDateDmy(item.session_date)} · {String(item.start_time || '').slice(0,5) || 'Time not set'}</Text>
             <Text style={{color:c.muted,fontSize:9,marginTop:2}}>{item.group_name} · {item.schedule_owner}{item.venue?' · '+item.venue:''}</Text>
           </View>
           <Text style={{color:item.attendance_status==='present'||item.attendance_status==='late'?c.success:c.accentBright,fontSize:9,fontWeight:'900'}}>{String(item.attendance_status).toUpperCase()}</Text>
@@ -116,7 +117,7 @@ export default function CoachAthleteDetail() {
       {matches.length ? matches.map((m, i) => <Card key={String(m.created_at) + i}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}><View style={{ flex: 1 }}><Text style={{ color: c.text, fontWeight: '900' }}>vs {m.opponent_name || 'Opponent'}</Text><Text style={{ color: c.muted, fontSize: 9, marginTop: 3 }}>{m.round_name || 'Round'}</Text></View><Text style={{ color: /win/i.test(String(m.result || '')) ? c.success : c.text, fontWeight: '900' }}>{m.result || '—'}</Text></View>{m.score ? <Text style={{ color: c.muted, fontSize: 9, marginTop: 5 }}>Score: {m.score}</Text> : null}</Card>) : <Card><Text style={{ color: c.muted }}>No match records yet.</Text></Card>}
     </Section>
     <Section title="MEDALS">
-      {medals.length ? medals.map((m, i) => <Card key={String(m.awarded_at) + i}><Text style={{ color: c.accentBright, fontWeight: '900' }}>{String(m.medal_type || 'Medal').toUpperCase()}</Text><Text style={{ color: c.text, fontWeight: '900', marginTop: 3 }}>{m.event_name || 'Competition'}</Text><Text style={{ color: c.muted, fontSize: 9, marginTop: 2 }}>{m.category || 'Category not set'} · {m.awarded_at || 'Date not set'}</Text></Card>) : <Card><Text style={{ color: c.muted }}>No medals recorded yet.</Text></Card>}
+      {medals.length ? medals.map((m, i) => <Card key={String(m.awarded_at) + i}><Text style={{ color: c.accentBright, fontWeight: '900' }}>{String(m.medal_type || 'Medal').toUpperCase()}</Text><Text style={{ color: c.text, fontWeight: '900', marginTop: 3 }}>{m.event_name || 'Competition'}</Text><Text style={{ color: c.muted, fontSize: 9, marginTop: 2 }}>{m.category || 'Category not set'} · {formatDateDmy(m.awarded_at) || 'Date not set'}</Text></Card>) : <Card><Text style={{ color: c.muted }}>No medals recorded yet.</Text></Card>}
     </Section>
   
 </Screen>;

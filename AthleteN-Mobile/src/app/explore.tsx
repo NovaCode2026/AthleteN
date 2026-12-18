@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -117,9 +117,11 @@ export default function ExploreScreen() {
             { title: 'Compete', route: '/compete', icon: 'event' },
             { title: 'Profile', route: '/profile', icon: 'person' },
           ].map(item => (
-            <View key={item.title} style={{ flex: 1 }}>
-              <FeatureRow title={item.title} onPress={() => router.push(item.route as never)} icon={item.icon} />
-            </View>
+            <Pressable key={item.title} accessibilityRole="button" accessibilityLabel={`${item.title} quick access`} onPress={() => router.push(item.route as never)} style={({ pressed }) => ({ flex: 1, minHeight: 104, borderRadius: 16, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 5, paddingVertical: 12, opacity: pressed ? 0.74 : 1 })}>
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name={item.icon} size={19} color={c.accentBright} /></View>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: c.text, fontSize: 11, fontWeight: '900', textAlign: 'center' }}>{item.title}</Text>
+              <View style={{ position: 'absolute', right: 9, bottom: 8 }}><Icon name="arrow" size={14} color={c.muted} /></View>
+            </Pressable>
           ))}
         </View>
       </Card>

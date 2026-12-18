@@ -1,3 +1,4 @@
+import { formatDateDmy, formatDateTimeDmy } from "../lib/format-date.mjs";
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -169,7 +170,7 @@ export default function RewardsScreen() {
   useEffect(() => { void load(); }, [load]);
 
   const dateLabel = (value: string | null) => value
-    ? new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+    ? formatDateDmy(value)
     : 'No expiry';
 
   return (
@@ -270,7 +271,7 @@ export default function RewardsScreen() {
             <View style={s.historyIcon}><Icon name={event.amount > 0 ? 'gift' : 'check'} size={17} color={event.amount > 0 ? c.success : c.muted} /></View>
             <View style={{ flex: 1 }}>
               <Text style={s.historyTitle}>{event.eventType === 'earned' ? 'Reward earned' : event.eventType === 'redeemed' ? 'AI message used' : event.eventType === 'reversed' ? 'Credit returned' : 'Reward updated'}</Text>
-              <Text style={s.meta}>{new Date(event.createdAt).toLocaleString()} · Expires {dateLabel(event.expiresAt)}</Text>
+              <Text style={s.meta}>{formatDateTimeDmy(event.createdAt)} · Expires {dateLabel(event.expiresAt)}</Text>
             </View>
             <Text style={[s.historyAmount, event.amount < 0 && { color: c.muted }]}>{event.amount > 0 ? '+' : ''}{event.amount}</Text>
           </View>

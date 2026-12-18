@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readMigration } from "./helpers/read-migration.mjs";
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const sql = readMigration("platform_admin_control_centre");
 const webAdmin = read("../src/components/admin/AdminControlCenter.tsx");
 const webExtensions = read("../src/components/admin/PlatformAdminExtensions.tsx");
 const mobileAdmin = read("../AthleteN-Mobile/src/app/admin-panel.tsx");
 const mobileOperations = read("../AthleteN-Mobile/src/app/admin-operations.tsx");
+const scopeHardening = readMigration("harden_scoped_platform_admin_boundaries");
 
 test("Platform Admin migration leaves its transaction boundary to the migration runner", () => {
   assert.doesNotMatch(sql, /^\s*begin\s*;/im);
@@ -239,4 +240,36 @@ test("age-verification guardian approval remains separate and generic admin data
   assert.doesNotMatch(webAdmin, /select\("id,user_id,date_of_birth,parent_email/);
   assert.match(webAdmin, /Age-verification records are view-only here/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.get_my_platform_admin_permissions\(\) FROM public, anon/i);
+});
+
+test("scoped administrators cannot use uncovered legacy table or RPC gates", () => {
+  assert.match(scopeHardening, /create or replace function private\.platform_admin_resource_allowed/i);
+  assert.match(scopeHardening, /when 'finance_accounts','finance_transactions' then[\s\S]*?billing\.read/);
+  assert.match(scopeHardening, /when 'support_ticket_messages' then[\s\S]*?support\.manage/);
+  assert.match(scopeHardening, /when 'athlete_record_verifications' then[\s\S]*?verification\.read/);
+  assert.match(scopeHardening, /create policy platform_admin_scope_select[\s\S]*?as restrictive/i);
+  assert.match(scopeHardening, /v_self_delete := ' or user_id=\(select auth\.uid\(\)\)'/i);
+  for (const table of [
+    "'athlete_record_verifications'",
+    "'connection_codes'",
+    "'finance_accounts'",
+    "'finance_transactions'",
+    "'support_ticket_messages'",
+    "'user_navigation_preferences'",
+  ]) {
+    assert.ok(scopeHardening.includes(table), `missing restrictive scope overlay for ${table}`);
+  }
+  for (const permission of [
+    "'verification.athlete.manage'",
+    "'support.manage'",
+    "'account.manage'",
+    "'announcements.manage'",
+    "'verification.review'",
+    "'verification.read'",
+  ]) {
+    assert.ok(scopeHardening.includes(permission), `missing scoped RPC permission ${permission}`);
+  }
+  assert.match(scopeHardening, /Expected exactly one reviewed authorization gate/);
+  assert.match(scopeHardening, /Expected authorization function .* is missing/);
+  assert.match(scopeHardening, /public\.can_view_athlete\(uuid\).*verification\.read/);
 });

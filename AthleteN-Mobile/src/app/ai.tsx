@@ -9,6 +9,7 @@ import { Icon } from '@/components/mobile-ui';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { validMinutes, validWeight } from '@/lib/performance';
+import { addDaysToDateIso, getIndiaDateIso } from '@/lib/format-date.mjs';
 import { PerformanceLine, ProgressRing, ChartPoint } from '@/components/performance-chart';
 
 const c=Colors.dark;
@@ -21,12 +22,12 @@ export default function AIScreen(){
   if(!session){setLoadError('Sign in to view your saved performance data.');return}
   setRefreshing(true);setLoadError('');
   try{
-   const uid=session.user.id;const now=new Date();const days:string[]=[];for(let i=13;i>=0;i--){const d=new Date(now);d.setDate(now.getDate()-i);days.push([d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'))}
+   const uid=session.user.id;const today=getIndiaDateIso();const days:string[]=[];for(let i=13;i>=0;i--){days.push(addDaysToDateIso(today,-i)||today)}
    const [t,w,g,e]=await Promise.all([
     supabase.from('training_sessions').select('minutes,session_date').eq('user_id',uid).gte('session_date',days[0]).lte('session_date',days[13]),
     supabase.from('weight_logs').select('weight_kg,logged_at').eq('user_id',uid).order('logged_at',{ascending:false}).limit(14),
     supabase.from('goals').select('progress,status').eq('user_id',uid),
-    supabase.from('tournaments').select('id',{count:'exact',head:true}).eq('user_id',uid).gte('starts_at',now.toISOString())
+    supabase.from('tournaments').select('id',{count:'exact',head:true}).eq('user_id',uid).gte('starts_at',new Date().toISOString())
    ]);
    const failures=[['training',t.error],['weight',w.error],['goals',g.error],['competitions',e.error]].filter(([,error])=>Boolean(error));
    if(failures.length){console.warn('[AthleteN] performance query errors',failures);throw new Error('One or more account data queries failed.')}

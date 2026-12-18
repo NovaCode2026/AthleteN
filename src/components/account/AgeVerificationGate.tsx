@@ -1,3 +1,5 @@
+import { formatDateTimeDmy, getIndiaDateIso } from "../../utils/format-date.mjs";
+import DateField from "../DateField";
 import { useEffect, useState } from "react";
 import { BadgeCheck, Clock3, ShieldCheck } from "lucide-react";
 import { requireSupabase } from "../../lib/supabase";
@@ -16,17 +18,16 @@ function normalizeDob(value: string) {
   if (!iso && !dmy) return "";
   const date = new Date(Date.UTC(year, month - 1, day));
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return "";
-  return date.toISOString().slice(0, 10);
+  const normalized = date.toISOString().slice(0, 10);
+  return normalized <= getIndiaDateIso() ? normalized : "";
 }
 function ageFromDob(value: string) {
   const normalized = normalizeDob(value);
   if (!normalized) return -1;
-  const dob = new Date(`${normalized}T00:00:00`);
-  if (Number.isNaN(dob.getTime())) return -1;
-  const now = new Date();
-  let age = now.getFullYear() - dob.getFullYear();
-  const month = now.getMonth() - dob.getMonth();
-  if (month < 0 || (month === 0 && now.getDate() < dob.getDate())) age -= 1;
+  const [dobYear, dobMonth, dobDay] = normalized.split("-").map(Number);
+  const [todayYear, todayMonth, todayDay] = getIndiaDateIso().split("-").map(Number);
+  let age = todayYear - dobYear;
+  if (todayMonth < dobMonth || (todayMonth === dobMonth && todayDay < dobDay)) age -= 1;
   return age;
 }
 
@@ -100,11 +101,11 @@ export default function AgeVerificationGate({ profile, refresh, children }: Prop
       {status?.status === "pending" ? <>
         <div className="notice" role="status"><Clock3 size={16} /> Waiting for parent/guardian approval.</div>
         <p>We sent an approval link to the parent/guardian email on file. The athlete account stays locked until approval is completed.</p>
-        {status.token_expires_at && <p className="muted">Approval link expires {new Date(status.token_expires_at).toLocaleString()}.</p>}
+        {status.token_expires_at && <p className="muted">Approval link expires {formatDateTimeDmy(status.token_expires_at)}.</p>}
         <button className="btn primary" onClick={() => void startApproval()} disabled={busy}>{busy ? "Sending..." : "Resend approval email"}</button>
       </> : <>
         <p>Enter your date of birth accurately. AthleteN uses it only to determine whether parent/guardian approval is required.</p>
-        <label className="field"><span>Date of birth</span><input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} max={new Date().toISOString().slice(0,10)} readOnly={dateOfBirthLocked} required /></label>{dateOfBirthLocked&&<p className="muted">Date of birth is locked after first submission. Contact support to request a correction.</p>}
+        <DateField label="Date of birth" value={dateOfBirth} onChange={setDateOfBirth} maxDate={getIndiaDateIso()} readOnly={dateOfBirthLocked} required />{dateOfBirthLocked&&<p className="muted">Date of birth is locked after first submission. Contact support to request a correction.</p>}
         {needsParent && <label className="field"><span>Parent / guardian email</span><input type="email" value={parentEmail} onChange={(e) => setParentEmail(e.target.value)} placeholder="parent@example.com" required /></label>}
         {age >= 18 && <p className="notice" role="status"><BadgeCheck size={16} /> You are 18 or older, so parent/guardian approval is not required.</p>}
         <button className="btn primary" onClick={() => void startApproval()} disabled={busy}>{busy ? "Verifying..." : needsParent ? "Send parent approval request" : "Confirm age and continue"}</button>

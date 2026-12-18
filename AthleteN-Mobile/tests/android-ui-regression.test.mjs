@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('profile header keeps the brand logo sized and avatar control inside its own frame', () => {
+  const source = read('../src/app/profile.tsx');
+  assert.match(source, /AthleteNLogo width=\{92\} height=\{56\} style=\{s\.logo\}/);
+  assert.match(source, /logo:\{width:92,height:56\}/);
+  assert.match(source, /accessibilityLabel="Change profile photo"[\s\S]*?style=\{s\.avatarWrap\}/);
+  assert.doesNotMatch(source, /Pressable[^\n]*style=\{s\.profileHero\}/);
+});
+
+test('More quick access tiles expose their labels and accessible actions', () => {
+  const source = read('../src/app/explore.tsx');
+  assert.match(source, /accessibilityLabel=\{`\$\{item\.title\} quick access`\}/);
+  assert.match(source, /minHeight: 104/);
+  assert.match(source, /numberOfLines=\{1\} adjustsFontSizeToFit/);
+  assert.match(source, /<Icon name="arrow" size=\{14\}/);
+});
+
+test('dashboard stacks compact branding above actions so the full brand subtitle can wrap', () => {
+  const source = read('../src/app/home.tsx');
+  assert.match(source, /stackedHeader=screenWidth<430/);
+  assert.match(source, /headerStacked:\{flexDirection:'column'/);
+  assert.match(source, /brandSub,compactHeader&&s\.brandSubCompact\]\}>ATHLETE PERFORMANCE/);
+  assert.doesNotMatch(source, /brandSub,compactHeader&&s\.brandSubCompact\]\} numberOfLines=\{1\}/);
+});
+
+test('auth content respects bottom safe areas and keeps account switching reachable while scrolling', () => {
+  const source = read('../src/components/auth-screen.tsx');
+  assert.match(source, /<SafeAreaView style=\{styles\.screen\} edges=\{\['top','bottom'\]\}>/);
+  assert.match(source, /<ScrollView contentContainerStyle=\{styles\.scrollContent\}[^>]*keyboardShouldPersistTaps="handled"/);
+  assert.match(source, /paddingBottom:shortScreen\?34:40/);
+  assert.match(source, /accessibilityLabel=\{register \? 'Sign in to your account' : 'Create an account'\}/);
+  assert.match(source, /styles\.switch/);
+});
+
+test('shared More screen uses both safe-area edges and scroll content clears the navigation bar', () => {
+  const source = read('../src/components/mobile-ui.tsx');
+  assert.match(source, /SafeAreaView style=\{s\.screen\} edges=\{\['top','bottom'\]\}/);
+  assert.match(source, /paddingBottom:190/);
+  assert.match(source, /paddingBottom:88/);
+});
+
+test('global render-error fallback keeps exception details out of the Android UI', () => {
+  const source = read('../src/app/_layout.tsx');
+  assert.match(source, /console\.error\('\[AthleteN\] render error', error\)/);
+  assert.match(source, /A temporary app error stopped this screen from loading/);
+  assert.doesNotMatch(source, /this\.state\.error\.message/);
+  assert.match(source, /RETRY SCREEN/);
+});

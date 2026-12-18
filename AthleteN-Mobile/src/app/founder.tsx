@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { formatDateTimeDmy } from "../lib/format-date.mjs";
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -181,7 +182,7 @@ export default function FounderWorkspaceScreen() {
           {release?.published ? <>
             <Text style={s.releaseTitle}>AthleteN {release.version}</Text>
             <Text style={s.meta}>Build {release.version_code} · Minimum supported build {release.minimum_version_code}</Text>
-            <Text style={s.meta}>Published {new Date(release.updated_at).toLocaleString()}</Text>
+            <Text style={s.meta}>Published {formatDateTimeDmy(release.updated_at)}</Text>
           </> : <Text style={s.body}>No Android release is currently published. Publish the signed APK from Android Release Control when the build is ready.</Text>}
           <Action title="Android Release Control" description="Upload and publish a signed APK from this phone." icon="upload" onPress={() => router.push('/admin-releases')}/>
         </View>
@@ -266,7 +267,7 @@ export default function FounderWorkspaceScreen() {
           {audits.length ? audits.map((entry) => (
             <View key={entry.id} style={s.auditRow}>
               <Text style={s.auditAction}>{entry.action}</Text>
-              <Text style={s.meta}>{entry.entity_table} · {new Date(entry.created_at).toLocaleString()}</Text>
+              <Text style={s.meta}>{entry.entity_table} · {formatDateTimeDmy(entry.created_at)}</Text>
             </View>
           )) : <Text style={s.empty}>No recent audit events are visible.</Text>}
           <Action title="Full Audit & Security Records" description="Open the admin data catalogue for available system history." icon="shield" onPress={() => router.push('/admin')}/>

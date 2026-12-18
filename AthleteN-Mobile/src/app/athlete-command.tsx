@@ -4,6 +4,7 @@ import { Pressable,Text,View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { getIndiaDateIso } from '@/lib/format-date.mjs';
 import { Screen,Header,Section,Card,FeatureRow,c,RefreshButton } from '@/components/mobile-ui';
 
 export default function AthleteCommand(){
@@ -11,7 +12,7 @@ export default function AthleteCommand(){
  const load=useCallback(async()=>{
   if(!session){setData({today:null,plan:null,unread:0,challenges:[],checklist:[]});return}
   setBusy(true);setLoadError('');
-  const uid=session.user.id;const localNow=new Date();const now=[localNow.getFullYear(),String(localNow.getMonth()+1).padStart(2,'0'),String(localNow.getDate()).padStart(2,'0')].join('-');
+  const uid=session.user.id;const now=getIndiaDateIso();
   try{
    const [t,p,n,ch,cl]=await Promise.all([
     supabase.from('training_sessions').select('id,title,minutes,session_date').eq('user_id',uid).eq('session_date',now).order('created_at',{ascending:false}).limit(1).maybeSingle(),

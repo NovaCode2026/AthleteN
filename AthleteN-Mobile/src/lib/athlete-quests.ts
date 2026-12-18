@@ -1,3 +1,5 @@
+import { getIndiaDateIso, getIndiaIsoWeek, getIndiaYearMonth } from './format-date.mjs';
+
 export type QuestCadence = 'daily' | 'weekly' | 'monthly';
 
 export type AthleteQuest = {
@@ -40,21 +42,8 @@ export const ATHLETE_QUESTS: AthleteQuest[] = [
   },
 ];
 
-function localDateKey(date: Date) {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
-}
-
-function isoWeekKey(date: Date) {
-  const value = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const day = value.getUTCDay() || 7;
-  value.setUTCDate(value.getUTCDate() + 4 - day);
-  const yearStart = new Date(Date.UTC(value.getUTCFullYear(), 0, 1));
-  const week = Math.ceil((((value.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
-  return `${value.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
-}
-
 export function getQuestPeriodKey(cadence: QuestCadence, date = new Date()) {
-  if (cadence === 'daily') return localDateKey(date);
-  if (cadence === 'weekly') return isoWeekKey(date);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  if (cadence === 'daily') return getIndiaDateIso(date);
+  if (cadence === 'weekly') return getIndiaIsoWeek(date);
+  return getIndiaYearMonth(date);
 }

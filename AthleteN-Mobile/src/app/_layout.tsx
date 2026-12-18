@@ -29,11 +29,8 @@ class AppErrorBoundary extends React.Component<React.PropsWithChildren<{ title?:
     return (
       <View style={{ flex: 1, backgroundColor: Colors.dark.background, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 14 }}>
         <Text style={{ color: Colors.dark.text, fontSize: 21, fontWeight: '900', textAlign: 'center' }}>{this.props.title || 'AthleteN hit a screen error'}</Text>
-        <Text style={{ color: Colors.dark.muted, fontSize: 11, lineHeight: 17, textAlign: 'center' }}>
-          Startup was interrupted, but the app caught the error instead of leaving a blank screen.
-        </Text>
-        <Text selectable style={{ color: Colors.dark.warning || '#F6B94A', fontSize: 10, lineHeight: 15, textAlign: 'center' }}>
-          {String(this.state.error.message || this.state.error).slice(0, 700)}
+        <Text style={{ color: Colors.dark.muted, fontSize: 13, lineHeight: 19, textAlign: 'center' }}>
+          A temporary app error stopped this screen from loading. Try again, or contact support if the problem continues.
         </Text>
         <Pressable
           onPress={() => this.setState({ error: null })}

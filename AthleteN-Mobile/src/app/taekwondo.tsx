@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatDateDmy, getIndiaDateIso } from '@/lib/format-date.mjs';
 import { useRouter } from 'expo-router';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
@@ -17,7 +18,7 @@ const POOMSAE_FORMS = [
 ];
 const CATEGORIES = ['Individual','Pair','Team','Freestyle','Other'];
 const FOCUS_OPTIONS = ['Stance & balance','Technique accuracy','Timing & rhythm','Power & control','Presentation','Freestyle choreography'];
-const today = () => new Date().toISOString().slice(0,10);
+const today = () => getIndiaDateIso();
 const normalizeDiscipline = (value: unknown): Discipline | null => {
   const current = String(value || '').toLowerCase();
   return current === 'poomsae' ? 'poomsae' : current === 'kyorugi' ? 'kyorugi' : null;
@@ -158,7 +159,7 @@ export default function TaekwondoScreen() {
           <Section title="RECENT PRACTICE">
             {training.length ? training.slice(0,8).map(x=><Card key={x.id}>
               <Text style={{color:c.text,fontSize:13,fontWeight:'900'}}>{x.poomsae_name || x.title}</Text>
-              <Text style={{color:c.muted,fontSize:10}}>{x.session_date} · {x.category || 'Category not set'} · {x.focus || 'Focus not set'}</Text>
+              <Text style={{color:c.muted,fontSize:10}}>{formatDateDmy(x.session_date)} · {x.category || 'Category not set'} · {x.focus || 'Focus not set'}</Text>
               <Text style={{color:c.muted,fontSize:10}}>{x.repetitions === null || x.repetitions === undefined ? 'Repetitions not recorded' : String(x.repetitions) + ' repetitions'}</Text>
               {x.notes ? <Text style={{color:c.muted,fontSize:10}}>{x.notes}</Text> : null}
             </Card>) : <Empty text="No Poomsae practice logged yet. Start with Log Form Practice." />}
@@ -169,7 +170,7 @@ export default function TaekwondoScreen() {
                 <Text style={{color:c.text,fontSize:13,fontWeight:'900',flex:1}}>{x.poomsae_name}</Text>
                 <Text style={{color:c.accentBright,fontSize:10,fontWeight:'900'}}>{x.result ? String(x.result).toUpperCase() : 'RECORDED'}</Text>
               </View>
-              <Text style={{color:c.muted,fontSize:10}}>{x.event_name} · {x.event_date || 'Date not set'} · {x.category || 'Category not set'}</Text>
+              <Text style={{color:c.muted,fontSize:10}}>{x.event_name} · {formatDateDmy(x.event_date)} · {x.category || 'Category not set'}</Text>
               <Text style={{color:c.muted,fontSize:10}}>Score: {x.score ?? '—'} / 10 · {x.placing ? 'Place ' + x.placing : 'Placing not recorded'}</Text>
               {x.notes ? <Text style={{color:c.muted,fontSize:10}}>{x.notes}</Text> : null}
             </Card>) : <Empty text="No official Poomsae results yet. Record a result after an event." />}
@@ -189,7 +190,7 @@ export default function TaekwondoScreen() {
                 <Text style={{color:c.text,fontSize:13,fontWeight:'900',flex:1}}>{x.opponent_name || 'Opponent not set'}</Text>
                 <Text style={{color:x.result==='win'?c.success:x.result==='loss'?c.danger:c.warning,fontWeight:'900',fontSize:9}}>{String(x.result||'PENDING').toUpperCase()}</Text>
               </View>
-              <Text style={{color:c.muted,fontSize:10}}>{x.event_name || 'Event'} · {x.event_date || 'Date not set'}{x.athlete_score != null ? ' · ' + x.athlete_score + '–' + x.opponent_score : ''}</Text>
+              <Text style={{color:c.muted,fontSize:10}}>{x.event_name || 'Event'} · {formatDateDmy(x.event_date)}{x.athlete_score != null ? ' · ' + x.athlete_score + '–' + x.opponent_score : ''}</Text>
               {x.round_name ? <Text style={{color:c.muted,fontSize:10}}>Round: {x.round_name}</Text> : null}
             </Card>) : <Empty text="No Kyorugi bouts recorded yet." />}
           </Section>
@@ -199,7 +200,7 @@ export default function TaekwondoScreen() {
       <Section title={isPoomsae ? 'POOMSAE TRAINING HISTORY' : 'KYORUGI TRAINING HISTORY'}>
         {training.length ? training.slice(0,8).map(x=><Card key={x.id}>
           <Text style={{color:c.text,fontSize:13,fontWeight:'900'}}>{x.title}</Text>
-          <Text style={{color:c.muted,fontSize:10}}>{x.session_date} · {x.focus || 'General'}{x.rounds ? ' · ' + x.rounds + ' rounds' : ''}{x.repetitions ? ' · ' + x.repetitions + ' reps' : ''}</Text>
+          <Text style={{color:c.muted,fontSize:10}}>{formatDateDmy(x.session_date)} · {x.focus || 'General'}{x.rounds ? ' · ' + x.rounds + ' rounds' : ''}{x.repetitions ? ' · ' + x.repetitions + ' reps' : ''}</Text>
         </Card>) : <Empty text="No discipline-specific sessions logged yet." />}
       </Section>
       {message ? <Text style={{color:c.accentBright,fontSize:10,lineHeight:16}}>{message}</Text> : null}

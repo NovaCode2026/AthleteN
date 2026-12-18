@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { supabase } from "../../lib/supabase";
+import { formatDateDmy } from "../../utils/format-date.mjs";
 
 type CalendarItem = {
   id: string;
@@ -36,9 +37,8 @@ function safeTime(value: unknown) {
     ? ""
     : parsed.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
-function dateLabel(key: string, options: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long", year: "numeric" }) {
-  const parsed = new Date(key + "T12:00:00");
-  return Number.isNaN(parsed.getTime()) ? key : parsed.toLocaleDateString(undefined, options);
+function dateLabel(key: string) {
+  return formatDateDmy(key, key || "Date unavailable");
 }
 
 export default function CalendarPage() {

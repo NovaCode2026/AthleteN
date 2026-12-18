@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { formatDateDmy, getIndiaDateIso } from "../lib/format-date.mjs";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -9,7 +10,7 @@ import { supabase } from '@/lib/supabase';
 const pad=(value:number)=>String(value).padStart(2,'0');
 const dayKey=(date:Date)=>date.getFullYear()+'-'+pad(date.getMonth()+1)+'-'+pad(date.getDate());
 const parseDay=(value:string)=>new Date(String(value).slice(0,10)+'T12:00:00');
-const prettyDate=(value?:string|null)=>value?parseDay(String(value)).toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'}):'Date not set';
+const prettyDate=(value?:string|null)=>value?formatDateDmy(value):'Date not set';
 const statusColor=(status:string)=>status==='present'?c.success:status==='late'?c.warning:status==='absent'?c.danger:status==='excused'?c.muted:c.textSecondary;
 
 function Stat({label,value,color=c.text}:{label:string;value:string|number;color?:string}){
@@ -51,8 +52,8 @@ export default function AcademyAthleteDetail(){
  const [groups,setGroups]=useState<any[]>([]);
  const [groupSessions,setGroupSessions]=useState<any[]>([]);
  const [attendance,setAttendance]=useState<any[]>([]);
- const [month,setMonth]=useState(new Date(new Date().getFullYear(),new Date().getMonth(),1));
- const [selectedDay,setSelectedDay]=useState(dayKey(new Date()));
+ const [month,setMonth]=useState(()=>{const today=parseDay(getIndiaDateIso());return new Date(today.getFullYear(),today.getMonth(),1)});
+ const [selectedDay,setSelectedDay]=useState(getIndiaDateIso());
  const [loading,setLoading]=useState(true);
  const [refreshing,setRefreshing]=useState(false);
  const [error,setError]=useState('');
@@ -162,11 +163,11 @@ export default function AcademyAthleteDetail(){
   const rows:any[]=[];
   groupSessions.filter((row:any)=>row.status!=='cancelled').forEach((row:any)=>{
    const record=attendanceMap.get(row.id);
-   rows.push({id:'group-'+row.id,day:String(row.session_date).slice(0,10),kind:'attendance',title:row.title||'Academy training',time:row.start_time,subtitle:(groupNames.get(row.group_id)||'Training group')+(row.training_type?' · '+row.training_type:''),status:record?.status||(String(row.session_date)<=dayKey(new Date())?'not marked':'scheduled'),note:record?.note||row.notes||null});
+   rows.push({id:'group-'+row.id,day:String(row.session_date).slice(0,10),kind:'attendance',title:row.title||'Academy training',time:row.start_time,subtitle:(groupNames.get(row.group_id)||'Training group')+(row.training_type?' · '+row.training_type:''),status:record?.status||(String(row.session_date)<=getIndiaDateIso()?'not marked':'scheduled'),note:record?.note||row.notes||null});
   });
-  calendarEvents.forEach((row:any)=>rows.push({id:'calendar-'+row.id,day:dayKey(new Date(row.event_date)),kind:row.event_type||'reminder',title:row.title, time:row.event_date,subtitle:row.notes||'Athlete calendar event',status:null}));
+  calendarEvents.forEach((row:any)=>rows.push({id:'calendar-'+row.id,day:getIndiaDateIso(row.event_date),kind:row.event_type||'reminder',title:row.title, time:row.event_date,subtitle:row.notes||'Athlete calendar event',status:null}));
   training.forEach((row:any)=>rows.push({id:'training-'+row.id,day:String(row.session_date).slice(0,10),kind:'training log',title:row.title||'Logged training',time:null,subtitle:(row.minutes?row.minutes+' minutes':'')+(row.intensity?' · '+row.intensity:''),status:null,note:row.notes}));
-  tournaments.forEach((row:any)=>{if(row.starts_at)rows.push({id:'competition-'+row.id,day:String(row.starts_at).slice(0,10),kind:'competition',title:row.name, time:null,subtitle:[row.location,row.status].filter(Boolean).join(' · '),status:null});});
+  tournaments.forEach((row:any)=>{if(row.starts_at)rows.push({id:'competition-'+row.id,day:getIndiaDateIso(row.starts_at),kind:'competition',title:row.name, time:null,subtitle:[row.location,row.status].filter(Boolean).join(' · '),status:null});});
   return rows.filter((row:any)=>row.day).sort((a:any,b:any)=>a.day.localeCompare(b.day));
  },[groupSessions,attendanceMap,groupNames,calendarEvents,training,tournaments]);
  const calendarDays=useMemo(()=>{

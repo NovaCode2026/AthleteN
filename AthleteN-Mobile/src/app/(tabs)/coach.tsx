@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { Screen, Card, c, Icon } from '@/components/mobile-ui';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { addDaysToDateIso, getIndiaDateIso } from '@/lib/format-date.mjs';
 import CoachNav from '@/components/coach-nav';
 import PlanSection from '@/components/plan-section';
 
@@ -108,7 +109,7 @@ export default function Coach() {
     }
     const links = await supabase.from('coach_athlete_links').select('athlete_user_id').eq('coach_user_id', profile.user_id).eq('status', 'active');
     if (links.error) throw links.error;
-    const today = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const today = getIndiaDateIso();
     const coachGroups = await supabase.from('training_groups').select('id,name').eq('coach_user_id',profile.user_id).eq('active',true);
     if (coachGroups.error) throw coachGroups.error;
     const coachGroupRows = coachGroups.data || [];
@@ -137,12 +138,10 @@ export default function Coach() {
       setLosses(results.filter((m: any) => /loss/i.test(String(m.result || ''))).length);
       setDraws(results.filter((m: any) => /draw|tie/i.test(String(m.result || ''))).length);
 
-      const since = new Date();
-      since.setDate(since.getDate() - 6);
       const groupRows = await supabase.from('training_groups').select('id').eq('coach_user_id', profile.user_id).eq('active', true);
       if (groupRows.error) throw groupRows.error;
       const groupIds = (groupRows.data || []).map((g:any)=>g.id);
-      const sessionRows = groupIds.length ? await supabase.from('training_group_sessions').select('id,session_date').in('group_id',groupIds).gte('session_date',since.toISOString().slice(0,10)).neq('status','cancelled').order('session_date',{ascending:true}) : {data:[],error:null} as any;
+      const sessionRows = groupIds.length ? await supabase.from('training_group_sessions').select('id,session_date').in('group_id',groupIds).gte('session_date',(addDaysToDateIso(today, -6) || today)).neq('status','cancelled').order('session_date',{ascending:true}) : {data:[],error:null} as any;
       if (sessionRows.error) throw sessionRows.error;
       const sessionIds = (sessionRows.data || []).map((s:any)=>s.id);
       const attendanceRows = sessionIds.length ? await supabase.from('training_group_attendance').select('session_id,athlete_user_id,status').in('session_id',sessionIds).in('status',['present','late']) : {data:[],error:null} as any;
@@ -151,10 +150,11 @@ export default function Coach() {
       for (const a of attendanceRows.data || []) attendedBySession.set(a.session_id,(attendedBySession.get(a.session_id)||0)+1);
       const points: DayPoint[] = [];
       for (let i = 6; i >= 0; i -= 1) {
-        const d = new Date(); d.setDate(d.getDate()-i);
-        const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        const key=addDaysToDateIso(today,-i)||today;
+        const dayDate=new Date(`${key}T00:00:00Z`);
         const todays=(sessionRows.data||[]).filter((s:any)=>String(s.session_date).slice(0,10)===key);
-        points.push({label:d.toLocaleDateString(undefined,{weekday:'short'}).slice(0,2),sessions:todays.length,attended:todays.reduce((n:number,s:any)=>n+(attendedBySession.get(s.id)||0),0)});
+        const label=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',weekday:'short'}).format(dayDate).slice(0,2);
+        points.push({label,sessions:todays.length,attended:todays.reduce((n:number,s:any)=>n+(attendedBySession.get(s.id)||0),0)});
       }
       setTrainingPoints(points);
     } else {

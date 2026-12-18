@@ -59,9 +59,55 @@ CREATE TABLE public.support_tickets (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL,
   status text NOT NULL DEFAULT 'open',
+  visibility text NOT NULL DEFAULT 'private',
   subject text NOT NULL DEFAULT 'Test support case',
   created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE public.support_ticket_messages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  ticket_id uuid NOT NULL REFERENCES public.support_tickets(id) ON DELETE CASCADE,
+  sender_id uuid NOT NULL,
+  body text NOT NULL,
+  internal boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.connection_codes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  code text NOT NULL,
+  owner_user_id uuid NOT NULL,
+  owner_type text NOT NULL,
+  academy_id uuid,
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.athlete_record_verifications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  athlete_user_id uuid NOT NULL,
+  record_type text NOT NULL,
+  record_id uuid NOT NULL,
+  evidence_path text,
+  note text,
+  status text NOT NULL DEFAULT 'pending',
+  submitted_by uuid NOT NULL,
+  reviewed_by uuid,
+  reviewed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.taekwondo_belt_history
+  ADD COLUMN IF NOT EXISTS coach_user_id uuid,
+  ADD COLUMN IF NOT EXISTS academy_id uuid,
+  ADD COLUMN IF NOT EXISTS previous_belt text,
+  ADD COLUMN IF NOT EXISTS new_belt text,
+  ADD COLUMN IF NOT EXISTS approved_at timestamptz,
+  ADD COLUMN IF NOT EXISTS notes text;
+ALTER TABLE public.taekwondo_weight_category_decisions
+  ADD COLUMN IF NOT EXISTS coach_user_id uuid,
+  ADD COLUMN IF NOT EXISTS academy_id uuid,
+  ADD COLUMN IF NOT EXISTS athlete_weight_kg numeric,
+  ADD COLUMN IF NOT EXISTS category text,
+  ADD COLUMN IF NOT EXISTS decided_at timestamptz DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS notes text;
 CREATE TABLE public.announcements (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   title text NOT NULL,
@@ -129,6 +175,12 @@ DO $tables$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY[
+    'athlete_challenges','athlete_milestones','athlete_seasons','athlete_timeline_events',
+    'competition_journals','dashboard_widgets','fight_iq_entries','hydration_logs',
+    'instagram_connections','instagram_discovery_connections','instagram_discovery_oauth_states',
+    'instagram_oauth_states','kyorugi_bouts','kyorugi_training_metrics','nutrition_logs',
+    'personal_records','poomsae_performances','poomsae_training_metrics','taekwondo_training_logs',
+    'technique_progress','user_navigation_preferences',
     'training_sessions','training_plans','attendance_records','tournaments','matches','medals',
     'certificates','documents','weight_logs','calendar_events','competition_checklists','injuries',
     'goals','tournament_scans','referrals','athlete_badges','ai_usage_events','subscription_usage',
@@ -221,6 +273,92 @@ AS $function$
 $function$;
 GRANT EXECUTE ON FUNCTION private.is_platform_admin() TO authenticated;
 GRANT EXECUTE ON FUNCTION private.is_super_admin() TO authenticated;
+
+-- Minimal legacy RPC bodies let the candidate hardening migration exercise the
+-- exact production authorization-gate substitutions without production data.
+CREATE OR REPLACE FUNCTION public.admin_award_badge(p_user_id uuid,p_badge_key text,p_metadata jsonb DEFAULT '{}'::jsonb)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $function$ begin
+  if auth.uid() is null or not public.is_platform_admin() then raise exception 'Administrator access required'; end if;
+  RETURN gen_random_uuid();
+END; $function$;
+CREATE OR REPLACE FUNCTION public.admin_revoke_badge(p_badge_id uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $function$ begin
+  if auth.uid() is null or not public.is_platform_admin() then raise exception 'Administrator access required'; end if;
+  RETURN true;
+END; $function$;
+CREATE OR REPLACE FUNCTION public.admin_set_user_plan(p_user_id uuid,p_plan_id text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $function$ begin
+  if auth.uid() is null or not public.is_platform_admin() then raise exception 'Administrator access required'; end if;
+END; $function$;
+CREATE OR REPLACE FUNCTION public.admin_upsert_badge_definition(p_badge_key text,p_badge_label text,p_description text,p_category text DEFAULT 'achievement',p_rarity text DEFAULT 'common',p_icon text DEFAULT '🏅',p_is_system_badge boolean DEFAULT false)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $function$ begin
+  if auth.uid() is null or not public.is_platform_admin() then raise exception 'Administrator access required'; end if;
+  RETURN p_badge_key;
+END; $function$;
+CREATE OR REPLACE FUNCTION public.evaluate_athlete_badges(p_user_id uuid)
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $function$ begin
+  if auth.uid() is null or (p_user_id <> auth.uid() and not public.is_platform_admin()) then raise exception 'Only the athlete or an administrator can evaluate badges'; end if;
+  RETURN 0;
+END; $function$;
+CREATE OR REPLACE FUNCTION public.close_support_ticket(p_ticket_id uuid,p_resolution text DEFAULT NULL)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $function$ begin
+  if not (private.is_platform_admin() or exists(select 1 from public.support_tickets st where st.id=p_ticket_id and st.user_id=auth.uid())) then raise exception 'not authorized'; end if;
+END; $function$;
+CREATE OR REPLACE FUNCTION public.find_user_by_account_code(p_code text)
+RETURNS TABLE(user_id uuid,full_name text,role text,account_code text) LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $function$ begin
+  if not public.is_platform_admin() then raise exception 'not authorized'; end if;
+  RETURN QUERY SELECT p.user_id,p.full_name,p.role,p.account_code FROM public.profiles p WHERE p.account_code=p_code;
+END; $function$;
+CREATE OR REPLACE FUNCTION public.publish_announcement(p_title text,p_body text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $function$ begin
+  if not private.is_platform_admin() then raise exception 'admin access required'; end if;
+  RETURN gen_random_uuid();
+END; $function$;
+CREATE OR REPLACE FUNCTION public.review_record_verification(p_verification_id uuid,p_status text,p_note text DEFAULT NULL)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $function$ begin
+  if not (private.is_platform_admin() or false) then raise exception 'Only a linked coach or platform admin can review this record'; end if;
+END; $function$;
+CREATE OR REPLACE FUNCTION public.review_weight_verification(p_weight_id uuid,p_status text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $function$ begin
+  if not (private.is_platform_admin() or false) then raise exception 'Only a linked coach or platform admin can review this record'; end if;
+END; $function$;
+CREATE OR REPLACE FUNCTION public.get_reward_admin_overview()
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $function$ DECLARE v_actor uuid := auth.uid(); BEGIN
+  IF NOT EXISTS(SELECT 1 FROM public.profiles p WHERE p.user_id=v_actor AND p.role IN ('admin', 'super_admin')) THEN RAISE EXCEPTION 'Administrator access required'; END IF;
+  RETURN '{}'::jsonb;
+END; $function$;
+CREATE OR REPLACE FUNCTION public.pause_rewarded_ads(p_reason text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $function$ DECLARE v_actor uuid := auth.uid(); BEGIN
+  IF NOT EXISTS(SELECT 1 FROM public.profiles p WHERE p.user_id=v_actor AND p.role IN ('admin', 'super_admin')) THEN RAISE EXCEPTION 'Administrator access required'; END IF;
+  RETURN jsonb_build_object('paused',true);
+END; $function$;
+
+REVOKE ALL ON FUNCTION public.admin_award_badge(uuid,text,jsonb),
+  public.admin_revoke_badge(uuid),public.admin_set_user_plan(uuid,text),
+  public.admin_upsert_badge_definition(text,text,text,text,text,text,boolean),
+  public.evaluate_athlete_badges(uuid),public.close_support_ticket(uuid,text),
+  public.find_user_by_account_code(text),public.publish_announcement(text,text),
+  public.review_record_verification(uuid,text,text),public.review_weight_verification(uuid,text),
+  public.get_reward_admin_overview(),public.pause_rewarded_ads(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_award_badge(uuid,text,jsonb),
+  public.admin_revoke_badge(uuid),public.admin_set_user_plan(uuid,text),
+  public.admin_upsert_badge_definition(text,text,text,text,text,text,boolean),
+  public.evaluate_athlete_badges(uuid),public.close_support_ticket(uuid,text),
+  public.find_user_by_account_code(text),public.publish_announcement(text,text),
+  public.review_record_verification(uuid,text,text),public.review_weight_verification(uuid,text),
+  public.get_reward_admin_overview(),public.pause_rewarded_ads(text) TO authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION private.guard_profile_role_change()
 RETURNS trigger
@@ -336,6 +474,32 @@ CREATE POLICY fixture_admin_notifications ON public.notifications
   USING (private.is_platform_admin() OR user_id=(SELECT auth.uid()))
   WITH CHECK (private.is_platform_admin() OR user_id=(SELECT auth.uid()));
 
+CREATE POLICY fixture_admin_finance_accounts ON public.finance_accounts
+  FOR ALL TO authenticated
+  USING (private.is_platform_admin() OR owner_user_id=(SELECT auth.uid()))
+  WITH CHECK (private.is_platform_admin() OR owner_user_id=(SELECT auth.uid()));
+DROP POLICY IF EXISTS "finance transactions owner" ON public.finance_transactions;
+CREATE POLICY "finance transactions owner" ON public.finance_transactions
+  FOR ALL TO authenticated
+  USING (public.can_manage_finance_account(account_id))
+  WITH CHECK (public.can_manage_finance_account(account_id));
+
+CREATE POLICY fixture_admin_support_ticket_messages ON public.support_ticket_messages
+  FOR ALL TO authenticated
+  USING (private.is_platform_admin() OR EXISTS(
+    SELECT 1 FROM public.support_tickets st
+    WHERE st.id=support_ticket_messages.ticket_id AND (st.user_id=(SELECT auth.uid()) OR st.visibility='public')
+  ))
+  WITH CHECK (private.is_platform_admin() OR EXISTS(
+    SELECT 1 FROM public.support_tickets st
+    WHERE st.id=support_ticket_messages.ticket_id AND st.user_id=(SELECT auth.uid())
+  ));
+
+CREATE POLICY fixture_admin_athlete_challenges ON public.athlete_challenges
+  FOR ALL TO authenticated
+  USING (user_id=(SELECT auth.uid()) OR private.is_platform_admin())
+  WITH CHECK (user_id=(SELECT auth.uid()) OR private.is_platform_admin());
+
 GRANT USAGE ON SCHEMA public, private, storage TO authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated, service_role;
 GRANT SELECT ON storage.objects TO authenticated;
@@ -368,6 +532,17 @@ INSERT INTO public.ai_usage_events(user_id,status,payload)
 VALUES ('00000000-0000-0000-0000-000000000006','recorded','{"tokens":1}'::jsonb);
 INSERT INTO public.support_tickets(user_id,status,subject)
 VALUES ('00000000-0000-0000-0000-000000000006','open','Athlete help request');
+INSERT INTO public.support_ticket_messages(ticket_id,sender_id,body)
+SELECT id,'00000000-0000-0000-0000-000000000006','Help request details'
+FROM public.support_tickets WHERE user_id='00000000-0000-0000-0000-000000000006' LIMIT 1;
+INSERT INTO public.finance_accounts(owner_user_id,owner_type,name,currency)
+VALUES ('00000000-0000-0000-0000-000000000006','coach','Test finance account','INR');
+INSERT INTO public.finance_transactions(account_id,user_id,type,amount,category,transaction_date)
+SELECT id,'00000000-0000-0000-0000-000000000006','expense',100,'test',current_date
+FROM public.finance_accounts WHERE owner_user_id='00000000-0000-0000-0000-000000000006';
+INSERT INTO public.athlete_challenges(user_id,payload)
+VALUES ('00000000-0000-0000-0000-000000000006','{"title":"Athlete challenge"}'::jsonb),
+       ('00000000-0000-0000-0000-000000000004','{"title":"Operations admin challenge"}'::jsonb);
 INSERT INTO public.feedback_items(user_id,title,details,status,priority)
 VALUES ('00000000-0000-0000-0000-000000000006','Training feedback','Test feedback details','new','normal');
 INSERT INTO public.subscriptions(user_id,plan_id,provider,status,current_period_end)

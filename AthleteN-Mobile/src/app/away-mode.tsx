@@ -1,9 +1,11 @@
 // @ts-nocheck
+import { formatDateDmy } from '@/lib/format-date.mjs';
 import { useCallback,useEffect,useState } from 'react';
 import { Pressable,Text,TextInput,View } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { Screen,Header,Section,Card,Button,Field,c,RefreshButton,Icon } from '@/components/mobile-ui';
+import { DateField } from '@/components/date-field';
 
 const DEFAULT_PACKING_ITEMS=[
  'Sport kit / uniform','Required protective equipment','Event registration documents',
@@ -66,9 +68,9 @@ export default function AwayMode(){
   <Section title="CREATE A TRIP">
    <Card>
     <Field label="EVENT / COMPETITION" value={eventName} onChangeText={setEventName} placeholder="Competition name" maxLength={120}/>
-    <Field label="EVENT DATE · YYYY-MM-DD" value={eventDate} onChangeText={setEventDate} placeholder="2026-12-10"/>
+    <DateField label="EVENT DATE" value={eventDate} onChange={setEventDate} placeholder="DD-MM-YYYY"/>
     <Field label="VENUE" value={venue} onChangeText={setVenue} placeholder="Venue name or public location" maxLength={180}/>
-    <View style={{flexDirection:'row',gap:9}}><View style={{flex:1}}><Field label="DEPARTURE DATE" value={departureDate} onChangeText={setDepartureDate} placeholder="YYYY-MM-DD"/></View><View style={{flex:1}}><Field label="RETURN DATE" value={returnDate} onChangeText={setReturnDate} placeholder="YYYY-MM-DD"/></View></View>
+    <View style={{flexDirection:'row',gap:9}}><View style={{flex:1}}><DateField label="DEPARTURE DATE" value={departureDate} onChange={setDepartureDate} placeholder="DD-MM-YYYY"/></View><View style={{flex:1}}><DateField label="RETURN DATE" value={returnDate} onChange={setReturnDate} placeholder="DD-MM-YYYY" minDate={departureDate||undefined}/></View></View>
     <Text style={{color:c.muted,fontSize:9,fontWeight:'900'}}>PRIVATE NOTES</Text>
     <TextInput value={notes} onChangeText={setNotes} multiline maxLength={1200} placeholder="Add non-sensitive reminders…" placeholderTextColor={c.muted} style={[inputStyle,{minHeight:70,textAlignVertical:'top'}]}/>
     <Button title="CREATE TRAVEL PLAN" onPress={create} busy={busy}/>
@@ -77,7 +79,7 @@ export default function AwayMode(){
   <Section title="MY TRAVEL PLANS">
    {rows.map(plan=><Card key={plan.id}>
     <View style={{flexDirection:'row',alignItems:'flex-start',justifyContent:'space-between',gap:8}}>
-     <View style={{flex:1,gap:4}}><Text style={{color:c.text,fontSize:15,fontWeight:'900'}}>{plan.event_name}</Text><Text style={{color:c.accentBright,fontSize:10,fontWeight:'900'}}>{plan.event_date||'Date not set'} · {(plan.status||'planning').toUpperCase()}</Text><Text style={{color:c.muted,fontSize:10}}>{plan.venue||'Venue not set'}</Text><Text style={{color:c.muted,fontSize:9}}>Travel: {plan.departure_date||'—'} to {plan.return_date||'—'}</Text></View>
+     <View style={{flex:1,gap:4}}><Text style={{color:c.text,fontSize:15,fontWeight:'900'}}>{plan.event_name}</Text><Text style={{color:c.accentBright,fontSize:10,fontWeight:'900'}}>{formatDateDmy(plan.event_date)} · {(plan.status||'planning').toUpperCase()}</Text><Text style={{color:c.muted,fontSize:10}}>{plan.venue||'Venue not set'}</Text><Text style={{color:c.muted,fontSize:9}}>Travel: {formatDateDmy(plan.departure_date,'—')} to {formatDateDmy(plan.return_date,'—')}</Text></View>
      <Pressable accessibilityRole="button" accessibilityLabel="Delete travel plan" disabled={busy} onPress={()=>void removePlan(plan)}><Icon name="trash-can-outline" size={18} color={c.warning}/></Pressable>
     </View>
     <View style={{height:1,backgroundColor:c.border,marginVertical:10}}/>

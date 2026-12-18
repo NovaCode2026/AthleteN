@@ -6,6 +6,8 @@ BEGIN;
 INSERT INTO public.student_verifications(user_id,status,document_type,file_path)
 VALUES ('00000000-0000-0000-0000-000000000006','pending','bonafide',
         '00000000-0000-0000-0000-000000000006/bonafide.pdf');
+INSERT INTO public.age_verifications(user_id,date_of_birth,status)
+VALUES ('00000000-0000-0000-0000-000000000006',(current_date - interval '20 years')::date,'approved');
 INSERT INTO storage.objects(bucket_id,name)
 VALUES ('verification-proofs','00000000-0000-0000-0000-000000000006/bonafide.pdf');
 
@@ -160,6 +162,12 @@ BEGIN
 
   SELECT count(*) INTO v_queue FROM public.search_athlete_verification_reviews('Test Athlete',20);
   IF v_queue <> 1 THEN RAISE EXCEPTION 'Verification Admin should find one matching Athlete account'; END IF;
+  IF NOT public.is_age_approved('00000000-0000-0000-0000-000000000006') THEN
+    RAISE EXCEPTION 'Verification Admin with verification.read must inspect the Athlete age-approval state';
+  END IF;
+  IF NOT public.can_view_athlete('00000000-0000-0000-0000-000000000006') THEN
+    RAISE EXCEPTION 'Verification Admin with verification.read must use the athlete access helper';
+  END IF;
 
   IF NOT private.platform_admin_has_permission('verification.athlete.manage') THEN
     RAISE EXCEPTION 'Verification Admin is missing Athlete verification management permission';
@@ -531,5 +539,170 @@ BEGIN
   END;
 END;
 $test$;
+
+-- Scoped table policies also cover legacy admin paths outside the first table map.
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+SET LOCAL ROLE authenticated;
+DO $test$
+DECLARE v_finance integer; v_updated integer; v_transactions integer; v_deleted integer;
+BEGIN
+  IF NOT private.platform_admin_resource_allowed('finance_accounts','select')
+     OR private.platform_admin_resource_allowed('finance_accounts','update') THEN
+    RAISE EXCEPTION 'Finance scope must read, but not mutate, finance accounts';
+  END IF;
+  SELECT count(*) INTO v_finance FROM public.finance_accounts;
+  IF v_finance <> 1 THEN RAISE EXCEPTION 'Finance scope should read finance accounts'; END IF;
+  UPDATE public.finance_accounts SET name='unauthorized finance mutation';
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+  IF v_updated <> 0 THEN RAISE EXCEPTION 'Finance scope unexpectedly changed a finance account'; END IF;
+  IF public.can_manage_finance_account((SELECT id FROM public.finance_accounts LIMIT 1)) THEN
+    RAISE EXCEPTION 'Finance scope unexpectedly received write-capable account management';
+  END IF;
+  IF public.is_age_approved('00000000-0000-0000-0000-000000000006') THEN
+    RAISE EXCEPTION 'Finance scope unexpectedly read another user age-approval state';
+  END IF;
+  IF public.can_view_athlete('00000000-0000-0000-0000-000000000006') THEN
+    RAISE EXCEPTION 'Finance scope unexpectedly used the athlete access helper';
+  END IF;
+  SELECT count(*) INTO v_transactions FROM public.finance_transactions;
+  IF v_transactions <> 1 THEN RAISE EXCEPTION 'Finance scope should read finance transactions'; END IF;
+  UPDATE public.finance_transactions SET amount=999;
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+  IF v_updated <> 0 THEN RAISE EXCEPTION 'Finance scope unexpectedly mutated finance transactions'; END IF;
+  DELETE FROM public.finance_transactions;
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  IF v_deleted <> 0 THEN RAISE EXCEPTION 'Finance scope unexpectedly deleted finance transactions'; END IF;
+  BEGIN
+    INSERT INTO public.finance_transactions(account_id,user_id,type,amount,category,transaction_date)
+    SELECT id,'00000000-0000-0000-0000-000000000006','expense',200,'unauthorized',current_date
+    FROM public.finance_accounts LIMIT 1;
+    RAISE EXCEPTION 'Finance scope unexpectedly inserted a finance transaction';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$test$;
+RESET ROLE;
+
+-- Verification scope can inspect record-verification rows only through its review path.
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+SET LOCAL ROLE authenticated;
+DO $test$
+BEGIN
+  IF NOT private.platform_admin_resource_allowed('athlete_record_verifications','select')
+     OR private.platform_admin_resource_allowed('athlete_record_verifications','update') THEN
+    RAISE EXCEPTION 'Verification scope must read records but use RPC-only review mutations';
+  END IF;
+  PERFORM public.admin_award_badge('00000000-0000-0000-0000-000000000006','verified', '{}'::jsonb);
+  PERFORM public.admin_revoke_badge('00000000-0000-0000-0000-000000000006');
+  PERFORM public.admin_upsert_badge_definition('verified','Verified','Verification badge');
+  PERFORM public.evaluate_athlete_badges('00000000-0000-0000-0000-000000000006');
+  PERFORM public.review_record_verification('00000000-0000-0000-0000-000000000006','approved',NULL);
+  PERFORM public.review_weight_verification('00000000-0000-0000-0000-000000000006','approved');
+END;
+$test$;
+RESET ROLE;
+
+-- Operations scope keeps its own athlete challenge but cannot use uncovered
+-- finance, support, verification, or full-admin paths.
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',true);
+SET LOCAL ROLE authenticated;
+DO $test$
+DECLARE v_challenges integer; v_finance integer; v_finance_transactions integer; v_messages integer; v_deleted integer;
+BEGIN
+  SELECT count(*) INTO v_challenges FROM public.athlete_challenges;
+  SELECT count(*) INTO v_finance FROM public.finance_accounts;
+  SELECT count(*) INTO v_finance_transactions FROM public.finance_transactions;
+  SELECT count(*) INTO v_messages FROM public.support_ticket_messages;
+  IF v_challenges <> 1 THEN RAISE EXCEPTION 'Scoped Operations Admin should retain only its own challenge row'; END IF;
+  IF v_finance <> 0 OR v_finance_transactions <> 0 OR v_messages <> 0 THEN RAISE EXCEPTION 'Operations scope crossed a finance or support row boundary'; END IF;
+  DELETE FROM public.athlete_challenges WHERE user_id='00000000-0000-0000-0000-000000000006';
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  IF v_deleted <> 0 THEN RAISE EXCEPTION 'Operations Admin deleted another athlete challenge'; END IF;
+  DELETE FROM public.athlete_challenges WHERE user_id=(SELECT auth.uid());
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  IF v_deleted <> 1 THEN RAISE EXCEPTION 'Operations Admin could not delete its own challenge'; END IF;
+  IF private.platform_admin_resource_allowed('support_ticket_messages','select')
+     OR private.platform_admin_resource_allowed('finance_accounts','select')
+     OR private.platform_admin_resource_allowed('athlete_record_verifications','select') THEN
+    RAISE EXCEPTION 'Operations scope unexpectedly received another role permission';
+  END IF;
+
+  BEGIN
+    PERFORM public.admin_award_badge('00000000-0000-0000-0000-000000000006','verified', '{}'::jsonb);
+    RAISE EXCEPTION 'Operations Admin unexpectedly used the Athlete verification RPC';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM='Operations Admin unexpectedly used the Athlete verification RPC' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM public.admin_set_user_plan('00000000-0000-0000-0000-000000000006','pro');
+    RAISE EXCEPTION 'Operations Admin unexpectedly changed a user plan';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM='Operations Admin unexpectedly changed a user plan' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM public.get_reward_admin_overview();
+    RAISE EXCEPTION 'Operations Admin unexpectedly read the reward ledger';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM='Operations Admin unexpectedly read the reward ledger' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM public.pause_rewarded_ads('Operations scope must not control rewarded ads.');
+    RAISE EXCEPTION 'Operations Admin unexpectedly changed rewarded-ad controls';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM='Operations Admin unexpectedly changed rewarded-ad controls' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM public.close_support_ticket('00000000-0000-0000-0000-000000000000',NULL);
+    RAISE EXCEPTION 'Operations Admin unexpectedly closed a support ticket';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM='Operations Admin unexpectedly closed a support ticket' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM public.review_record_verification('00000000-0000-0000-0000-000000000006','approved',NULL);
+    RAISE EXCEPTION 'Operations Admin unexpectedly reviewed an Athlete record';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM='Operations Admin unexpectedly reviewed an Athlete record' THEN RAISE; END IF;
+  END;
+  PERFORM public.publish_announcement('Operations scope test','A scoped announcement is permitted.');
+  PERFORM public.find_user_by_account_code('not-a-real-code');
+END;
+$test$;
+RESET ROLE;
+
+-- Support scope can read and reply to support messages, but cannot control ads.
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',true);
+SET LOCAL ROLE authenticated;
+DO $test$
+DECLARE v_messages integer;
+BEGIN
+  IF NOT private.platform_admin_resource_allowed('support_ticket_messages','select')
+     OR NOT private.platform_admin_resource_allowed('support_ticket_messages','insert') THEN
+    RAISE EXCEPTION 'Support scope is missing support-message read/reply permissions';
+  END IF;
+  SELECT count(*) INTO v_messages FROM public.support_ticket_messages;
+  IF v_messages <> 1 THEN RAISE EXCEPTION 'Support scope should see the linked ticket conversation'; END IF;
+  PERFORM public.close_support_ticket('00000000-0000-0000-0000-000000000000','Reviewed by support.');
+  BEGIN
+    PERFORM public.pause_rewarded_ads('Support scope must not control rewarded ads.');
+    RAISE EXCEPTION 'Support Admin unexpectedly changed rewarded-ad controls';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM='Support Admin unexpectedly changed rewarded-ad controls' THEN RAISE; END IF;
+  END;
+END;
+$test$;
+RESET ROLE;
+
+-- Full platform administrators retain these legacy capabilities.
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+SET LOCAL ROLE authenticated;
+DO $test$
+BEGIN
+  PERFORM public.admin_set_user_plan('00000000-0000-0000-0000-000000000006','pro');
+  PERFORM public.get_reward_admin_overview();
+  PERFORM public.pause_rewarded_ads('Full administrator test control.');
+END;
+$test$;
+RESET ROLE;
 
 ROLLBACK;

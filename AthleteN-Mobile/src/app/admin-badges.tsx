@@ -1,3 +1,4 @@
+import { formatDateTimeDmy } from "../lib/format-date.mjs";
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -232,7 +233,7 @@ export default function AdminBadgesScreen() {
           <View key={awardRow.id} style={s.row}>
             <View style={{ flex: 1 }}>
               <Text style={s.name}>{awardRow.badge_label}</Text>
-              <Text style={s.meta}>{athleteLabels[awardRow.user_id] || 'Athlete account'} · {new Date(awardRow.awarded_at).toLocaleString()}</Text>
+              <Text style={s.meta}>{athleteLabels[awardRow.user_id] || 'Athlete account'} · {formatDateTimeDmy(awardRow.awarded_at)}</Text>
             </View>
             <Pressable onPress={() => revoke(awardRow.id, awardRow.permanent)} disabled={busy}>
               <Text style={[s.revoke, awardRow.permanent && s.disabled]}>{awardRow.permanent ? 'PERMANENT' : 'REVOKE'}</Text>

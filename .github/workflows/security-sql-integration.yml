@@ -13,6 +13,7 @@ on:
       - "supabase/migrations/*_tournament_scan_single_flight_locks.sql"
       - "supabase/migrations/*_parent_approval_email_send_rate_limit.sql"
       - "supabase/migrations/*_platform_admin_control_centre.sql"
+      - "supabase/migrations/*_harden_scoped_platform_admin_boundaries.sql"
       - "supabase/migrations/20261130101500_harden_academy_tournament_read_membership.sql"
       - "supabase/migrations/20261130102000_revoke_anonymous_public_table_mutation.sql"
       - "tests/platform-admin-control-centre.test.mjs"
@@ -36,6 +37,7 @@ on:
       - "supabase/migrations/*_tournament_scan_single_flight_locks.sql"
       - "supabase/migrations/*_parent_approval_email_send_rate_limit.sql"
       - "supabase/migrations/*_platform_admin_control_centre.sql"
+      - "supabase/migrations/*_harden_scoped_platform_admin_boundaries.sql"
       - "tests/platform-admin-control-centre.test.mjs"
       - "tests/sql/platform-admin-control-centre-*.sql"
       - "tests/sql/**"
@@ -224,7 +226,42 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f tests/sql/platform-admin-control-centre-fixture.sql
           psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_platform_admin_control_centre.sql' -print -quit)
+          psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f tests/sql/platform-admin-scope-authorization-fixture.sql
+      - name: Apply candidate scoped-admin boundary hardening
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f $(find supabase/migrations -maxdepth 1 -type f -name '*_harden_scoped_platform_admin_boundaries.sql' -print -quit)
       - name: Verify scoped admin access, Student proof reviews, payment safety and account restrictions
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d athleten_platform_admin_test -v ON_ERROR_STOP=1 -f tests/sql/platform-admin-control-centre-assertions.sql
+
+      - name: Create isolated group-member email privacy database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h 127.0.0.1 -U postgres athleten_group_member_email_privacy_test
+      - name: Create messaging fixture and apply email privacy hardening
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d athleten_group_member_email_privacy_test -v ON_ERROR_STOP=1 -f tests/sql/group-member-email-privacy-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d athleten_group_member_email_privacy_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261216123000_harden_group_member_email_lookup.sql
+      - name: Verify unauthorized callers cannot enumerate account email state
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d athleten_group_member_email_privacy_test -v ON_ERROR_STOP=1 -f tests/sql/group-member-email-privacy-assertions.sql
+
+      - name: Create isolated direct-message email privacy database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h 127.0.0.1 -U postgres athleten_direct_message_email_privacy_test
+      - name: Create direct-message fixture and apply email privacy hardening
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d athleten_direct_message_email_privacy_test -v ON_ERROR_STOP=1 -f tests/sql/direct-message-email-privacy-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d athleten_direct_message_email_privacy_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261216130000_revoke_email_direct_message_lookup.sql
+      - name: Verify email-based direct messaging is unavailable to client roles
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d athleten_direct_message_email_privacy_test -v ON_ERROR_STOP=1 -f tests/sql/direct-message-email-privacy-assertions.sql
