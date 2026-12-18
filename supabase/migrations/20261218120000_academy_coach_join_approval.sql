@@ -54,13 +54,21 @@ BEGIN
           AND am.role='academy_admin' AND am.status='active'))
   ) THEN RAISE EXCEPTION 'This Academy connection code is no longer valid'; END IF;
 
-  IF EXISTS (SELECT 1 FROM public.academy_memberships m
-    WHERE m.academy_id=v_code.academy_id AND m.user_id=v_uid
-      AND m.role='coach' AND m.status='active') THEN
+  IF EXISTS (SELECT 1 FROM public.academy_coach_seats s
+    WHERE s.academy_id=v_code.academy_id AND s.coach_user_id=v_uid AND s.status='active')
+    AND EXISTS (SELECT 1 FROM public.academy_memberships m
+      WHERE m.academy_id=v_code.academy_id AND m.user_id=v_uid
+        AND m.role='coach' AND m.status='active') THEN
     SELECT a.name INTO v_academy_name FROM public.academies a WHERE a.id=v_code.academy_id;
     RETURN jsonb_build_object('status','already_connected','academy_id',v_code.academy_id,
       'academy_name',coalesce(v_academy_name,'Academy'));
   END IF;
+
+  -- Legacy direct joins without an allocated seat are converted back to a pending request.
+  UPDATE public.academy_memberships SET status='invited',updated_at=now()
+  WHERE academy_id=v_code.academy_id AND user_id=v_uid AND role='coach' AND status='active';
+  UPDATE public.profiles SET academy_id=NULL,academy=NULL,updated_at=now()
+  WHERE user_id=v_uid AND academy_id=v_code.academy_id;
 
   SELECT a.name INTO v_academy_name FROM public.academies a WHERE a.id=v_code.academy_id;
   INSERT INTO public.academy_coach_join_requests(academy_id,coach_user_id,connection_code_id,status)
