@@ -15,7 +15,7 @@ Deno.serve(async (req) => {
     if (!secretKey) return json({ error: 'Server security configuration is incomplete.' }, 500)
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, secretKey, { auth: { autoRefreshToken: false, persistSession: false } })
     const tokenHash = await sha256(token)
-    const { data: row, error: lookupError } = await admin.from('age_verifications').select('id,user_id,status,token_expires_at,rewarded_ads_consent_status').eq('token_hash', tokenHash).maybeSingle()
+    const { data: row, error: lookupError } = await admin.from('age_verifications').select('id,user_id,status,token_expires_at,approved_at,rewarded_ads_consent_status').eq('token_hash', tokenHash).maybeSingle()
     if (lookupError || !row) return json({ error: 'This approval link is invalid or has already been used.' }, 404)
     if (row.status !== 'pending' && row.status !== 'approved') return json({ error: 'This approval request is no longer active.' }, 409)
     if (row.rewarded_ads_consent_status !== 'pending') return json({ error: 'This rewarded-ad consent request is no longer active.' }, 409)
@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
     const { data: approvedRow, error: updateError } = await admin.from('age_verifications')
       .update({
         status: 'approved',
-        approved_at: now,
+        approved_at: row.status === 'approved' ? row.approved_at : now,
         rewarded_ads_consent_status: rewarded_ads_consent,
         rewarded_ads_consent_at: now,
         rewarded_ads_consent_version: '2026-12-19',
