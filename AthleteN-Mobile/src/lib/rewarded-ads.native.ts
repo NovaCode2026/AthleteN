@@ -65,10 +65,10 @@ export async function openAdsPrivacyOptions(): Promise<boolean> {
 }
 
 /**
- * Presents one user-initiated rewarded ad. The caller must first obtain the
- * server-issued SSV customData token. The native reward event is deliberately
- * treated as presentation feedback only; only AdMob's verified SSV callback
- * can change the wallet.
+ * Presents one user-initiated rewarded ad. Internal test builds use Google's
+ * sample inventory without a server session or SSV customData. Live builds
+ * require a server-issued SSV token. Client events are presentation feedback
+ * only; only AdMob's verified SSV callback can change the wallet.
  */
 export async function presentRewardedAd(customData?: string): Promise<RewardedAdOutcome> {
   if (Platform.OS !== 'android') {
