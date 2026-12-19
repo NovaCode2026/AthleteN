@@ -70,15 +70,19 @@ export async function openAdsPrivacyOptions(): Promise<boolean> {
  * treated as presentation feedback only; only AdMob's verified SSV callback
  * can change the wallet.
  */
-export async function presentRewardedAd(customData: string): Promise<RewardedAdOutcome> {
+export async function presentRewardedAd(customData?: string): Promise<RewardedAdOutcome> {
   if (Platform.OS !== 'android') {
     throw new Error('Rewarded ads are currently available on Android only.');
   }
-  if (typeof customData !== 'string' || customData.length < 20 || customData.length > 256) {
+  const testAdBuild = __DEV__ || process.env.EXPO_PUBLIC_ATHLETEN_ADS_TEST_MODE === 'true';
+  if (testAdBuild && customData !== undefined) {
+    throw new Error('Test ad builds must not attach production reward-verification data.');
+  }
+  if (!testAdBuild && (typeof customData !== 'string' || customData.length < 20 || customData.length > 256)) {
     throw new Error('The rewarded-ad session is invalid. Please refresh and try again.');
   }
 
-  const adUnitId = __DEV__
+  const adUnitId = testAdBuild
     ? TestIds.REWARDED
     : process.env.EXPO_PUBLIC_ADMOB_REWARDED_AD_UNIT_ID;
   if (!adUnitId) {
@@ -87,10 +91,11 @@ export async function presentRewardedAd(customData: string): Promise<RewardedAdO
 
   await prepareGoogleMobileAds();
 
-  const ad = RewardedAd.createForAdRequest(adUnitId, {
+  const adRequestOptions = {
     requestNonPersonalizedAdsOnly: true,
-    serverSideVerificationOptions: { customData },
-  });
+    ...(customData ? { serverSideVerificationOptions: { customData } } : {}),
+  };
+  const ad = RewardedAd.createForAdRequest(adUnitId, adRequestOptions);
 
   return new Promise<RewardedAdOutcome>((resolve, reject) => {
     let settled = false;
