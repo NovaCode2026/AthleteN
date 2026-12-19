@@ -155,3 +155,10 @@ test("hourly rewarded-ad session cap is checked and inserted atomically by a ser
   assert.match(integration, /Five session claims per user\/hour are accepted/);
   assert.match(integration, /sixth rewarded-ad session bypassed the hourly cap/);
 });
+
+test("teen rewarded-ad sessions require explicit parent rewarded-ad consent", () => {
+  assert.match(session, /ageYears < 18 && ageRecord\?\.rewarded_ads_consent_status !== "approved"/);
+  assert.match(session, /must explicitly allow rewarded ads/);
+  assert.match(session, /ageYears < 18 && ageRecord\?\.status !== "approved"/);
+  assert.match(session, /ATHLETEN_REWARDED_ADS_MINOR_SAFETY_APPROVED/);
+});
