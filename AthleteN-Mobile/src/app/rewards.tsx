@@ -131,12 +131,17 @@ export default function RewardsScreen() {
         return;
       }
 
+      const accessToken = session?.access_token;
+      if (!accessToken) {
+        throw new Error('Sign in to use live rewarded ads.');
+      }
+
       const baseValue = process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app';
       const base = baseValue.endsWith('/') ? baseValue.slice(0, -1) : baseValue;
       const response = await fetch(base + '/.netlify/functions/create-reward-ad-session', {
         method: 'POST',
         headers: {
-          Authorization: 'Bearer ' + session.access_token,
+          Authorization: 'Bearer ' + accessToken,
           'Content-Type': 'application/json'
         },
         body: '{}'
