@@ -5,7 +5,7 @@ import { BadgeCheck, Clock3, ShieldCheck } from "lucide-react";
 import { requireSupabase } from "../../lib/supabase";
 import type { Profile } from "../../types";
 
-type AgeStatus = { date_of_birth: string; parent_email?: string | null; status: "not_required" | "pending" | "approved" | "rejected"; token_expires_at?: string | null; approved_at?: string | null; };
+type AgeStatus = { date_of_birth: string; parent_email?: string | null; status: "not_required" | "pending" | "approved" | "rejected"; token_expires_at?: string | null; approved_at?: string | null; rewarded_ads_consent_status?: "not_requested" | "pending" | "approved" | "declined"; rewarded_ads_consent_at?: string | null; };
 type Props = { profile: Profile; refresh: () => Promise<void>; children: React.ReactNode };
 
 function normalizeDob(value: string) {
@@ -121,13 +121,18 @@ export function ParentApprovalPage() {
   const validToken = /^[a-f0-9]{64}$/.test(token);
   const [state, setState] = useState<"ready" | "submitting" | "approved" | "error">(validToken ? "ready" : "error");
   const [message, setMessage] = useState(validToken ? "" : "This approval link is missing or invalid.");
+  const [rewardedAdsConsent, setRewardedAdsConsent] = useState<"approved" | "declined" | null>(null);
 
   async function confirmApproval() {
     if (!validToken || state !== "ready") return;
+    if (!rewardedAdsConsent) {
+      setMessage("Choose whether to allow or decline rewarded ads before submitting.");
+      return;
+    }
     setState("submitting");
     setMessage("");
     try {
-      const { data, error } = await supabase.functions.invoke("approve-parent", { body: { token } });
+      const { data, error } = await supabase.functions.invoke("approve-parent", { body: { token, rewarded_ads_consent: rewardedAdsConsent } });
       if (error || data?.error) {
         setState("error");
         setMessage(error?.message || data?.error || "This approval link could not be used.");
@@ -145,13 +150,20 @@ export function ParentApprovalPage() {
     <span className="eyebrow">AthleteN</span>
     <h1>{state === "submitting" ? "Recording approval..." : state === "approved" ? "Account approved" : state === "ready" ? "Review approval request" : "Approval link unavailable"}</h1>
     {state === "ready" && <>
-      <p>Only continue if you are the athlete's parent or lawful guardian and expected this request. Confirming records parent/guardian approval for this AthleteN account.</p>
-      <button className="btn primary" type="button" onClick={() => void confirmApproval()}>Confirm parent/guardian approval</button>
+      <p>Only continue if you are the athlete's parent or lawful guardian and expected this request. Confirming approves the AthleteN account. You must also make a separate decision about rewarded ads.</p>
+      <div className="notice"><strong>Rewarded ads for teens</strong><p>If allowed, the teen may voluntarily watch a rewarded ad in the Rewards Centre to earn two bonus AI Coach messages after the ad is verified. Ads are not required to use AthleteN. Teen ad requests are configured for non-personalised, age-appropriate advertising. AthleteN does not send athlete health, injury, weight, school, or training records to the ad provider.</p></div>
+      <fieldset className="field" style={{ border: 0, padding: 0, margin: "18px 0" }}>
+        <legend>Do you allow this teen to use rewarded ads?</legend>
+        <label className="field"><span><input type="radio" name="rewarded-ads-consent" checked={rewardedAdsConsent === "approved"} onChange={() => setRewardedAdsConsent("approved")} /> Allow rewarded ads</span></label>
+        <label className="field"><span><input type="radio" name="rewarded-ads-consent" checked={rewardedAdsConsent === "declined"} onChange={() => setRewardedAdsConsent("declined")} /> Decline rewarded ads</span></label>
+      </fieldset>
+      <button className="btn primary" type="button" onClick={() => void confirmApproval()} disabled={!rewardedAdsConsent}>Confirm account approval and consent choice</button>
+      <p className="muted">Your ad decision is separate from account approval. Declining ads does not prevent the athlete from using AthleteN.</p>
       <p className="muted">If you are not the parent or lawful guardian, close this page. No change will be made.</p>
     </>}
     {state === "submitting" && <p role="status">Please wait while the approval is recorded.</p>}
     {state !== "ready" && <p>{message}</p>}
-    {state === "approved" && <p className="notice" role="status">The athlete can now sign in and continue to AthleteN.</p>}
+    {state === "approved" && <p className="notice" role="status">{rewardedAdsConsent === "approved" ? "The athlete account is approved and rewarded-ad consent is recorded." : "The athlete account is approved. Rewarded ads remain unavailable because you declined them."} The athlete can now sign in and continue to AthleteN.</p>}
     {state === "error" && <p className="notice" role="alert">Ask the athlete to resend the parent/guardian approval email if this link has expired or is unavailable.</p>}
   </section></main>;
 }
