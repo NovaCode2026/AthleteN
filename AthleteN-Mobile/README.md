@@ -136,18 +136,27 @@ OAuth and password-reset redirects use the configured `athleten://auth/callback`
 
 ### Rewarded-ad configuration (Android only)
 
-Development builds use Google's sample AdMob App IDs and the SDK's rewarded test unit. The native SDK does not run in Expo Go; use a development build for device testing.
+Use the dedicated internal APK profile for device QA:
 
-A production rewarded-ad unit ID is a public placement identifier, not a server secret, but it must not be copied into tracked source files. The responsible adult who owns the approved publisher account must configure the same unit ID in both places:
+```bash
+cd AthleteN-Mobile
+eas build --platform android --profile rewarded-test
+```
 
-- EAS build environment: EXPO_PUBLIC_ADMOB_REWARDED_AD_UNIT_ID
+The `rewarded-test` profile uses Google's sample Android AdMob App ID and sample rewarded-ad unit, and publishes only to the EAS `preview` channel. Test mode is explicitly marked in the app bundle. The dynamic Expo config forces Google's sample App IDs and sample rewarded unit even if a preview environment contains production values.
+
+In this mode the Rewards Centre tests UMP consent, ad loading, presentation and close/completion UI only. It does **not** call the production reward-session endpoint, read the production reward wallet, attach SSV custom data, or add AI credits. A completed sample ad is not a real AthleteN reward. Do not use sample inventory for revenue or production acceptance claims. The native SDK does not run in Expo Go; use a development or internal APK build for device testing.
+
+A production rewarded-ad unit ID is a public placement identifier, not a server secret, but it must not be copied into tracked source files. The responsible adult who owns the approved publisher account must configure the same production unit ID in both places:
+
+- EAS production build environment: EXPO_PUBLIC_ADMOB_REWARDED_AD_UNIT_ID
 - Netlify server environment: ADMOB_REWARDED_AD_UNIT_ID
 
 The Android App ID must be supplied separately as ADMOB_ANDROID_APP_ID. The config plugin checks that its publisher number matches the rewarded ad unit's publisher number and delays app measurement until the UMP consent flow. A mismatch fails configuration rather than sending a request under the wrong app identity.
 
-Server-side flags ATHLETEN_REWARDED_ADS_ENABLED, ATHLETEN_REWARDED_ADS_LIVE_APPROVED, and ATHLETEN_REWARDED_ADS_MINOR_SAFETY_APPROVED must remain disabled until the adult publisher owner and the required policy/privacy reviewers approve the release. This release only permits server-verified adult accounts; every account under 18 is denied an ad session. The production ad unit ID supplied during setup is not a substitute for publisher ownership or approval.
+Server-side flags ATHLETEN_REWARDED_ADS_ENABLED, ATHLETEN_REWARDED_ADS_LIVE_APPROVED, and ATHLETEN_REWARDED_ADS_MINOR_SAFETY_APPROVED must remain disabled until the responsible adult publisher owner and the required policy/privacy reviewers approve the release. The server currently permits a teen account only when its existing age-verification record shows approved parent/guardian status; adults follow the adult age-verification path. That account-level status is separate from publisher ownership, legal review, age-assurance requirements, or approval to serve live ads.
 
-**Age-assurance limitation:** the current server checks the account's first-saved DOB record and rejects records below 18, but that DOB is supplied by the account holder; it is not independent identity proof. This code must not be treated as a complete age-assurance system. Keep all live-ad approval flags off until the responsible adult and policy/privacy reviewers approve the age-assurance method required for the intended audience and that method is implemented and tested. Users under 18 must continue to use AthleteN without rewarded ads.
+**Age-assurance limitation:** a first-saved DOB is not independent identity proof. Do not treat an age field or parent/guardian account approval as a substitute for the age-assurance and consent requirements that may apply to the publisher and app. Keep all live-ad approval flags off until the responsible adult and policy/privacy reviewers have confirmed the required method and it has been implemented and tested. Users can continue using AthleteN without rewarded ads.
 
 
 ## Related guides
