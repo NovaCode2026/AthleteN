@@ -67,9 +67,9 @@ test("parent approval edge function preserves approved states and only reissues 
   assert.ok(source.includes(".is('date_of_birth', null)"));
   assert.ok(!source.includes("if (!profileRow?.date_of_birth)"));
   assert.ok(source.includes("currentAge?.date_of_birth && currentAge.date_of_birth !== dateOfBirth"));
-  assert.ok(source.includes("currentAge?.status === 'approved'"));
+  assert.ok(source.includes("currentAge?.status === 'approved' && ['approved', 'declined'].includes"));
   assert.ok(!source.includes("currentAge?.status === 'approved' || currentAge?.status === 'not_required'"));
-  assert.ok(source.includes("if (currentAge?.status === 'approved')"));
+  assert.ok(source.includes("currentAge?.status === 'approved' && ['approved', 'declined'].includes"));
   assert.ok(!source.includes("currentAge?.status === 'not_required'"), "legacy not_required records must reach the database re-check instead of short-circuiting in the Edge Function");
   assert.ok(source.indexOf('get_age_verification_status') < source.indexOf("rpc('record_age_profile'"));
   assert.match(source, /status === 'approved'/);
@@ -81,7 +81,8 @@ test("parent approval edge function preserves approved states and only reissues 
 
 test("guardian approval token is atomically single-use", () => {
   const source = read("../supabase/functions/approve-parent/index.ts");
-  assert.match(source, /\.eq\('status', 'pending'\)/);
+  assert.match(source, /\.in\('status', \['pending', 'approved'\]\)/);
+  assert.match(source, /\.eq\('rewarded_ads_consent_status', 'pending'\)/);
   assert.match(source, /\.eq\('token_hash', tokenHash\)/);
   assert.match(source, /\.gt\('token_expires_at', now\)/);
   assert.match(source, /\.select\('id'\)\s*\.maybeSingle\(\)/);
@@ -177,4 +178,23 @@ test("legacy profiles can save DOB exactly once before age verification", () => 
   assert.ok(nullCompareAndSet > firstDobWrite, "first DOB save must be conditional on NULL");
   assert.ok(approvedReturn > nullCompareAndSet, "matching profile DOB must be saved before returning an existing approval");
   assert.ok(ageRecordWrite > approvedReturn, "approval should be preserved before re-recording the age profile");
+});
+
+
+test("parent approval email and approval page require a separate rewarded-ad consent decision", () => {
+  const migration = read("../supabase/migrations/20261219170000_parent_rewarded_ads_consent.sql");
+  const start = read("../supabase/functions/start-parent-approval/index.ts");
+  const approve = read("../supabase/functions/approve-parent/index.ts");
+  const page = read("../src/components/account/AgeVerificationGate.tsx");
+  assert.match(migration, /rewarded_ads_consent_status/);
+  assert.match(migration, /'not_requested', 'pending', 'approved', 'declined'/);
+  assert.match(start, /rewarded_ads_consent_status: 'pending'/);
+  assert.match(start, /separate decision about rewarded ads/);
+  assert.match(approve, /rewarded_ads_consent !== 'approved' && rewarded_ads_consent !== 'declined'/);
+  assert.match(approve, /rewarded_ads_consent_at: now/);
+  assert.match(approve, /rewarded_ads_consent_version: '2026-12-19'/);
+  assert.match(page, /Allow rewarded ads/);
+  assert.match(page, /Decline rewarded ads/);
+  assert.match(page, /disabled=\{!rewardedAdsConsent\}/);
+  assert.match(page, /rewarded_ads_consent: rewardedAdsConsent/);
 });
