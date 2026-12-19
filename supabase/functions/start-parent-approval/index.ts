@@ -13,24 +13,25 @@ function escapeHtml(value: string) {
 function parentApprovalEmail(athleteName: string, approvalUrl: string) {
   const safeName = escapeHtml(athleteName)
   const safeUrl = escapeHtml(approvalUrl)
-  const subject = 'Please review a parent/guardian approval request for AthleteN'
+  const subject = 'Action required: review AthleteN parent approval and rewarded-ad choice'
   const html = `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#f3f6fb;font-family:Arial,Helvetica,sans-serif;color:#17243b">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0">Review the parent or guardian approval request for an AthleteN account.</div>
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0">Review the AthleteN account request and make a separate choice about optional rewarded ads.</div>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f6fb;padding:28px 12px"><tr><td align="center">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border:1px solid #e0e7f0;border-radius:18px;overflow:hidden">
       <tr><td style="background:#071a33;padding:24px 30px"><p style="margin:0;color:#65e6c2;font-size:12px;font-weight:700;letter-spacing:2px">ATHLETEN</p><h1 style="margin:8px 0 0;color:#ffffff;font-size:24px;line-height:1.25">Parent / guardian approval</h1><p style="margin:8px 0 0;color:#c8d6e8;font-size:13px">Train Smarter. Compete Stronger.</p></td></tr>
       <tr><td style="padding:30px">
         <p style="margin:0 0 16px;font-size:16px;line-height:1.6">Hello,</p>
         <p style="margin:0 0 16px;font-size:15px;line-height:1.7"><strong>${safeName}</strong> has requested to create or activate an AthleteN account and has indicated that they are under 18.</p>
-        <p style="margin:0 0 22px;font-size:15px;line-height:1.7">Please review this request. The athlete workspace will remain locked until the parent/guardian approval step is completed.</p>
+        <p style="margin:0 0 16px;font-size:15px;line-height:1.7">Please review the account request. The approval page also asks you to make a separate choice about whether this teen may use AthleteN rewarded ads.</p>
+        <div style="padding:14px 16px;margin:0 0 22px;background:#f3f6fb;border-radius:10px"><p style="margin:0 0 8px;font-size:14px;line-height:1.7"><strong>About rewarded ads</strong></p><p style="margin:0;font-size:13px;line-height:1.7;color:#526176">If you approve, the teen may choose to watch a rewarded ad in the Rewards Centre to earn two bonus AI Coach messages after the ad is verified. Ads are optional for the athlete and are not required to use AthleteN. Teen ad requests are configured for non-personalised, age-appropriate advertising. AthleteN does not send athlete health, injury, weight, school, or training records to the ad provider.</p></div>
         <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 22px"><tr><td bgcolor="#087f8c" style="border-radius:10px"><a href="${safeUrl}" style="display:inline-block;padding:14px 20px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;border-radius:10px">Review approval request</a></td></tr></table>
         <p style="margin:0 0 12px;font-size:13px;line-height:1.7;color:#526176">For your security, this one-time link expires in 72 hours. If the button does not work, copy this address into your browser:</p>
         <p style="margin:0 0 22px;word-break:break-all;font-size:12px;line-height:1.6"><a href="${safeUrl}" style="color:#087f8c">${safeUrl}</a></p>
         <div style="padding:14px 16px;background:#f3f6fb;border-radius:10px"><p style="margin:0;font-size:13px;line-height:1.7;color:#526176"><strong>Didn't expect this?</strong> If you are not this athlete's parent or lawful guardian, or you did not expect this request, do not approve it. You can safely ignore this email.</p></div>
-        <p style="margin:24px 0 0;font-size:13px;line-height:1.7;color:#526176">This email is an account-safety request from AthleteN. Completing this step records the approval action for this account; please review the request carefully before continuing.</p>
+        <p style="margin:24px 0 0;font-size:13px;line-height:1.7;color:#526176">This email is an account-safety request from AthleteN. The approval page requires you to approve or decline rewarded-ad participation separately from account approval. Declining ads does not prevent the athlete account from being approved.</p>
       </td></tr>
       <tr><td style="padding:18px 30px;background:#f8fafc;border-top:1px solid #e0e7f0"><p style="margin:0;font-size:11px;line-height:1.6;color:#718096">AthleteN · The Athlete Operating System</p><p style="margin:5px 0 0;font-size:11px;line-height:1.6;color:#718096">If you did not request this, no action is needed.</p></td></tr>
     </table>
@@ -42,7 +43,7 @@ Hello,
 
 ${athleteName} has requested to create or activate an AthleteN account and has indicated that they are under 18.
 
-Please review this request. The athlete workspace remains locked until the parent/guardian approval step is completed.
+Please review the account request and make a separate decision about rewarded ads. If approved, the teen may voluntarily watch a rewarded ad in the Rewards Centre to earn two bonus AI Coach messages after the ad is verified. Ads are optional for the athlete and are not required to use AthleteN. Teen ad requests are configured for non-personalised, age-appropriate advertising. AthleteN does not send athlete health, injury, weight, school, or training records to the ad provider. Declining rewarded ads does not prevent account approval.
 
 Review approval request: ${approvalUrl}
 
@@ -133,8 +134,8 @@ export default {
       // An approved guardian decision is final for the recorded DOB.
       // The first profile DOB is saved above only after checking that it matches
       // the existing age-verification row.
-      if (currentAge?.status === 'approved') {
-        return json({ status: 'approved', already_complete: true })
+      if (currentAge?.status === 'approved' && ['approved', 'declined'].includes(currentAge?.rewarded_ads_consent_status || '')) {
+        return json({ status: 'approved', rewarded_ads_consent_status: currentAge.rewarded_ads_consent_status, already_complete: true })
       }
 
       const { data: recorded, error: recordError } = await ctx.supabase.rpc('record_age_profile', { p_date_of_birth: dateOfBirth, p_parent_email: parentEmail || null })
@@ -146,7 +147,6 @@ export default {
       const ageYears = Number(recorded?.[0]?.age_years ?? -1)
       if (!Number.isInteger(ageYears) || ageYears < 0) return json({ error: 'Age verification could not be completed.' }, 400)
       if (ageYears >= 18) return json({ status: 'not_required', age_years: ageYears })
-      if (status === 'approved') return json({ status: 'approved', age_years: ageYears })
       if (status !== 'pending' && status !== 'rejected') {
         return json({ error: 'The age-verification record needs support review before it can be changed.' }, 409)
       }
@@ -203,13 +203,16 @@ export default {
           parent_email: parentEmail,
           token_hash: tokenHash,
           token_expires_at: expiresAt,
-          status: 'pending',
-          approved_at: null,
+          status: currentAge?.status === 'approved' ? 'approved' : 'pending',
+          approved_at: currentAge?.status === 'approved' ? currentAge.approved_at : null,
+          rewarded_ads_consent_status: 'pending',
+          rewarded_ads_consent_at: null,
+          rewarded_ads_consent_version: '2026-12-19',
           rejected_at: null,
           updated_at: new Date().toISOString(),
         })
         .eq('user_id', userId)
-        .in('status', ['pending', 'rejected'])
+        .in('status', ['pending', 'rejected', 'approved'])
         .select('id')
         .maybeSingle()
       if (updateError) return json({ error: 'Parent approval request could not be created.' }, 500)
