@@ -58,7 +58,7 @@ test('test mode never creates a production reward session or reads the productio
   assert.match(source, /const adsTestMode = __DEV__ \|\| process\.env\.EXPO_PUBLIC_ATHLETEN_ADS_TEST_MODE === 'true'/);
   assert.match(source, /if \(adsTestMode\) \{[\s\S]*?presentRewardedAd\(\)/);
   assert.match(source, /if \(!adsTestMode\) void load\(\)/);
-  assert.match(source, /does not contact the production rewards API/);
+  assert.match(source, /do not contact the production rewards API/);
 });
 
 test('test ad builds use sample inventory and cannot attach production SSV custom data', () => {
@@ -68,7 +68,7 @@ test('test ad builds use sample inventory and cannot attach production SSV custo
   assert.match(native, /if \(testAdBuild && customData !== undefined\)/);
   assert.match(native, /serverSideVerificationOptions: \{ customData \}/);
   assert.match(config, /TEST_REWARDED_AD_UNIT_ID/);
-  assert.match(config, /TEST_ADS_MODE \? TEST_ANDROID_APP_ID/);
+  assert.match(config, /TEST_ADS_MODE\s*\?\s*TEST_ANDROID_APP_ID/);
 });
 
 test('Rewards Centre hides the ad entry unless feature flag and age eligibility pass', () => {
