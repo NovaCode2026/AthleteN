@@ -86,6 +86,9 @@ export default async function handler(request) {
   if (ageYears < 18 && ageRecord?.status !== "approved") {
     return json("A parent or guardian must approve this teen account before rewarded ads can be used. Your existing AthleteN access is not affected.", 403);
   }
+  if (ageYears < 18 && ageRecord?.rewarded_ads_consent_status !== "approved") {
+    return json("A parent or guardian must explicitly allow rewarded ads before this teen account can request an ad. Your existing AthleteN access is not affected.", 403);
+  }
   if (ageYears >= 18 && ageRecord?.status !== "not_required") {
     return json("Adult age eligibility could not be verified. Rewarded ads are unavailable.", 403);
   }
