@@ -26,6 +26,42 @@ type Payload = {
 const API_BASE = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
 const ALIAS_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._-]{1,23}$/;
 
+// Treat the API as an untrusted boundary: older deployments or partial responses
+// must render an empty state instead of crashing the whole route.
+function normalizeLeaderboardPayload(value: unknown): Payload {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Leaderboard returned an invalid response. Please try again.');
+  }
+  const source = value as Partial<Payload>;
+  const categories: Category[] = Array.isArray(source.categories)
+    ? source.categories.filter((item): item is Category => Boolean(
+      item && typeof item.key === 'string' && typeof item.label === 'string' &&
+      (item.status === 'active' || item.status === 'coming_soon') && typeof item.description === 'string'
+    ))
+    : [];
+  const leaderboard: Entry[] = Array.isArray(source.leaderboard)
+    ? source.leaderboard.filter((item): item is Entry => Boolean(item && typeof item === 'object' && !Array.isArray(item)))
+      .map((item) => ({
+        rank: Number.isFinite(item.rank) ? item.rank : 0,
+        displayName: typeof item.displayName === 'string' && item.displayName.trim() ? item.displayName : 'Athlete',
+        totalPoints: Number.isFinite(item.totalPoints) ? item.totalPoints : 0,
+        categories: item.categories && typeof item.categories === 'object' && !Array.isArray(item.categories) ? item.categories : {},
+        isYou: item.isYou === true
+      }))
+    : [];
+  return {
+    period: typeof source.period === 'string' ? source.period : '',
+    timeZone: typeof source.timeZone === 'string' ? source.timeZone : 'Asia/Kolkata',
+    resetsAt: typeof source.resetsAt === 'string' ? source.resetsAt : '',
+    categories,
+    optedIn: source.optedIn === true,
+    displayName: typeof source.displayName === 'string' ? source.displayName : '',
+    yourRank: Number.isFinite(source.yourRank) ? source.yourRank as number : null,
+    yourPoints: Number.isFinite(source.yourPoints) ? source.yourPoints as number : null,
+    leaderboard
+  };
+}
+
 export default function LeaderboardScreen() {
   const router = useRouter();
   const { session, profile, refreshProfile } = useAuth();
@@ -55,8 +91,9 @@ export default function LeaderboardScreen() {
       const response = await fetch(API_BASE + '/.netlify/functions/daily-leaderboard', {
         headers: { Authorization: 'Bearer ' + session.access_token }
       });
-      const payload = await response.json().catch(() => ({})) as Payload;
-      if (!response.ok) throw new Error(payload.error || 'Leaderboard is temporarily unavailable.');
+      const rawPayload = await response.json().catch(() => null) as (Partial<Payload> | null);
+      if (!response.ok) throw new Error(rawPayload?.error || 'Leaderboard is temporarily unavailable.');
+      const payload = normalizeLeaderboardPayload(rawPayload);
       setData(payload);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Leaderboard is temporarily unavailable.');
@@ -87,27 +124,32 @@ export default function LeaderboardScreen() {
     setSaving(true);
     setError('');
     setMessage('');
-    const { error: saveError } = await supabase.from('profiles').update({
-      leaderboard_opt_in: optedIn,
-      leaderboard_display_name: optedIn ? alias.trim() : null
-    }).eq('user_id', session.user.id);
-    if (saveError) {
-      setError(saveError.message);
-    } else {
-      setMessage(optedIn ? 'You are now included using your public alias.' : 'You have opted out of public leaderboard rankings.');
-      await refreshProfile();
-      await load();
+    try {
+      const { error: saveError } = await supabase.from('profiles').update({
+        leaderboard_opt_in: optedIn,
+        leaderboard_display_name: optedIn ? alias.trim() : null
+      }).eq('user_id', session.user.id);
+      if (saveError) {
+        setError(saveError.message);
+      } else {
+        setMessage(optedIn ? 'You are now included using your public alias.' : 'You have opted out of public leaderboard rankings.');
+        await refreshProfile();
+        await load();
+      }
+    } catch (saveFailure) {
+      setError(saveFailure instanceof Error ? saveFailure.message : 'Could not save leaderboard settings. Please try again.');
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   };
 
-  const selectedCategory = data?.categories.find((item) => item.key === filter);
+  const selectedCategory = (data?.categories ?? []).find((item) => item.key === filter);
   const rankedRows = useMemo(() => {
     if (!data) return [];
-    const scored = data.leaderboard.map((entry) => ({
+    const scored = (data.leaderboard ?? []).map((entry) => ({
       ...entry,
-      score: filter === 'overall' ? entry.totalPoints : Number(entry.categories[filter] || 0)
-    })).filter((entry) => entry.score > 0);
+      score: filter === 'overall' ? entry.totalPoints : Number(entry.categories?.[filter] || 0)
+    })).filter((entry) => Number.isFinite(entry.score) && entry.score > 0);
     scored.sort((a, b) => b.score - a.score || a.displayName.localeCompare(b.displayName));
     let previous: number | null = null;
     let rank = 0;
