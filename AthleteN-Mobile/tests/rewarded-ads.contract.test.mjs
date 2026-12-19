@@ -123,6 +123,20 @@ test('AdMob app configuration rejects a publisher ID mismatch and accepts a matc
   });
   assert.notEqual(mismatch.status, 0, 'mismatched publisher IDs must fail native config');
   assert.match(mismatch.stderr, /publisher ID must match ADMOB_ANDROID_APP_ID/);
+
+  const testModeScript = "const c = require('./app.config.js')({ config: require('./app.json').expo }); const p = c.plugins.find((v) => Array.isArray(v) && v[0] === 'react-native-google-mobile-ads'); console.log(p[1].androidAppId)";
+  const testMode = spawnSync(process.execPath, ['-e', testModeScript], {
+    cwd: mobileRoot,
+    env: {
+      ...baseEnv,
+      EXPO_PUBLIC_ATHLETEN_ADS_TEST_MODE: 'true',
+      EXPO_PUBLIC_ADMOB_REWARDED_AD_UNIT_ID: 'ca-app-pub-1234567890123456/1234567890',
+    },
+    encoding: 'utf8',
+  });
+  assert.equal(testMode.status, 0, testMode.stderr);
+  assert.equal(testMode.stdout.trim(), 'ca-app-pub-3940256099942544~3347511713',
+    'test mode must override any production publisher app ID');
 });
 
 test('only AdMob signed server-side verification can grant reward credits', () => {
