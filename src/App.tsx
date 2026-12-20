@@ -1,4 +1,4 @@
-import { formatDateTimeDmy, getIndiaDateIso } from "./utils/format-date.mjs";
+import { formatDateDmy, formatDateTimeDmy, getIndiaDateIso } from "./utils/format-date.mjs";
 import DateField from "./components/DateField";
 import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
