@@ -24,6 +24,7 @@ export default function CoachTraining(){
  const [selectedSession,setSelectedSession]=useState<Session|null>(null);
  const [attendance,setAttendance]=useState<Record<string,string>>({});
  const [attendedMinutes,setAttendedMinutes]=useState<Record<string,string>>({});
+ const [attendanceDisputes,setAttendanceDisputes]=useState<any[]>([]);
  const [name,setName]=useState('Regular Kyorugi Training');
  const [focus,setFocus]=useState('Kyorugi');
  const [duration,setDuration]=useState('90');
@@ -97,11 +98,21 @@ export default function CoachTraining(){
   const {data,error}=await supabase.from('training_group_attendance').select('athlete_user_id,status,attended_minutes').eq('session_id',s.id);
   if(error){Alert.alert('Could not load attendance',error.message);return;}
   const map:Record<string,string>={}; const minuteMap:Record<string,string>={}; for(const a of data||[]){map[a.athlete_user_id]=a.status||'absent';minuteMap[a.athlete_user_id]=a.attended_minutes==null?'':String(a.attended_minutes);} setAttendance(map); setAttendedMinutes(minuteMap);
+  const disputeResult=await supabase.from('training_attendance_disputes').select('id,athlete_user_id,message,status,created_at').eq('session_id',s.id).order('created_at',{ascending:false});
+  if(disputeResult.error)Alert.alert('Could not load attendance review requests',disputeResult.error.message);
+  setAttendanceDisputes(disputeResult.data||[]);
   const m=await supabase.from('training_group_members').select('athlete_user_id').eq('group_id',s.group_id).eq('status','active');
   if(m.error){Alert.alert('Could not load group members',m.error.message);return;}
   setSelectedAthletes((m.data||[]).map((x:any)=>x.athlete_user_id));
  }
 
+ async function reviewAttendanceDispute(id:string,status:'reviewing'|'resolved'|'rejected'){
+  const {error}=await supabase.from('training_attendance_disputes').update({
+   status,reviewed_by:profile?.user_id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()
+  }).eq('id',id);
+  if(error){Alert.alert('Could not update review request',error.message);return;}
+  setAttendanceDisputes(rows=>rows.map(row=>row.id===id?{...row,status}:row));
+ }
  async function toggleAttendance(id:string){ const next=attendance[id]==='present'?'absent':'present'; setAttendance(v=>({...v,[id]:next})); const {error}=await supabase.from('training_group_attendance').upsert({session_id:selectedSession?.id,athlete_user_id:id,status:next,updated_at:new Date().toISOString()},{onConflict:'session_id,athlete_user_id'}); if(error)Alert.alert('Attendance not saved',error.message); }
 
  const selectedMemberCount=selectedSession?selectedAthletes.length:0; const attendanceCounts=useMemo(()=>{const vals=Object.values(attendance);return {present:vals.filter(v=>v==='present').length,late:vals.filter(v=>v==='late').length,absent:vals.filter(v=>v==='absent').length,excused:vals.filter(v=>v==='excused').length}},[attendance]); const selectedGroupName=useMemo(()=>selectedSession?groups.find(g=>g.id===selectedSession.group_id)?.name:'', [selectedSession,groups]); const TYPES=['sparring','poomsae','technique','kicking','footwork','defense','pads','strength','endurance','mobility','tactics','tournament','grading','camp','recovery','other'];
@@ -139,7 +150,18 @@ export default function CoachTraining(){
   if(error)Alert.alert('Duration not saved',error.message);
  }} editable={!selectedSession.locked&&selectedSession.status!=='cancelled'} keyboardType="number-pad" placeholder="Use scheduled duration" placeholderTextColor={c.muted} style={[input,{marginBottom:4}]}/>
  </View>:null}
- <View style={{flexDirection:'row',gap:5,marginTop:8}}>{['present','late','absent','excused'].map(st=><Pressable key={st} disabled={selectedSession.locked||selectedSession.status==='cancelled'} onPress={()=>void (async()=>{const previous=attendance[a.user_id];setAttendance(v=>({...v,[a.user_id]:st}));try{const {error}=await supabase.from('training_group_attendance').upsert({session_id:selectedSession.id,athlete_user_id:a.user_id,status:st,updated_at:new Date().toISOString()},{onConflict:'session_id,athlete_user_id'});if(error)throw error;}catch(e){setAttendance(v=>({...v,[a.user_id]:previous||'absent'}));Alert.alert('Attendance not saved',e instanceof Error?e.message:'Request failed');}})()} style={{paddingVertical:6,paddingHorizontal:7,borderRadius:8,borderWidth:1,borderColor:attendance[a.user_id]===st?c.accent:c.border}}><Text style={{color:attendance[a.user_id]===st?c.accentBright:c.muted,fontSize:8,fontWeight:'900'}}>{st.toUpperCase()}</Text></Pressable>)}</View></View>)}{selectedSession.status!=='completed'?<Button title="COMPLETE SESSION & LOCK ATTENDANCE" onPress={()=>void lockAttendance()} busy={busy}/>:<Text style={{color:c.success,fontSize:10,fontWeight:'900'}}>COMPLETED · SYNCED TO ATHLETE TRAINING HISTORY</Text>}</Card></Section>:null}
+ <View style={{flexDirection:'row',gap:5,marginTop:8}}>{['present','late','absent','excused'].map(st=><Pressable key={st} disabled={selectedSession.locked||selectedSession.status==='cancelled'} onPress={()=>void (async()=>{const previous=attendance[a.user_id];setAttendance(v=>({...v,[a.user_id]:st}));try{const {error}=await supabase.from('training_group_attendance').upsert({session_id:selectedSession.id,athlete_user_id:a.user_id,status:st,updated_at:new Date().toISOString()},{onConflict:'session_id,athlete_user_id'});if(error)throw error;}catch(e){setAttendance(v=>({...v,[a.user_id]:previous||'absent'}));Alert.alert('Attendance not saved',e instanceof Error?e.message:'Request failed');}})()} style={{paddingVertical:6,paddingHorizontal:7,borderRadius:8,borderWidth:1,borderColor:attendance[a.user_id]===st?c.accent:c.border}}><Text style={{color:attendance[a.user_id]===st?c.accentBright:c.muted,fontSize:8,fontWeight:'900'}}>{st.toUpperCase()}</Text></Pressable>)}</View></View>)}{selectedSession.status!=='completed'?<Button title="COMPLETE SESSION & LOCK ATTENDANCE" onPress={()=>void lockAttendance()} busy={busy}/>:<Text style={{color:c.success,fontSize:10,fontWeight:'900'}}>COMPLETED · SYNCED TO ATHLETE TRAINING HISTORY</Text>}
+ {attendanceDisputes.length?<View style={{marginTop:14,gap:8}}>
+  <Text style={{color:c.text,fontSize:10,fontWeight:'900'}}>ATHLETE ATTENDANCE REVIEW REQUESTS</Text>
+  {attendanceDisputes.map(item=><View key={item.id} style={{padding:10,borderRadius:10,borderWidth:1,borderColor:c.border,gap:6}}>
+   <Text style={{color:c.text,fontSize:10}}>{athletes.find(a=>a.user_id===item.athlete_user_id)?.full_name||'Athlete'} · {item.message}</Text>
+   <Text style={{color:c.muted,fontSize:8,fontWeight:'900'}}>STATUS: {String(item.status).toUpperCase()}</Text>
+   {item.status!=='resolved'&&item.status!=='rejected'?<View style={{flexDirection:'row',gap:6}}>
+    {(['reviewing','resolved','rejected'] as const).map(status=><Pressable key={status} onPress={()=>void reviewAttendanceDispute(item.id,status)} style={{padding:7,borderRadius:7,borderWidth:1,borderColor:c.border}}><Text style={{color:c.accentBright,fontSize:8,fontWeight:'900'}}>{status.toUpperCase()}</Text></Pressable>)}
+   </View>:null}
+  </View>)}
+ </View>:null}
+ </Card></Section>:null}
  
   
 </Screen>;
