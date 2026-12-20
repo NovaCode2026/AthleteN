@@ -696,8 +696,10 @@ BEGIN
   IF v_session.status <> 'scheduled' OR v_session.locked THEN
     RAISE EXCEPTION 'Only unlocked scheduled sessions can receive a temporary timing change';
   END IF;
-  IF p_session_date < (now() AT TIME ZONE 'Asia/Kolkata')::date THEN
-    RAISE EXCEPTION 'A scheduled session cannot be moved into the past';
+  IF p_session_date < (now() AT TIME ZONE 'Asia/Kolkata')::date
+     OR (p_session_date = (now() AT TIME ZONE 'Asia/Kolkata')::date
+         AND p_start_time <= (now() AT TIME ZONE 'Asia/Kolkata')::time) THEN
+    RAISE EXCEPTION 'A scheduled session cannot be moved to a past date or time';
   END IF;
   IF p_session_date = v_session.session_date AND p_start_time = v_session.start_time THEN
     RAISE EXCEPTION 'The new timing is the same as the current timing';
@@ -887,3 +889,63 @@ BEGIN
 END;
 $function$;
 REVOKE ALL ON FUNCTION public.notify_training_group_session_change() FROM PUBLIC, anon, authenticated;
+
+
+CREATE OR REPLACE FUNCTION public.academy_restore_training_group_session_timing(
+  p_session_id uuid
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_session public.training_group_sessions%ROWTYPE;
+  v_academy_id uuid;
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+  IF NOT public.is_age_approved(v_uid) THEN
+    RAISE EXCEPTION 'Account approval is required before managing training sessions';
+  END IF;
+
+  SELECT s.* INTO v_session
+  FROM public.training_group_sessions s
+  WHERE s.id = p_session_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Training session not found'; END IF;
+
+  SELECT g.academy_id INTO v_academy_id
+  FROM public.training_groups g WHERE g.id = v_session.group_id;
+  IF v_academy_id IS NULL OR NOT (
+    EXISTS (SELECT 1 FROM public.academies a WHERE a.id = v_academy_id AND a.owner_user_id = v_uid)
+    OR EXISTS (
+      SELECT 1 FROM public.academy_memberships am
+      WHERE am.academy_id = v_academy_id AND am.user_id = v_uid
+        AND am.role = 'academy_admin' AND am.status = 'active'
+    )
+  ) THEN RAISE EXCEPTION 'Academy administrator permission required'; END IF;
+
+  IF v_session.status <> 'scheduled' OR v_session.locked THEN
+    RAISE EXCEPTION 'Only unlocked scheduled sessions can have their original timing restored';
+  END IF;
+  IF v_session.timing_original_session_date IS NULL THEN
+    RAISE EXCEPTION 'This session has no saved original timing';
+  END IF;
+
+  UPDATE public.training_group_sessions
+  SET session_date = timing_original_session_date,
+      start_time = timing_original_start_time,
+      timing_original_session_date = NULL,
+      timing_original_start_time = NULL,
+      timing_change_reason = NULL,
+      timing_changed_at = NULL,
+      timing_changed_by = NULL,
+      updated_at = now()
+  WHERE id = p_session_id;
+
+  RETURN p_session_id;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.academy_restore_training_group_session_timing(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.academy_restore_training_group_session_timing(uuid) TO authenticated;
