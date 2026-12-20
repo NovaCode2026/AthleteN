@@ -29,7 +29,7 @@ test("web and mobile access screens present free launch and only Coach or Academ
   assert.match(financeMigration, /p\.role = 'coach'/);
   assert.match(financeMigration, /owner_type = 'academy'/);
   assert.match(financeMigration, /public\.can_manage_finance_account\(account_id\)/);
-  assert.match(reportMigration, /AI reports are readable by their owner during free launch/);
+  assert.match(reportMigration, /AI reports are readable by their owner during free launch/);\n  assert.match(reportMigration, /public\.is_age_approved\(p\.user_id\)/);\n  assert.match(reportMigration, /contact_email_verified_at IS NOT NULL/);\n  assert.match(reportMigration, /subject_role = CASE/);
   assert.match(reportMigration, /subject_role IN/);
   assert.match(mobileReports, /providerConsent:true/);
   assert.match(webReports, /providerConsent: true/);
