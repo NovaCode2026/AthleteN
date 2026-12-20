@@ -22,12 +22,9 @@ export default function AiCoachReliable({ usage, accessToken, setToast }: Props)
   const [prompt, setPrompt] = useState("");
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(false);
-  const remaining = Math.max(0, usage.limit - usage.used);
 
   async function ask() {
     if (!prompt.trim()) { setToast({ type: "warning", message: "Enter a training question before asking AI Coach." }); return; }
-    if (!usage.limit) { setToast({ type: "error", message: "AI Coach is not available on the Free plan." }); return; }
-    if (remaining <= 0) { setToast({ type: "error", message: "Monthly AI limit reached for your current plan." }); return; }
     if (!accessToken) { setToast({ type: "error", message: "Please sign in again before using AI Coach." }); return; }
     setLoading(true); setAnswer("");
     try {
@@ -41,7 +38,7 @@ export default function AiCoachReliable({ usage, accessToken, setToast }: Props)
     } finally { setLoading(false); }
   }
 
-  return <FeaturePage title="Secure AI Coach"><section className="card panel ai-panel"><div className="usage-bar"><span>Monthly AI usage</span><strong>{usage.used}/{usage.limit}</strong><i style={{ width: `${usage.limit ? Math.min(100, (usage.used / usage.limit) * 100) : 0}%` }} /></div>{!usage.limit && <p className="notice" role="status">Free plan includes zero AI access.</p>}<div className="inline-actions"><Sparkles size={18}/><strong>Athlete performance assistant</strong></div><select value={topic} onChange={(e) => setTopic(e.target.value)} aria-label="AI coaching topic">{["Training Coach","Tournament Preparation","Match Analysis","Nutrition Advice","Recovery Advice","Goal Suggestions","Performance Reports","Motivational Feedback"].map((item) => <option key={item}>{item}</option>)}</select><textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Describe your training, tournament situation, recovery question, or performance goal." /><button className="btn primary" onClick={() => void ask()} disabled={loading || remaining <= 0 || !usage.limit}>{loading ? "Thinking…" : "Ask AI Coach"}</button>{answer && <div className="answer" role="status">{answer}</div>}</section></FeaturePage>;
+  return <FeaturePage title="Secure AI Coach"><section className="card panel ai-panel"><p className="notice" role="status">AI Coach is included during the free-launch phase. Availability is subject to Groq service limits.</p><div className="inline-actions"><Sparkles size={18}/><strong>Athlete performance assistant</strong></div><select value={topic} onChange={(e) => setTopic(e.target.value)} aria-label="AI coaching topic">{["Training Coach","Tournament Preparation","Match Analysis","Nutrition Advice","Recovery Advice","Goal Suggestions","Performance Reports","Motivational Feedback"].map((item) => <option key={item}>{item}</option>)}</select><textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Describe your training, tournament situation, recovery question, or performance goal." /><button className="btn primary" onClick={() => void ask()} disabled={loading}>{loading ? "Thinking…" : "Ask AI Coach"}</button>{answer && <div className="answer" role="status">{answer}</div>}</section></FeaturePage>;
 }
 
 function FeaturePage({ title, children }: { title: string; children: React.ReactNode }) { return <><div className="page-head"><div><p className="eyebrow">AthleteN V2</p><h2>{title}</h2></div></div>{children}</>; }
