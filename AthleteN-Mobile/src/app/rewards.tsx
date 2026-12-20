@@ -232,7 +232,7 @@ export default function RewardsScreen() {
           <View style={s.adCard}>
             <Text style={s.section}>OPTIONAL REWARDED AD</Text>
             <Text style={s.adTitle}>{adsTestMode ? 'Google sample rewarded ad · No credits' : 'Watch voluntarily · Earn 2 AI messages'}</Text>
-            <Text style={s.meta}>{adsTestMode ? 'Internal QA only: test inventory checks consent, loading and presentation. It never calls the production rewards API or adds credits.' : 'Eligible adults and parent/guardian-approved teens (13–17) may participate using teen-safe ad treatment. Accounts under 13 are not eligible. You must finish the rewarded ad to qualify. Closing or skipping before Google marks it earned gives 0 credits. Credits are added only after Google verifies completion on AthleteN’s server. Daily and monthly limits apply.'}</Text>
+            <Text style={s.meta}>{adsTestMode ? 'Internal QA only: test inventory checks consent, loading and presentation. It does not contact the production rewards API, create a reward session, read the production wallet, or add credits.' : 'Eligible adults and parent/guardian-approved teens (13–17) may participate using teen-safe ad treatment. Accounts under 13 are not eligible. You must finish the rewarded ad to qualify. Closing or skipping before Google marks it earned gives 0 credits. Credits are added only after Google verifies completion on AthleteN’s server. Daily and monthly limits apply.'}</Text>
             <Pressable
               onPress={() => void watchRewardedAd()}
               disabled={adBusy || (!adsTestMode && !session?.access_token)}
