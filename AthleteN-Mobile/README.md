@@ -44,6 +44,12 @@ Mobile is designed for quick daily actions: checking the athlete dashboard, reco
 - Messages and notifications
 - AI reports where plan, role, usage and data-scope checks allow access
 
+**Academy-led training:** an Academy Admin can create and operate an Academy-owned training group without assigning a Coach or purchasing a Coach seat. A Coach can be assigned later; when one is selected, the normal active-seat and account-approval checks still apply. Academy Admins can also manage attendance directly, complete/lock a session and sync present/late athletes into Training History. This does not replace an athlete's separate Coach relationship.
+
+**Temporary session changes:** Academy Admins can move one unlocked scheduled session to a different date or start time without changing the group's recurring weekly schedule. Athlete members and relevant Coach/Academy administrators receive an in-app notification and a push notification is queued through the existing notification pipeline. The original time is retained and can be restored while the session remains unlocked and scheduled. Push delivery remains subject to device connectivity and the recipient's notification preferences.
+
+**Smart Training Sync:** a completed and locked Coach- or Academy-managed session creates one attendance-linked Training History entry for each present/late athlete. Scheduled sessions are not counted as completed workouts. Attendance corrections are audited, and an athlete can request a review without directly editing Coach/Academy-owned attendance.
+
 A route or button is not proof that the underlying operation is complete. Validate saving, refreshing, permissions and error states against the acceptance checklist.
 
 ## Taekwondo discipline selection
