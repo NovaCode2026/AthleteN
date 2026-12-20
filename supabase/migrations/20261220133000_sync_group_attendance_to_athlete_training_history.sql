@@ -461,3 +461,424 @@ FOR EACH ROW EXECUTE FUNCTION private.validate_training_group_session_completion
 CREATE UNIQUE INDEX IF NOT EXISTS training_attendance_disputes_one_open_per_athlete_session_uidx
   ON public.training_attendance_disputes(session_id, athlete_user_id)
   WHERE status IN ('open','reviewing');
+
+
+-- Academy-operated training does not require an assigned Coach or a Coach plan.
+-- Keep Coach relationships optional: only create Coach links when a Coach was
+-- explicitly selected. The Academy remains the canonical group owner.
+CREATE OR REPLACE FUNCTION public.academy_create_training_group(
+  p_name text,
+  p_focus text,
+  p_recurrence_days text[],
+  p_start_time time,
+  p_duration_minutes integer,
+  p_coach_user_id uuid,
+  p_athlete_ids uuid[]
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_academy uuid;
+  v_group uuid;
+  v_day text;
+  v_date date;
+  v_today date := (now() AT TIME ZONE 'Asia/Kolkata')::date;
+  v_i integer;
+  v_day_num integer;
+  v_athlete uuid;
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+  IF NOT public.is_age_approved(v_uid) THEN
+    RAISE EXCEPTION 'Account approval is required before creating training groups';
+  END IF;
+  IF p_name IS NULL OR length(btrim(p_name)) NOT BETWEEN 2 AND 120
+     OR p_start_time IS NULL
+     OR p_duration_minutes IS NULL OR p_duration_minutes NOT BETWEEN 15 AND 360
+     OR coalesce(array_length(p_recurrence_days, 1), 0) = 0 THEN
+    RAISE EXCEPTION 'Enter a group name, at least one training day, a start time and a 15–360 minute duration';
+  END IF;
+
+  SELECT p.academy_id INTO v_academy
+  FROM public.profiles p
+  WHERE p.user_id = v_uid AND p.role = 'academy_admin';
+
+  IF v_academy IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.academies a
+    WHERE a.id = v_academy
+      AND a.status = 'active'
+      AND (
+        a.owner_user_id = v_uid
+        OR EXISTS (
+          SELECT 1 FROM public.academy_memberships am
+          WHERE am.academy_id = v_academy
+            AND am.user_id = v_uid
+            AND am.role = 'academy_admin'
+            AND am.status = 'active'
+        )
+      )
+  ) THEN RAISE EXCEPTION 'Active Academy Admin access is required'; END IF;
+
+  -- Coach assignment is explicitly optional. When supplied, it must be an
+  -- approved Coach with an active Academy-sponsored seat.
+  IF p_coach_user_id IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.academy_memberships am
+      JOIN public.academy_coach_seats cs
+        ON cs.academy_id = am.academy_id
+       AND cs.coach_user_id = am.user_id
+       AND cs.status = 'active'
+      WHERE am.academy_id = v_academy
+        AND am.user_id = p_coach_user_id
+        AND am.role = 'coach'
+        AND am.status = 'active'
+    ) THEN RAISE EXCEPTION 'Assign only a Coach with an active Academy-sponsored seat'; END IF;
+    IF NOT private.user_age_is_approved(p_coach_user_id) THEN
+      RAISE EXCEPTION 'Coach account approval is required before assigning this Coach';
+    END IF;
+  END IF;
+
+  FOREACH v_athlete IN ARRAY coalesce(p_athlete_ids, '{}'::uuid[]) LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM public.academy_memberships am
+      WHERE am.academy_id = v_academy
+        AND am.user_id = v_athlete
+        AND am.role = 'athlete'
+        AND am.status = 'active'
+    ) THEN RAISE EXCEPTION 'Every selected athlete must be an active athlete member of this Academy'; END IF;
+    IF NOT private.user_age_is_approved(v_athlete) THEN
+      RAISE EXCEPTION 'Every selected athlete must complete the required account/guardian approval before joining a training group';
+    END IF;
+  END LOOP;
+
+  INSERT INTO public.training_groups(
+    coach_user_id, academy_id, created_by, name, focus_area,
+    recurrence_days, start_time, duration_minutes
+  )
+  VALUES(
+    p_coach_user_id, v_academy, v_uid, btrim(p_name),
+    nullif(btrim(coalesce(p_focus, '')), ''),
+    coalesce(p_recurrence_days, '{}'::text[]), p_start_time, p_duration_minutes
+  )
+  RETURNING id INTO v_group;
+
+  FOREACH v_athlete IN ARRAY coalesce(p_athlete_ids, '{}'::uuid[]) LOOP
+    INSERT INTO public.training_group_members(group_id, athlete_user_id, status)
+    VALUES(v_group, v_athlete, 'active')
+    ON CONFLICT (group_id, athlete_user_id)
+    DO UPDATE SET status = 'active';
+
+    IF p_coach_user_id IS NOT NULL THEN
+      UPDATE public.coach_athlete_links
+      SET status = 'ended', updated_at = now()
+      WHERE academy_id = v_academy
+        AND athlete_user_id = v_athlete
+        AND status = 'active'
+        AND coach_user_id <> p_coach_user_id;
+
+      INSERT INTO public.coach_athlete_links(
+        coach_user_id, athlete_user_id, academy_id, status
+      )
+      VALUES(p_coach_user_id, v_athlete, v_academy, 'active')
+      ON CONFLICT (coach_user_id, athlete_user_id, academy_id)
+      DO UPDATE SET status = 'active', updated_at = now();
+
+      UPDATE public.profiles
+      SET academy_id = v_academy,
+          coach_user_id = p_coach_user_id,
+          updated_at = now()
+      WHERE user_id = v_athlete;
+    ELSE
+      -- Keep any separately established Coach relationship unchanged. The
+      -- Academy schedule and membership remain usable without that Coach.
+      UPDATE public.profiles
+      SET academy_id = v_academy, updated_at = now()
+      WHERE user_id = v_athlete;
+    END IF;
+  END LOOP;
+
+  FOREACH v_day IN ARRAY coalesce(p_recurrence_days, '{}'::text[]) LOOP
+    v_day_num := CASE lower(btrim(v_day))
+      WHEN 'sun' THEN 0 WHEN 'mon' THEN 1 WHEN 'tue' THEN 2
+      WHEN 'wed' THEN 3 WHEN 'thu' THEN 4 WHEN 'fri' THEN 5
+      WHEN 'sat' THEN 6 ELSE NULL
+    END;
+    IF v_day_num IS NULL THEN RAISE EXCEPTION 'Invalid training day: %', v_day; END IF;
+
+    FOR v_i IN 0..55 LOOP
+      v_date := v_today + v_i;
+      IF extract(dow FROM v_date)::integer = v_day_num THEN
+        INSERT INTO public.training_group_sessions(
+          group_id, session_date, start_time, title, status, training_type
+        )
+        VALUES(v_group, v_date, p_start_time, btrim(p_name), 'scheduled', 'regular');
+      END IF;
+    END LOOP;
+  END LOOP;
+
+  RETURN v_group;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.academy_create_training_group(text,text,text[],time,integer,uuid,uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.academy_create_training_group(text,text,text[],time,integer,uuid,uuid[]) TO authenticated;
+
+-- A timing override belongs to one scheduled session only. It never changes the
+-- weekly training_groups defaults, and the first pre-change time/date is kept
+-- for an audit trail when the same session is adjusted more than once.
+ALTER TABLE public.training_group_sessions
+  ADD COLUMN IF NOT EXISTS timing_original_session_date date,
+  ADD COLUMN IF NOT EXISTS timing_original_start_time time,
+  ADD COLUMN IF NOT EXISTS timing_change_reason text,
+  ADD COLUMN IF NOT EXISTS timing_changed_at timestamptz,
+  ADD COLUMN IF NOT EXISTS timing_changed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL;
+
+CREATE OR REPLACE FUNCTION public.academy_update_training_group_session_timing(
+  p_session_id uuid,
+  p_session_date date,
+  p_start_time time,
+  p_reason text DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_session public.training_group_sessions%ROWTYPE;
+  v_academy_id uuid;
+  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+  IF NOT public.is_age_approved(v_uid) THEN
+    RAISE EXCEPTION 'Account approval is required before managing training sessions';
+  END IF;
+  IF p_session_id IS NULL OR p_session_date IS NULL OR p_start_time IS NULL THEN
+    RAISE EXCEPTION 'Choose a session, date and start time';
+  END IF;
+  IF v_reason IS NOT NULL AND char_length(v_reason) > 500 THEN
+    RAISE EXCEPTION 'The timing-change reason must be 500 characters or fewer';
+  END IF;
+
+  SELECT s.* INTO v_session
+  FROM public.training_group_sessions s
+  WHERE s.id = p_session_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Training session not found'; END IF;
+
+  SELECT g.academy_id INTO v_academy_id
+  FROM public.training_groups g
+  WHERE g.id = v_session.group_id;
+
+  IF v_academy_id IS NULL OR NOT (
+    EXISTS (
+      SELECT 1 FROM public.academies a
+      WHERE a.id = v_academy_id AND a.owner_user_id = v_uid
+    )
+    OR EXISTS (
+      SELECT 1 FROM public.academy_memberships am
+      WHERE am.academy_id = v_academy_id
+        AND am.user_id = v_uid
+        AND am.role = 'academy_admin'
+        AND am.status = 'active'
+    )
+  ) THEN RAISE EXCEPTION 'Academy administrator permission required'; END IF;
+
+  IF v_session.status <> 'scheduled' OR v_session.locked THEN
+    RAISE EXCEPTION 'Only unlocked scheduled sessions can receive a temporary timing change';
+  END IF;
+  IF p_session_date < (now() AT TIME ZONE 'Asia/Kolkata')::date THEN
+    RAISE EXCEPTION 'A scheduled session cannot be moved into the past';
+  END IF;
+  IF p_session_date = v_session.session_date AND p_start_time = v_session.start_time THEN
+    RAISE EXCEPTION 'The new timing is the same as the current timing';
+  END IF;
+
+  UPDATE public.training_group_sessions
+  SET timing_original_session_date = coalesce(timing_original_session_date, session_date),
+      timing_original_start_time = coalesce(timing_original_start_time, start_time),
+      timing_change_reason = v_reason,
+      timing_changed_at = now(),
+      timing_changed_by = v_uid,
+      session_date = p_session_date,
+      start_time = p_start_time,
+      updated_at = now()
+  WHERE id = p_session_id;
+
+  RETURN p_session_id;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.academy_update_training_group_session_timing(uuid,date,time,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.academy_update_training_group_session_timing(uuid,date,time,text) TO authenticated;
+
+-- Academy administrators may finalize attendance for their own Academy's
+-- session without an assigned Coach or Coach subscription.
+CREATE OR REPLACE FUNCTION public.academy_complete_training_group_session(
+  p_session_id uuid
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_session public.training_group_sessions%ROWTYPE;
+  v_academy_id uuid;
+  v_missing integer;
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+  IF NOT public.is_age_approved(v_uid) THEN
+    RAISE EXCEPTION 'Account approval is required before completing training sessions';
+  END IF;
+
+  SELECT s.* INTO v_session
+  FROM public.training_group_sessions s
+  WHERE s.id = p_session_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Training session not found'; END IF;
+
+  SELECT g.academy_id INTO v_academy_id
+  FROM public.training_groups g WHERE g.id = v_session.group_id;
+  IF v_academy_id IS NULL OR NOT (
+    EXISTS (SELECT 1 FROM public.academies a WHERE a.id = v_academy_id AND a.owner_user_id = v_uid)
+    OR EXISTS (
+      SELECT 1 FROM public.academy_memberships am
+      WHERE am.academy_id = v_academy_id AND am.user_id = v_uid
+        AND am.role = 'academy_admin' AND am.status = 'active'
+    )
+  ) THEN RAISE EXCEPTION 'Academy administrator permission required'; END IF;
+
+  IF v_session.status = 'cancelled' THEN RAISE EXCEPTION 'Cancelled sessions cannot be completed'; END IF;
+  IF v_session.status = 'completed' AND v_session.locked THEN RETURN p_session_id; END IF;
+  IF v_session.session_date > (now() AT TIME ZONE 'Asia/Kolkata')::date THEN
+    RAISE EXCEPTION 'A future session cannot be completed';
+  END IF;
+
+  SELECT count(*) INTO v_missing
+  FROM public.training_group_members gm
+  WHERE gm.group_id = v_session.group_id
+    AND gm.status = 'active'
+    AND NOT EXISTS (
+      SELECT 1 FROM public.training_group_attendance ga
+      WHERE ga.session_id = v_session.id
+        AND ga.athlete_user_id = gm.athlete_user_id
+    );
+  IF v_missing > 0 THEN
+    RAISE EXCEPTION 'Mark every active athlete present, late, absent or excused before completing this session';
+  END IF;
+
+  UPDATE public.training_group_sessions
+  SET status = 'completed',
+      locked = true,
+      completed_at = coalesce(completed_at, now()),
+      updated_at = now()
+  WHERE id = p_session_id;
+
+  RETURN p_session_id;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.academy_complete_training_group_session(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.academy_complete_training_group_session(uuid) TO authenticated;
+
+-- Replace the current schedule-change notifier with an immediate, auditable
+-- notification to active athletes, the assigned Coach (if any), the Academy
+-- owner/admins and group creator. Existing notification push delivery handles
+-- online push tokens; in-app notifications are inserted in this same transaction.
+CREATE OR REPLACE FUNCTION public.notify_training_group_session_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_group_name text;
+  v_coach uuid;
+  v_creator uuid;
+  v_academy uuid;
+  v_academy_owner uuid;
+  v_changed boolean := true;
+  v_timing_changed boolean := false;
+  v_title text;
+  v_body text;
+BEGIN
+  IF NEW.status = 'cancelled' THEN RETURN NEW; END IF;
+
+  IF TG_OP = 'UPDATE' THEN
+    v_timing_changed :=
+      NEW.session_date IS DISTINCT FROM OLD.session_date
+      OR NEW.start_time IS DISTINCT FROM OLD.start_time;
+    v_changed := v_timing_changed
+      OR NEW.title IS DISTINCT FROM OLD.title
+      OR NEW.venue IS DISTINCT FROM OLD.venue;
+  END IF;
+  IF NOT v_changed THEN RETURN NEW; END IF;
+
+  SELECT g.name, g.coach_user_id, g.created_by, g.academy_id, a.owner_user_id
+  INTO v_group_name, v_coach, v_creator, v_academy, v_academy_owner
+  FROM public.training_groups g
+  LEFT JOIN public.academies a ON a.id = g.academy_id
+  WHERE g.id = NEW.group_id;
+
+  IF TG_OP = 'INSERT' THEN
+    v_title := 'New training session';
+    v_body := coalesce(nullif(btrim(v_group_name), ''), 'Your training group')
+      || ' · ' || to_char(NEW.session_date, 'DD Mon')
+      || CASE WHEN NEW.start_time IS NOT NULL THEN ' at ' || to_char(NEW.start_time, 'HH12:MI AM') ELSE '' END
+      || '.';
+  ELSIF v_timing_changed THEN
+    v_title := 'Temporary training time changed';
+    v_body := coalesce(nullif(btrim(v_group_name), ''), 'Your training group')
+      || ': ' || to_char(OLD.session_date, 'DD Mon')
+      || CASE WHEN OLD.start_time IS NOT NULL THEN ' ' || to_char(OLD.start_time, 'HH12:MI AM') ELSE '' END
+      || ' → ' || to_char(NEW.session_date, 'DD Mon')
+      || CASE WHEN NEW.start_time IS NOT NULL THEN ' ' || to_char(NEW.start_time, 'HH12:MI AM') ELSE '' END
+      || '. This change applies to this session only.';
+    IF NEW.timing_change_reason IS NOT NULL THEN
+      v_body := v_body || ' Reason: ' || NEW.timing_change_reason || '.';
+    END IF;
+  ELSE
+    v_title := 'Training session updated';
+    v_body := coalesce(nullif(btrim(v_group_name), ''), 'Your training group')
+      || ' · ' || to_char(NEW.session_date, 'DD Mon')
+      || CASE WHEN NEW.start_time IS NOT NULL THEN ' at ' || to_char(NEW.start_time, 'HH12:MI AM') ELSE '' END
+      || '.';
+  END IF;
+
+  INSERT INTO public.notifications(
+    user_id, title, body, notification_type, action_route, training_group_session_id
+  )
+  SELECT DISTINCT recipients.user_id,
+    v_title,
+    v_body,
+    'training',
+    '/notifications?trainingGroupSessionId=' || NEW.id::text,
+    NEW.id
+  FROM (
+    SELECT m.athlete_user_id AS user_id
+    FROM public.training_group_members m
+    WHERE m.group_id = NEW.group_id AND m.status = 'active'
+    UNION
+    SELECT v_coach WHERE v_coach IS NOT NULL
+    UNION
+    SELECT v_creator WHERE v_creator IS NOT NULL
+    UNION
+    SELECT v_academy_owner WHERE v_academy_owner IS NOT NULL
+    UNION
+    SELECT am.user_id
+    FROM public.academy_memberships am
+    WHERE am.academy_id = v_academy
+      AND am.role = 'academy_admin'
+      AND am.status = 'active'
+  ) recipients
+  WHERE recipients.user_id IS NOT NULL
+    AND recipients.user_id IS DISTINCT FROM auth.uid();
+
+  RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.notify_training_group_session_change() FROM PUBLIC, anon, authenticated;
