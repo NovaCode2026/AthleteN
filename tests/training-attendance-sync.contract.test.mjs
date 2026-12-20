@@ -139,6 +139,8 @@ test('attendance writes serialize with session completion and empty rosters cann
   assert.match(edgeCaseMigration, /A training session needs at least one active athlete/);
   assert.match(edgeCaseMigration, /Completed sessions cannot be reopened, unlocked or edited/);
   assert.match(edgeCaseMigration, /BEFORE UPDATE ON public\.training_group_sessions/);
+  assert.match(migration, /CREATE TRIGGER training_group_attendance_lock_guard/);
+  assert.match(migration, /BEFORE INSERT OR UPDATE OR DELETE ON public\.training_group_attendance/);
   assert.match(edgeCaseMigration, /Mark attendance for every active athlete/);
   assert.match(academyScreen, /Add at least one active athlete to this training group/);
   assert.match(academyScreen, /attendanceAthletes\.length>0/);
