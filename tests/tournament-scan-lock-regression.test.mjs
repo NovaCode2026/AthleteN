@@ -4,10 +4,11 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("manual Tournament Scanner fails closed on backend entitlement and scan-history query errors", () => {
+test("manual Tournament Scanner checks account and scan-history query errors without plan gates", () => {
   const source = read("../netlify/functions/tournament-scan.mjs");
   assert.match(source, /if \(profileError\)/);
-  assert.match(source, /if \(subscriptionError\)/);
+  assert.match(source, /if \(profileError\)/);
+  assert.doesNotMatch(source, /activeSubscriptions|subscriptionError|planIntervals/);
   assert.match(source, /if \(existingError\)/);
   assert.match(source, /createServerSupabaseClient\(\)/);
 });
@@ -20,10 +21,10 @@ test("manual Tournament Scanner acquires and releases a shared per-source databa
   assert.match(source, /finally \{[\s\S]*?rpc\("release_tournament_scan_lock"/);
 });
 
-test("scheduled Tournament Scanner shares the same lease and checks plan-query failures", () => {
+test("scheduled Tournament Scanner shares the same lease and fair-use interval for all accounts", () => {
   const source = read("../netlify/functions/tournament-scan-scheduled.mjs");
-  assert.match(source, /if \(profileError\) throw profileError/);
-  assert.match(source, /if \(subscriptionError\) throw subscriptionError/);
+  assert.match(source, /FREE_LAUNCH_SCAN_INTERVAL_HOURS = 12/);
+  assert.doesNotMatch(source, /subscriptions|planIntervals|profileError|subscriptionError/);
   assert.match(source, /\.order\("next_check_at", \{ ascending: true \}\)/);
   assert.match(source, /rpc\("claim_tournament_scan_lock"/);
   assert.match(source, /if \(!claimToken\)/);
