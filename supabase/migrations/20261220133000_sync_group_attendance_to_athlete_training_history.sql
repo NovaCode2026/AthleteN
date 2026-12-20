@@ -85,15 +85,28 @@ SECURITY DEFINER
 SET search_path = ''
 AS $function$
 DECLARE
-  v_session_id uuid := CASE WHEN TG_OP = 'DELETE' THEN OLD.session_id ELSE NEW.session_id END;
+  v_check_session_id uuid;
   v_locked boolean;
   v_status text;
 BEGIN
-  SELECT s.locked, s.status INTO v_locked, v_status
-  FROM public.training_group_sessions s WHERE s.id = v_session_id;
-  IF coalesce(v_locked, false) OR v_status = 'cancelled' OR v_status = 'completed' THEN
-    RAISE EXCEPTION 'Attendance is locked for this session';
+  -- An UPDATE that moves a row must be allowed by neither the old nor the new
+  -- session's lock state.
+  IF TG_OP <> 'INSERT' THEN
+    SELECT s.locked, s.status INTO v_locked, v_status
+    FROM public.training_group_sessions s WHERE s.id = OLD.session_id;
+    IF coalesce(v_locked, false) OR v_status IN ('cancelled','completed') THEN
+      RAISE EXCEPTION 'Attendance is locked for this session';
+    END IF;
   END IF;
+
+  IF TG_OP <> 'DELETE' THEN
+    SELECT s.locked, s.status INTO v_locked, v_status
+    FROM public.training_group_sessions s WHERE s.id = NEW.session_id;
+    IF coalesce(v_locked, false) OR v_status IN ('cancelled','completed') THEN
+      RAISE EXCEPTION 'Attendance is locked for this session';
+    END IF;
+  END IF;
+
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
 END;
