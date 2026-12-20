@@ -6,7 +6,7 @@ import { request as httpsRequest } from "node:https";
 import { inflateSync } from "node:zlib";
 import { createClient } from "@supabase/supabase-js";
 
-const planIntervals = { free: 12, student: 6, pro: 3, elite: 2, coach: 1, academy: 0.5 };
+const FREE_LAUNCH_SCAN_INTERVAL_HOURS = 12;
 const maxDiscoveredPages = 20;
 const MAX_SCAN_MS = 45000;
 const MAX_PAGE_FETCH_MS = 5500;
@@ -670,21 +670,12 @@ export default async function handler(request) {
   if (!["approved", "not_required", "qa_verified"].includes(String(ageStatus || ""))) {
     return json({ error: "Account approval is required before using Tournament Scanner." }, 403);
   }
-  const { data: profile, error: profileError } = await supabase.from("profiles").select("user_id, plan_id").eq("user_id", userId).maybeSingle();
+  const { data: profile, error: profileError } = await supabase.from("profiles").select("user_id").eq("user_id", userId).maybeSingle();
   if (profileError) return json({ error: "Unable to verify your scanner entitlement." }, 503);
   if (!profile) return json({ error: "Complete onboarding before using Tournament Scanner." }, 403);
 
-  const { data: activeSubscriptions, error: subscriptionError } = await supabase
-    .from("subscriptions")
-    .select("plan_id, status, created_at")
-    .eq("user_id", userId)
-    .in("status", ["active", "trialing"])
-    .order("created_at", { ascending: false });
-  if (subscriptionError) return json({ error: "Unable to verify your scanner plan." }, 503);
-  const subscription = (activeSubscriptions || []).slice()
-    .sort((a, b) => (planIntervals[a.plan_id] ?? planIntervals.free) - (planIntervals[b.plan_id] ?? planIntervals.free))[0];
-  const planId = subscription?.plan_id || profile.plan_id || "free";
-  const intervalHours = planIntervals[planId] ?? planIntervals.free;
+  // Same fair-use refresh interval for every account during free launch.
+  const intervalHours = FREE_LAUNCH_SCAN_INTERVAL_HOURS;
   const { data: existing, error: existingError } = await supabase.from("tournament_scans")
     .select("last_checked_at, source_hash, status")
     .eq("user_id", userId)
@@ -699,7 +690,7 @@ export default async function handler(request) {
         const retryMinutes = Math.max(1, Math.ceil((earliest - Date.now()) / 60000));
         return json({ error: `The last scan could not read this source. You can retry in about ${retryMinutes} minute(s).` }, 429);
       }
-      return json({ error: `This source was checked recently. Your plan allows checks every ${intervalHours === 0.5 ? "30 minutes" : `${intervalHours} hours`}.` }, 429);
+      return json({ error: `This source was checked recently. Please retry after ${intervalHours} hours.` }, 429);
     }
   }
 
