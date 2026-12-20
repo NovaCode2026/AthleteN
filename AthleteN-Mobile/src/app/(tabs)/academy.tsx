@@ -448,15 +448,15 @@ export default function Academy(){
 
   {tab==='Training'?<View style={{gap:9}}>
    <Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>Training</Text>
-   <Text style={{color:c.muted,fontSize:10}}>Create academy groups, assign real AthleteN accounts and build a weekly schedule.</Text>
+   <Text style={{color:c.muted,fontSize:10}}>Your Academy can create groups, set schedules and manage attendance without assigning a Coach. A Coach is optional, not a requirement.</Text>
    <Card style={{gap:10}}>
     <Text style={{color:c.text,fontSize:14,fontWeight:'900'}}>Create training group</Text>
     <Field label="GROUP NAME" value={groupName} onChangeText={setGroupName} placeholder="Elite Kyorugi"/>
     <Field label="FOCUS" value={groupFocus} onChangeText={setGroupFocus} placeholder="Beginners / Intermediate / Advanced · Kyorugi"/>
-    <Text style={{color:c.muted,fontSize:9,fontWeight:'900',letterSpacing:.7}}>COACH</Text>
+    <Text style={{color:c.muted,fontSize:9,fontWeight:'900',letterSpacing:.7}}>COACH · OPTIONAL</Text>
     <Pressable onPress={()=>{setGroupCoachSearch('');setGroupCoachPickerOpen(true);}} style={{padding:12,borderRadius:12,borderWidth:1,borderColor:c.borderStrong,backgroundColor:c.background}}>
      <Text style={{color:c.text,fontSize:12,fontWeight:'800'}}>{members.find(m=>m.user_id===groupCoach)?.full_name||members.find(m=>m.user_id===groupCoach)?.username||'Academy-led · no Coach assigned'}</Text>
-     <Text style={{color:c.muted,fontSize:9,marginTop:3}}>{groupCoach?'Coach assigned · Tap to change':'Academy administrator responsible · Tap to assign a Coach'}</Text>
+     <Text style={{color:c.muted,fontSize:9,marginTop:3}}>{groupCoach?'Coach assigned · Tap to change':'The Academy administrator can run this group independently · Tap to assign a Coach only if needed'}</Text>
     </Pressable>
     <Text style={{color:c.muted,fontSize:9,fontWeight:'900',letterSpacing:.7}}>ATHLETES · OPTIONAL</Text>
     <Pressable onPress={()=>{setGroupAthleteSearch('');setGroupAthletePickerOpen(true);}} style={{padding:12,borderRadius:12,borderWidth:1,borderColor:c.borderStrong,backgroundColor:c.background}}>
@@ -477,10 +477,30 @@ export default function Academy(){
     <Field label="DURATION (MINUTES)" value={groupDuration} onChangeText={setGroupDuration} keyboardType="number-pad" placeholder="90"/>
     <Button title="CREATE TRAINING GROUP" onPress={()=>void createTrainingGroup()} busy={busy}/>
    </Card>
-   {sessions.length?sessions.map(s=><Card key={s.id}><Text style={{color:c.text,fontWeight:'900'}}>{s.title}</Text><Text style={{color:c.muted,fontSize:9,marginTop:4}}>{formatDateDmy(s.session_date)} · {s.start_time?.slice(0,5)}</Text></Card>):<Card><Text style={{color:c.text,fontWeight:'900'}}>No sessions yet</Text><Text style={{color:c.muted,fontSize:10,marginTop:4}}>Create a group above to generate the academy schedule.</Text></Card>}
+   <Text style={{color:c.text,fontSize:14,fontWeight:'900',marginTop:8}}>Upcoming sessions · temporary changes</Text>
+   <Text style={{color:c.muted,fontSize:9}}>Change a single session without changing the group's regular weekly schedule. Affected athletes and Academy/Coach staff receive an in-app and push notification when available.</Text>
+   {sessions.length?sessions.map(s=>{
+    const group=groupRows.find((g:any)=>g.id===s.group_id);
+    const editing=timingSession?.id===s.id;
+    return <Card key={s.id} style={{padding:13,gap:8}}>
+     <Text style={{color:c.text,fontWeight:'900'}}>{s.title}</Text>
+     <Text style={{color:c.muted,fontSize:9}}>{group?.name||'Academy training'} · {formatDateDmy(s.session_date)} · {s.start_time?.slice(0,5)||'Time not set'}</Text>
+     <Text style={{color:c.accentBright,fontSize:8,fontWeight:'900'}}>{group?.coach_user_id?('COACH: '+coachName(group.coach_user_id)):'ACADEMY-LED · NO COACH REQUIRED'}</Text>
+     {s.timing_changed_at?<Text style={{color:c.warning,fontSize:8}}>Temporary timing override{ s.timing_change_reason?' · '+s.timing_change_reason:''}</Text>:null}
+     {s.status==='scheduled'&&!s.locked?<Button title={editing?'EDITING THIS SESSION':'CHANGE THIS SESSION ONLY'} secondary onPress={()=>editing?setTimingSession(null):beginTemporaryTimingChange(s)}/>:<Text style={{color:c.muted,fontSize:8,fontWeight:'900'}}>{String(s.status||'scheduled').toUpperCase()} · TIMING LOCKED</Text>}
+     {editing?<View style={{gap:8,marginTop:3}}>
+      <Text style={{color:c.accentBright,fontSize:8,fontWeight:'900'}}>TEMPORARY OVERRIDE · WEEKLY SCHEDULE STAYS THE SAME</Text>
+      <DateField label="NEW SESSION DATE" value={temporarySessionDate} onChange={setTemporarySessionDate} placeholder="Select date"/>
+      <Field label="NEW START TIME (24-HOUR)" value={temporarySessionTime} onChangeText={setTemporarySessionTime} placeholder="17:30"/>
+      <Field label="REASON · OPTIONAL" value={temporarySessionReason} onChangeText={setTemporarySessionReason} placeholder="Schedule adjustment"/>
+      <Button title="SAVE & NOTIFY USERS" onPress={()=>void saveTemporaryTimingChange()} busy={busy}/>
+      <Button title="CANCEL" secondary onPress={()=>setTimingSession(null)}/>
+     </View>:null}
+    </Card>;
+   }):<Card><Text style={{color:c.text,fontWeight:'900'}}>No upcoming sessions</Text><Text style={{color:c.muted,fontSize:10,marginTop:4}}>Create an Academy group above to generate a schedule.</Text></Card>}
   </View>:null}
 
-  {tab==='Events'?<View style={{gap:9}}><Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>Competitions</Text><Text style={{color:c.muted,fontSize:10}}>Register active Academy athletes, assign a Coach, and review recent or upcoming competition records.</Text><Card><Text style={{color:c.text,fontSize:14,fontWeight:'900'}}>Create competition</Text><Field label="NAME" value={eventName} onChangeText={setEventName} placeholder="Delhi Open 2026"/><DateField label="DATE" value={eventDate} onChange={setEventDate} placeholder="DD MM YYYY"/><Field label="LOCATION" value={eventLocation} onChangeText={setEventLocation} placeholder="Noida"/><Field label="ATHLETE USERNAME / NAME" value={eventAthlete} onChangeText={setEventAthlete} placeholder="Select an academy athlete"/><Field label="COACH USERNAME (OPTIONAL)" value={eventCoach} onChangeText={setEventCoach} placeholder="Coach username"/><Button title="CREATE COMPETITION" onPress={()=>void createEvent()} busy={busy}/></Card>{events.length?events.map(e=><Card key={e.id}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}><View style={{width:40,height:40,borderRadius:12,backgroundColor:'#ff9b2f20',alignItems:'center',justifyContent:'center'}}><Icon name="events" size={18} color="#ff9b2f"/></View><View style={{flex:1}}><Text style={{color:c.text,fontWeight:'900'}}>{e.name}</Text><Text style={{color:c.muted,fontSize:9,marginTop:4}}>{formatDateDmy(e.starts_at)} · {e.location||'Location TBD'}</Text></View></View></Card>):<Card><Text style={{color:c.text,fontWeight:'900'}}>No upcoming competitions</Text></Card>}</View>:null}
+{tab==='Events'?<View style={{gap:9}}><Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>Competitions</Text><Text style={{color:c.muted,fontSize:10}}>Register active Academy athletes, assign a Coach, and review recent or upcoming competition records.</Text><Card><Text style={{color:c.text,fontSize:14,fontWeight:'900'}}>Create competition</Text><Field label="NAME" value={eventName} onChangeText={setEventName} placeholder="Delhi Open 2026"/><DateField label="DATE" value={eventDate} onChange={setEventDate} placeholder="DD MM YYYY"/><Field label="LOCATION" value={eventLocation} onChangeText={setEventLocation} placeholder="Noida"/><Field label="ATHLETE USERNAME / NAME" value={eventAthlete} onChangeText={setEventAthlete} placeholder="Select an academy athlete"/><Field label="COACH USERNAME (OPTIONAL)" value={eventCoach} onChangeText={setEventCoach} placeholder="Coach username"/><Button title="CREATE COMPETITION" onPress={()=>void createEvent()} busy={busy}/></Card>{events.length?events.map(e=><Card key={e.id}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}><View style={{width:40,height:40,borderRadius:12,backgroundColor:'#ff9b2f20',alignItems:'center',justifyContent:'center'}}><Icon name="events" size={18} color="#ff9b2f"/></View><View style={{flex:1}}><Text style={{color:c.text,fontWeight:'900'}}>{e.name}</Text><Text style={{color:c.muted,fontSize:9,marginTop:4}}>{formatDateDmy(e.starts_at)} · {e.location||'Location TBD'}</Text></View></View></Card>):<Card><Text style={{color:c.text,fontWeight:'900'}}>No upcoming competitions</Text></Card>}</View>:null}
 
 
   {tab==='Coaches'?<View style={{gap:10}}>
@@ -510,27 +530,58 @@ export default function Academy(){
 
   {tab==='Attendance'?<View style={{gap:10}}>
    <Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>Academy Attendance</Text>
-   <Text style={{color:c.muted,fontSize:10}}>Read-only academy-wide attendance. Coaches record attendance in their assigned training groups.</Text>
+   <Text style={{color:c.muted,fontSize:10,lineHeight:16}}>Academy administrators can mark attendance and complete sessions directly, even when no Coach is assigned. Coach access is optional.</Text>
    <View style={{flexDirection:'row',gap:8}}>
     <Stat icon="calendar" label="Attendance rate" value={academyAttendanceRate+'%'} sub="Present + late / marked"/>
     <Stat icon="people" label="Marked records" value={markedAttendance.length} sub="All visible sessions"/>
    </View>
    <View style={{flexDirection:'row',gap:8}}>
     <Stat icon="calendar" label="Present / late" value={presentAttendance.length} sub="Recorded attendance"/>
-    <Stat icon="calendar" label="Absent" value={markedAttendance.filter((x:any)=>x.status==='absent').length} sub="Coach-recorded absence"/>
+    <Stat icon="calendar" label="Absent" value={markedAttendance.filter((x:any)=>x.status==='absent').length} sub="Recorded absence"/>
    </View>
-   {groupRows.map((g:any)=>{
-    return null;
-   })}
-   {attendanceRows.length?attendanceRows.slice().sort((a:any,b:any)=>String(b.marked_at||'').localeCompare(String(a.marked_at||''))).slice(0,50).map((row:any)=>{
+   <Card style={{gap:8}}>
+    <Text style={{color:c.text,fontSize:12,fontWeight:'900'}}>Choose a training session</Text>
+    {academySessionRows.length?academySessionRows.slice().sort((a:any,b:any)=>String(b.session_date).localeCompare(String(a.session_date))).slice(0,40).map(s=>{
+     const group=groupRows.find((g:any)=>g.id===s.group_id);
+     return <Pressable key={s.id} onPress={()=>void openAcademyAttendance(s)} style={{paddingVertical:9,borderBottomWidth:1,borderBottomColor:c.border,flexDirection:'row',alignItems:'center',gap:8}}>
+      <View style={{flex:1}}>
+       <Text style={{color:c.text,fontSize:10,fontWeight:'900'}}>{s.title}</Text>
+       <Text style={{color:c.muted,fontSize:8,marginTop:3}}>{formatDateDmy(s.session_date)} · {s.start_time?.slice(0,5)||'Time not set'} · {group?.coach_user_id?'Coach assigned':'Academy-led'}</Text>
+      </View>
+      <Text style={{color:s.status==='completed'?c.success:c.accentBright,fontSize:8,fontWeight:'900'}}>{s.status==='completed'?'COMPLETED':'MANAGE ›'}</Text>
+     </Pressable>;
+    }):<Text style={{color:c.muted,fontSize:10}}>No training sessions are available yet.</Text>}
+   </Card>
+   {attendanceSession?<Card style={{gap:9}}>
+    <Text style={{color:c.text,fontSize:14,fontWeight:'900'}}>{attendanceSession.title}</Text>
+    <Text style={{color:c.muted,fontSize:9}}>{formatDateDmy(attendanceSession.session_date)} · {attendanceSession.start_time?.slice(0,5)||'Time not set'} · {attendanceAthletes.length} active athletes</Text>
+    <Text style={{color:attendanceSession.status==='completed'?c.success:c.accentBright,fontSize:8,fontWeight:'900'}}>{attendanceSession.status==='completed'?'COMPLETED · RECORDS SYNCED':'ACADEMY ATTENDANCE CONTROL'}</Text>
+    {attendanceAthletes.length?attendanceAthletes.map((athlete:any)=>{
+     const status=attendanceStatus[athlete.user_id]||'unmarked';
+     return <View key={athlete.user_id} style={{padding:10,borderRadius:11,borderWidth:1,borderColor:c.border,gap:7}}>
+      <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+       <Text style={{color:c.text,fontSize:10,fontWeight:'900'}}>{athlete.full_name||athlete.username||'Athlete'}</Text>
+       <Text style={{color:status==='present'?c.success:status==='late'?c.warning:status==='absent'?c.danger:c.muted,fontSize:8,fontWeight:'900'}}>{status.toUpperCase()}</Text>
+      </View>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>
+       {(['present','late','absent','excused'] as const).map(value=><Pressable key={value} disabled={attendanceBusy||attendanceSession.locked||attendanceSession.status==='completed'} onPress={()=>void setAcademyAttendanceStatus(athlete.user_id,value)} style={{paddingVertical:7,paddingHorizontal:9,borderRadius:8,borderWidth:1,borderColor:status===value?c.accent:c.border,backgroundColor:status===value?c.accentSoft:c.surface,opacity:attendanceSession.locked||attendanceSession.status==='completed'?.5:1}}>
+        <Text style={{color:status===value?c.accentBright:c.muted,fontSize:8,fontWeight:'900'}}>{value.toUpperCase()}</Text>
+       </Pressable>)}
+      </View>
+     </View>;
+    }):<Text style={{color:c.muted,fontSize:10}}>No active athletes are assigned to this group session.</Text>}
+    {attendanceSession.status!=='completed'&&!attendanceSession.locked?<Button title="COMPLETE SESSION & SYNC TRAINING HISTORY" onPress={()=>void completeAcademyAttendance()} busy={attendanceBusy}/>:null}
+    <Button title="CLOSE SESSION VIEW" secondary onPress={()=>setAttendanceSession(null)}/>
+   </Card>:null}
+   {attendanceRows.length?<Card><Text style={{color:c.text,fontSize:12,fontWeight:'900'}}>Recent attendance history</Text>{attendanceRows.slice().sort((a:any,b:any)=>String(b.marked_at||'').localeCompare(String(a.marked_at||''))).slice(0,35).map((row:any)=>{
     const linkedGroup=groupRows.find((g:any)=>g.id===row.group_id);
-    return <View key={row.session_id+'-'+row.athlete_user_id} style={{backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:12,padding:12}}>
-     <View style={{flexDirection:'row',alignItems:'center',gap:8}}><View style={{flex:1}}><Text style={{color:c.text,fontSize:10,fontWeight:'900'}}>{athleteName(row.athlete_user_id)}</Text><Text style={{color:c.muted,fontSize:8,marginTop:3}}>{linkedGroup?.name||row.session_title||'Academy training'} · {row.session_date?formatDateDmy(row.session_date):row.marked_at?formatDateDmy(row.marked_at):'Attendance record'}</Text></View><Text style={{color:row.status==='present'?c.success:row.status==='late'?c.warning:row.status==='absent'?c.danger:c.muted,fontSize:9,fontWeight:'900'}}>{String(row.status).toUpperCase()}</Text></View>
+    return <View key={row.session_id+'-'+row.athlete_user_id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:c.border}}>
+     <View style={{flexDirection:'row',alignItems:'center',gap:8}}><View style={{flex:1}}><Text style={{color:c.text,fontSize:10,fontWeight:'900'}}>{athleteName(row.athlete_user_id)}</Text><Text style={{color:c.muted,fontSize:8,marginTop:3}}>{linkedGroup?.name||row.session_title||'Academy training'} · {row.session_date?formatDateDmy(row.session_date):'Attendance record'}</Text></View><Text style={{color:row.status==='present'?c.success:row.status==='late'?c.warning:row.status==='absent'?c.danger:c.muted,fontSize:9,fontWeight:'900'}}>{String(row.status).toUpperCase()}</Text></View>
     </View>;
-   }):<Card><Text style={{color:c.text,fontWeight:'900'}}>No attendance records yet</Text><Text style={{color:c.muted,fontSize:10,marginTop:4}}>Once coaches mark sessions, Academy attendance history and summaries appear here.</Text></Card>}
+   })}</Card>:null}
   </View>:null}
 
-  {tab==='Calendar'?<View style={{gap:10}}>
+{tab==='Calendar'?<View style={{gap:10}}>
    <Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>Academy Calendar</Text>
    <Text style={{color:c.muted,fontSize:10}}>Upcoming group sessions and registered competitions across active Academy athletes.</Text>
    {recentCalendar.length?recentCalendar.slice(0,80).map((row:any)=><Card key={row.calendarKind+'-'+row.id} style={{padding:12}}>
