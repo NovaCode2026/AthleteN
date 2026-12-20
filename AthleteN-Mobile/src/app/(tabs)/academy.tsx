@@ -16,7 +16,7 @@ import { DateField } from '@/components/date-field';
 
 type Tab='Dashboard'|'People'|'Coaches'|'Training'|'Attendance'|'Events'|'Calendar'|'Intelligence'|'Achievements'|'Approvals'|'Communication'|'Documents'|'Finance';
 type Member={user_id:string;role:string;status:string;full_name?:string|null;belt?:string|null;discipline?:string|null;username?:string|null;weight_kg?:number|null;competition_weight_category?:string|null;[key:string]:any};
-type Session={id:string;session_date:string;start_time:string;title:string};
+type Session={id:string;group_id:string;session_date:string;start_time:string;title:string;status:string;locked?:boolean;duration_minutes?:number|null;timing_change_reason?:string|null;timing_changed_at?:string|null;timing_original_session_date?:string|null;timing_original_start_time?:string|null;venue?:string|null};
 type Event={id:string;user_id?:string;name:string;starts_at:string;location?:string|null;status?:string|null;result?:string|null;coach_user_id?:string|null;discipline?:string|null;verification_status?:string|null};
 
 const academyIconMap:any={athletes:'people',coaches:'coach',training:'training',events:'event',people:'people',finance:'finance',calendar:'calendar',ai:'ai',settings:'settings',code:'searchCircle',refresh:'refresh',chevron:'arrow',documents:'file-document-outline',message:'message',bell:'bell',shield:'shield',medal:'medal'};
@@ -53,7 +53,7 @@ export default function Academy(){
  const [navOrder,setNavOrder]=useState<string[]>([...ACADEMY_NAV_DEFAULT]);
  const [academy,setAcademy]=useState<any>(null);
  const [members,setMembers]=useState<Member[]>([]); const [expandedMember,setExpandedMember]=useState<string|null>(null);
- const [sessions,setSessions]=useState<Session[]>([]); const [activeGroupCount,setActiveGroupCount]=useState(0);
+ const [sessions,setSessions]=useState<Session[]>([]); const [academySessionRows,setAcademySessionRows]=useState<Session[]>([]); const [activeGroupCount,setActiveGroupCount]=useState(0);
  const [groupRows,setGroupRows]=useState<any[]>([]);
  const [attendanceRows,setAttendanceRows]=useState<any[]>([]);
  const [events,setEvents]=useState<Event[]>([]);
@@ -70,7 +70,7 @@ export default function Academy(){
  const [code,setCode]=useState('');
  const [eventName,setEventName]=useState(''); const [eventDate,setEventDate]=useState(''); const [eventLocation,setEventLocation]=useState(''); const [eventAthlete,setEventAthlete]=useState(''); const [eventCoach,setEventCoach]=useState('');
  const [financeAccount,setFinanceAccount]=useState<any>(null); const [financeTx,setFinanceTx]=useState<any[]>([]);
- const [groupName,setGroupName]=useState(''); const [groupFocus,setGroupFocus]=useState(''); const [groupCoach,setGroupCoach]=useState(''); const [groupCoachPickerOpen,setGroupCoachPickerOpen]=useState(false); const [groupCoachSearch,setGroupCoachSearch]=useState(''); const [groupAthleteIds,setGroupAthleteIds]=useState<string[]>([]); const [groupAthletePickerOpen,setGroupAthletePickerOpen]=useState(false); const [groupAthleteSearch,setGroupAthleteSearch]=useState(''); const [groupDays,setGroupDays]=useState<string[]>(['mon','wed','fri']); const [groupHour,setGroupHour]=useState('05'); const [groupMinute,setGroupMinute]=useState('00'); const [groupPeriod,setGroupPeriod]=useState<'AM'|'PM'>('PM'); const [groupTimePicker,setGroupTimePicker]=useState<null|'hour'|'minute'>(null); const [groupDuration,setGroupDuration]=useState('90'); const [financeType,setFinanceType]=useState<'income'|'expense'>('income'); const [financeAmount,setFinanceAmount]=useState(''); const [financeCategory,setFinanceCategory]=useState('Training fees'); const [financeDescription,setFinanceDescription]=useState('');
+ const [groupName,setGroupName]=useState(''); const [groupFocus,setGroupFocus]=useState(''); const [groupCoach,setGroupCoach]=useState(''); const [groupCoachPickerOpen,setGroupCoachPickerOpen]=useState(false); const [groupCoachSearch,setGroupCoachSearch]=useState(''); const [groupAthleteIds,setGroupAthleteIds]=useState<string[]>([]); const [groupAthletePickerOpen,setGroupAthletePickerOpen]=useState(false); const [groupAthleteSearch,setGroupAthleteSearch]=useState(''); const [groupDays,setGroupDays]=useState<string[]>(['mon','wed','fri']); const [groupHour,setGroupHour]=useState('05'); const [groupMinute,setGroupMinute]=useState('00'); const [groupPeriod,setGroupPeriod]=useState<'AM'|'PM'>('PM'); const [groupTimePicker,setGroupTimePicker]=useState<null|'hour'|'minute'>(null); const [groupDuration,setGroupDuration]=useState('90'); const [timingSession,setTimingSession]=useState<Session|null>(null); const [temporarySessionDate,setTemporarySessionDate]=useState(''); const [temporarySessionTime,setTemporarySessionTime]=useState(''); const [temporarySessionReason,setTemporarySessionReason]=useState(''); const [attendanceSession,setAttendanceSession]=useState<Session|null>(null); const [attendanceAthletes,setAttendanceAthletes]=useState<any[]>([]); const [attendanceStatus,setAttendanceStatus]=useState<Record<string,string>>({}); const [attendanceBusy,setAttendanceBusy]=useState(false); const [financeType,setFinanceType]=useState<'income'|'expense'>('income'); const [financeAmount,setFinanceAmount]=useState(''); const [financeCategory,setFinanceCategory]=useState('Training fees'); const [financeDescription,setFinanceDescription]=useState('');
  const [busy,setBusy]=useState(false);
  const [refreshing,setRefreshing]=useState(false);
  const [aiQuestion,setAiQuestion]=useState('');
@@ -138,17 +138,17 @@ export default function Academy(){
 
   const groupIds=(groupResult.data||[]).map((x:any)=>x.id);
   if(groupIds.length){
-   const sessionResult=await supabase.from('training_group_sessions').select('id,group_id,session_date,start_time,title,status,venue,training_type,notes').in('group_id',groupIds).gte('session_date',cutoff).order('session_date',{ascending:false}).limit(400);
+   const sessionResult=await supabase.from('training_group_sessions').select('id,group_id,session_date,start_time,title,status,venue,training_type,notes,locked,duration_minutes,timing_change_reason,timing_changed_at,timing_original_session_date,timing_original_start_time').in('group_id',groupIds).gte('session_date',cutoff).order('session_date',{ascending:false}).limit(400);
    const allSessions=sessionResult.data||[];
    const attendanceResult=allSessions.length?await supabase.from('training_group_attendance').select('session_id,athlete_user_id,status,marked_at,note').in('session_id',allSessions.map((x:any)=>x.id)):({data:[],error:null} as any);
    const sessionById=new Map(allSessions.map((x:any)=>[x.id,x]));
    setAttendanceRows((attendanceResult.data||[]).map((row:any)=>({...row,group_id:sessionById.get(row.session_id)?.group_id,session_date:sessionById.get(row.session_id)?.session_date,session_title:sessionById.get(row.session_id)?.title})));
-   setSessions(allSessions.filter((x:any)=>x.session_date>=today&&x.status!=='cancelled').sort((x:any,y:any)=>String(x.session_date).localeCompare(String(y.session_date))).slice(0,40) as Session[]);
+   setAcademySessionRows(allSessions.filter((x:any)=>x.status!=='cancelled') as Session[]);\n   setSessions(allSessions.filter((x:any)=>x.session_date>=today&&x.status!=='cancelled').sort((x:any,y:any)=>String(x.session_date).localeCompare(String(y.session_date))).slice(0,40) as Session[]);
    const lastSeven=allSessions.filter((x:any)=>x.session_date>=start&&x.session_date<=today);
    const marks=attendanceResult.data||[];
    setAttendance(Array.from({length:7},(_,i)=>{const day=addDaysToDateIso(today, i-6) || today;const sessionIds=new Set(lastSeven.filter((x:any)=>x.session_date===day).map((x:any)=>x.id));return marks.filter((x:any)=>sessionIds.has(x.session_id)&&['present','late'].includes(x.status)).length}));
   }else{
-   setSessions([]);setActiveGroupCount(0);setGroupRows([]);setAttendanceRows([]);setAttendance(Array(7).fill(0));
+   setSessions([]);setAcademySessionRows([]);setActiveGroupCount(0);setGroupRows([]);setAttendanceRows([]);setAttendance(Array(7).fill(0));
   }
  };
 
@@ -214,6 +214,80 @@ export default function Academy(){
   setBusy(false);
   if(error){alert(error.message);return;}
   await load();
+ }
+
+ function beginTemporaryTimingChange(s:Session){
+  if(s.status!=='scheduled'||s.locked)return alert('Only unlocked scheduled sessions can be changed.');
+  setTimingSession(s);
+  setTemporarySessionDate(s.session_date);
+  setTemporarySessionTime(String(s.start_time||'').slice(0,5));
+  setTemporarySessionReason('');
+ }
+ async function saveTemporaryTimingChange(){
+  if(!timingSession)return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(temporarySessionDate))return alert('Choose a valid session date.');
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(temporarySessionTime))return alert('Enter a valid time in 24-hour format, such as 17:30.');
+  setBusy(true);
+  const {error}=await supabase.rpc('academy_update_training_group_session_timing',{
+   p_session_id:timingSession.id,
+   p_session_date:temporarySessionDate,
+   p_start_time:temporarySessionTime+':00',
+   p_reason:temporarySessionReason.trim()||null
+  });
+  setBusy(false);
+  if(error){alert(error.message);return;}
+  setTimingSession(null);
+  await load();
+  alert('Temporary timing saved. A notification has been queued for the affected athletes and Academy/Coach staff. The weekly group schedule is unchanged.');
+ }
+ async function restoreTemporaryTimingChange(s:Session){
+  if(!s.timing_changed_at)return;
+  setBusy(true);
+  const {error}=await supabase.rpc('academy_restore_training_group_session_timing',{p_session_id:s.id});
+  setBusy(false);
+  if(error){alert(error.message);return;}
+  await load();
+  alert('Original session timing restored. Affected athletes and Academy/Coach staff have been notified.');
+ }
+ async function openAcademyAttendance(s:Session){
+  setAttendanceBusy(true);
+  const [memberResult,attendanceResult]=await Promise.all([
+   supabase.from('training_group_members').select('athlete_user_id').eq('group_id',s.group_id).eq('status','active'),
+   supabase.from('training_group_attendance').select('athlete_user_id,status').eq('session_id',s.id)
+  ]);
+  setAttendanceBusy(false);
+  if(memberResult.error||attendanceResult.error){alert(memberResult.error?.message||attendanceResult.error?.message||'Could not load session attendance.');return;}
+  const roster=(memberResult.data||[]).map((row:any)=>members.find((m:any)=>m.user_id===row.athlete_user_id)||{user_id:row.athlete_user_id,role:'athlete'});
+  const statusMap:Record<string,string>={};
+  for(const row of attendanceResult.data||[])statusMap[row.athlete_user_id]=row.status;
+  setAttendanceAthletes(roster);
+  setAttendanceStatus(statusMap);
+  setAttendanceSession(s);
+ }
+ async function setAcademyAttendanceStatus(athleteId:string,status:'present'|'late'|'absent'|'excused'){
+  if(!attendanceSession||attendanceSession.locked||attendanceSession.status==='completed'||attendanceSession.status==='cancelled')return;
+  if(attendanceSession.session_date>getIndiaDateIso())return alert('Attendance can be recorded on or after the training date.');
+  setAttendanceBusy(true);
+  const {error}=await supabase.from('training_group_attendance').upsert({
+   session_id:attendanceSession.id,athlete_user_id:athleteId,status,updated_at:new Date().toISOString()
+  },{onConflict:'session_id,athlete_user_id'});
+  setAttendanceBusy(false);
+  if(error){alert(error.message);return;}
+  setAttendanceStatus(v=>({...v,[athleteId]:status}));
+  await load();
+ }
+ async function completeAcademyAttendance(){
+  if(!attendanceSession)return;
+  if(attendanceSession.session_date>getIndiaDateIso())return alert('A future session cannot be completed.');
+  if(!attendanceAthletes.every((athlete:any)=>['present','late','absent','excused'].includes(attendanceStatus[athlete.user_id])))
+   return alert('Mark every active athlete present, late, absent or excused before completing the session.');
+  setAttendanceBusy(true);
+  const {error}=await supabase.rpc('academy_complete_training_group_session',{p_session_id:attendanceSession.id});
+  setAttendanceBusy(false);
+  if(error){alert(error.message);return;}
+  setAttendanceSession(null);
+  await load();
+  alert('Session completed. Present and late athletes have been synced to Training History.');
  }
  async function reviewAcademyApproval(requestId:string,status:'approved'|'rejected'){
   const request=academyApprovals.find((x:any)=>x.id===requestId);
@@ -384,15 +458,15 @@ export default function Academy(){
 
   {tab==='Training'?<View style={{gap:9}}>
    <Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>Training</Text>
-   <Text style={{color:c.muted,fontSize:10}}>Create academy groups, assign real AthleteN accounts and build a weekly schedule.</Text>
+   <Text style={{color:c.muted,fontSize:10}}>Your Academy can create groups, set schedules and manage attendance without assigning a Coach. A Coach is optional, not a requirement.</Text>
    <Card style={{gap:10}}>
     <Text style={{color:c.text,fontSize:14,fontWeight:'900'}}>Create training group</Text>
     <Field label="GROUP NAME" value={groupName} onChangeText={setGroupName} placeholder="Elite Kyorugi"/>
     <Field label="FOCUS" value={groupFocus} onChangeText={setGroupFocus} placeholder="Beginners / Intermediate / Advanced · Kyorugi"/>
-    <Text style={{color:c.muted,fontSize:9,fontWeight:'900',letterSpacing:.7}}>COACH</Text>
+    <Text style={{color:c.muted,fontSize:9,fontWeight:'900',letterSpacing:.7}}>COACH · OPTIONAL</Text>
     <Pressable onPress={()=>{setGroupCoachSearch('');setGroupCoachPickerOpen(true);}} style={{padding:12,borderRadius:12,borderWidth:1,borderColor:c.borderStrong,backgroundColor:c.background}}>
      <Text style={{color:c.text,fontSize:12,fontWeight:'800'}}>{members.find(m=>m.user_id===groupCoach)?.full_name||members.find(m=>m.user_id===groupCoach)?.username||'Academy-led · no Coach assigned'}</Text>
-     <Text style={{color:c.muted,fontSize:9,marginTop:3}}>{groupCoach?'Coach assigned · Tap to change':'Academy administrator responsible · Tap to assign a Coach'}</Text>
+     <Text style={{color:c.muted,fontSize:9,marginTop:3}}>{groupCoach?'Coach assigned · Tap to change':'The Academy administrator can run this group independently · Tap to assign a Coach only if needed'}</Text>
     </Pressable>
     <Text style={{color:c.muted,fontSize:9,fontWeight:'900',letterSpacing:.7}}>ATHLETES · OPTIONAL</Text>
     <Pressable onPress={()=>{setGroupAthleteSearch('');setGroupAthletePickerOpen(true);}} style={{padding:12,borderRadius:12,borderWidth:1,borderColor:c.borderStrong,backgroundColor:c.background}}>
@@ -413,10 +487,31 @@ export default function Academy(){
     <Field label="DURATION (MINUTES)" value={groupDuration} onChangeText={setGroupDuration} keyboardType="number-pad" placeholder="90"/>
     <Button title="CREATE TRAINING GROUP" onPress={()=>void createTrainingGroup()} busy={busy}/>
    </Card>
-   {sessions.length?sessions.map(s=><Card key={s.id}><Text style={{color:c.text,fontWeight:'900'}}>{s.title}</Text><Text style={{color:c.muted,fontSize:9,marginTop:4}}>{formatDateDmy(s.session_date)} · {s.start_time?.slice(0,5)}</Text></Card>):<Card><Text style={{color:c.text,fontWeight:'900'}}>No sessions yet</Text><Text style={{color:c.muted,fontSize:10,marginTop:4}}>Create a group above to generate the academy schedule.</Text></Card>}
+   <Text style={{color:c.text,fontSize:14,fontWeight:'900',marginTop:8}}>Upcoming sessions · temporary changes</Text>
+   <Text style={{color:c.muted,fontSize:9}}>Change a single session without changing the group's regular weekly schedule. Affected athletes and Academy/Coach staff receive an in-app and push notification when available.</Text>
+   {sessions.length?sessions.map(s=>{
+    const group=groupRows.find((g:any)=>g.id===s.group_id);
+    const editing=timingSession?.id===s.id;
+    return <Card key={s.id} style={{padding:13,gap:8}}>
+     <Text style={{color:c.text,fontWeight:'900'}}>{s.title}</Text>
+     <Text style={{color:c.muted,fontSize:9}}>{group?.name||'Academy training'} · {formatDateDmy(s.session_date)} · {s.start_time?.slice(0,5)||'Time not set'}</Text>
+     <Text style={{color:c.accentBright,fontSize:8,fontWeight:'900'}}>{group?.coach_user_id?('COACH: '+coachName(group.coach_user_id)):'ACADEMY-LED · NO COACH REQUIRED'}</Text>
+     {s.timing_changed_at?<Text style={{color:c.warning,fontSize:8}}>Temporary override · originally {s.timing_original_session_date?formatDateDmy(s.timing_original_session_date):'scheduled'}{s.timing_original_start_time?' at '+String(s.timing_original_start_time).slice(0,5):''}{s.timing_change_reason?' · '+s.timing_change_reason:''}</Text>:null}
+     {s.timing_changed_at&&s.status==='scheduled'&&!s.locked?<Button title="RESTORE ORIGINAL TIMING" secondary onPress={()=>void restoreTemporaryTimingChange(s)} busy={busy}/>:null}
+     {s.status==='scheduled'&&!s.locked?<Button title={editing?'EDITING THIS SESSION':'CHANGE THIS SESSION ONLY'} secondary onPress={()=>editing?setTimingSession(null):beginTemporaryTimingChange(s)}/>:<Text style={{color:c.muted,fontSize:8,fontWeight:'900'}}>{String(s.status||'scheduled').toUpperCase()} · TIMING LOCKED</Text>}
+     {editing?<View style={{gap:8,marginTop:3}}>
+      <Text style={{color:c.accentBright,fontSize:8,fontWeight:'900'}}>TEMPORARY OVERRIDE · WEEKLY SCHEDULE STAYS THE SAME</Text>
+      <DateField label="NEW SESSION DATE" value={temporarySessionDate} onChange={setTemporarySessionDate} placeholder="Select date"/>
+      <Field label="NEW START TIME (24-HOUR)" value={temporarySessionTime} onChangeText={setTemporarySessionTime} placeholder="17:30"/>
+      <Field label="REASON · OPTIONAL" value={temporarySessionReason} onChangeText={setTemporarySessionReason} placeholder="Schedule adjustment"/>
+      <Button title="SAVE & NOTIFY USERS" onPress={()=>void saveTemporaryTimingChange()} busy={busy}/>
+      <Button title="CANCEL" secondary onPress={()=>setTimingSession(null)}/>
+     </View>:null}
+    </Card>;
+   }):<Card><Text style={{color:c.text,fontWeight:'900'}}>No upcoming sessions</Text><Text style={{color:c.muted,fontSize:10,marginTop:4}}>Create an Academy group above to generate a schedule.</Text></Card>}
   </View>:null}
 
-  {tab==='Events'?<View style={{gap:9}}><Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>Competitions</Text><Text style={{color:c.muted,fontSize:10}}>Register active Academy athletes, assign a Coach, and review recent or upcoming competition records.</Text><Card><Text style={{color:c.text,fontSize:14,fontWeight:'900'}}>Create competition</Text><Field label="NAME" value={eventName} onChangeText={setEventName} placeholder="Delhi Open 2026"/><DateField label="DATE" value={eventDate} onChange={setEventDate} placeholder="DD MM YYYY"/><Field label="LOCATION" value={eventLocation} onChangeText={setEventLocation} placeholder="Noida"/><Field label="ATHLETE USERNAME / NAME" value={eventAthlete} onChangeText={setEventAthlete} placeholder="Select an academy athlete"/><Field label="COACH USERNAME (OPTIONAL)" value={eventCoach} onChangeText={setEventCoach} placeholder="Coach username"/><Button title="CREATE COMPETITION" onPress={()=>void createEvent()} busy={busy}/></Card>{events.length?events.map(e=><Card key={e.id}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}><View style={{width:40,height:40,borderRadius:12,backgroundColor:'#ff9b2f20',alignItems:'center',justifyContent:'center'}}><Icon name="events" size={18} color="#ff9b2f"/></View><View style={{flex:1}}><Text style={{color:c.text,fontWeight:'900'}}>{e.name}</Text><Text style={{color:c.muted,fontSize:9,marginTop:4}}>{formatDateDmy(e.starts_at)} · {e.location||'Location TBD'}</Text></View></View></Card>):<Card><Text style={{color:c.text,fontWeight:'900'}}>No upcoming competitions</Text></Card>}</View>:null}
+{tab==='Events'?<View style={{gap:9}}><Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>Competitions</Text><Text style={{color:c.muted,fontSize:10}}>Register active Academy athletes, assign a Coach, and review recent or upcoming competition records.</Text><Card><Text style={{color:c.text,fontSize:14,fontWeight:'900'}}>Create competition</Text><Field label="NAME" value={eventName} onChangeText={setEventName} placeholder="Delhi Open 2026"/><DateField label="DATE" value={eventDate} onChange={setEventDate} placeholder="DD MM YYYY"/><Field label="LOCATION" value={eventLocation} onChangeText={setEventLocation} placeholder="Noida"/><Field label="ATHLETE USERNAME / NAME" value={eventAthlete} onChangeText={setEventAthlete} placeholder="Select an academy athlete"/><Field label="COACH USERNAME (OPTIONAL)" value={eventCoach} onChangeText={setEventCoach} placeholder="Coach username"/><Button title="CREATE COMPETITION" onPress={()=>void createEvent()} busy={busy}/></Card>{events.length?events.map(e=><Card key={e.id}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}><View style={{width:40,height:40,borderRadius:12,backgroundColor:'#ff9b2f20',alignItems:'center',justifyContent:'center'}}><Icon name="events" size={18} color="#ff9b2f"/></View><View style={{flex:1}}><Text style={{color:c.text,fontWeight:'900'}}>{e.name}</Text><Text style={{color:c.muted,fontSize:9,marginTop:4}}>{formatDateDmy(e.starts_at)} · {e.location||'Location TBD'}</Text></View></View></Card>):<Card><Text style={{color:c.text,fontWeight:'900'}}>No upcoming competitions</Text></Card>}</View>:null}
 
 
   {tab==='Coaches'?<View style={{gap:10}}>
@@ -446,27 +541,58 @@ export default function Academy(){
 
   {tab==='Attendance'?<View style={{gap:10}}>
    <Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>Academy Attendance</Text>
-   <Text style={{color:c.muted,fontSize:10}}>Read-only academy-wide attendance. Coaches record attendance in their assigned training groups.</Text>
+   <Text style={{color:c.muted,fontSize:10,lineHeight:16}}>Academy administrators can mark attendance and complete sessions directly, even when no Coach is assigned. Coach access is optional.</Text>
    <View style={{flexDirection:'row',gap:8}}>
     <Stat icon="calendar" label="Attendance rate" value={academyAttendanceRate+'%'} sub="Present + late / marked"/>
     <Stat icon="people" label="Marked records" value={markedAttendance.length} sub="All visible sessions"/>
    </View>
    <View style={{flexDirection:'row',gap:8}}>
     <Stat icon="calendar" label="Present / late" value={presentAttendance.length} sub="Recorded attendance"/>
-    <Stat icon="calendar" label="Absent" value={markedAttendance.filter((x:any)=>x.status==='absent').length} sub="Coach-recorded absence"/>
+    <Stat icon="calendar" label="Absent" value={markedAttendance.filter((x:any)=>x.status==='absent').length} sub="Recorded absence"/>
    </View>
-   {groupRows.map((g:any)=>{
-    return null;
-   })}
-   {attendanceRows.length?attendanceRows.slice().sort((a:any,b:any)=>String(b.marked_at||'').localeCompare(String(a.marked_at||''))).slice(0,50).map((row:any)=>{
+   <Card style={{gap:8}}>
+    <Text style={{color:c.text,fontSize:12,fontWeight:'900'}}>Choose a training session</Text>
+    {academySessionRows.length?academySessionRows.slice().sort((a:any,b:any)=>String(b.session_date).localeCompare(String(a.session_date))).slice(0,40).map(s=>{
+     const group=groupRows.find((g:any)=>g.id===s.group_id);
+     return <Pressable key={s.id} onPress={()=>void openAcademyAttendance(s)} style={{paddingVertical:9,borderBottomWidth:1,borderBottomColor:c.border,flexDirection:'row',alignItems:'center',gap:8}}>
+      <View style={{flex:1}}>
+       <Text style={{color:c.text,fontSize:10,fontWeight:'900'}}>{s.title}</Text>
+       <Text style={{color:c.muted,fontSize:8,marginTop:3}}>{formatDateDmy(s.session_date)} · {s.start_time?.slice(0,5)||'Time not set'} · {group?.coach_user_id?'Coach assigned':'Academy-led'}</Text>
+      </View>
+      <Text style={{color:s.status==='completed'?c.success:c.accentBright,fontSize:8,fontWeight:'900'}}>{s.status==='completed'?'COMPLETED':'MANAGE ›'}</Text>
+     </Pressable>;
+    }):<Text style={{color:c.muted,fontSize:10}}>No training sessions are available yet.</Text>}
+   </Card>
+   {attendanceSession?<Card style={{gap:9}}>
+    <Text style={{color:c.text,fontSize:14,fontWeight:'900'}}>{attendanceSession.title}</Text>
+    <Text style={{color:c.muted,fontSize:9}}>{formatDateDmy(attendanceSession.session_date)} · {attendanceSession.start_time?.slice(0,5)||'Time not set'} · {attendanceAthletes.length} active athletes</Text>
+    <Text style={{color:attendanceSession.status==='completed'?c.success:c.accentBright,fontSize:8,fontWeight:'900'}}>{attendanceSession.status==='completed'?'COMPLETED · RECORDS SYNCED':'ACADEMY ATTENDANCE CONTROL'}</Text>
+    {attendanceAthletes.length?attendanceAthletes.map((athlete:any)=>{
+     const status=attendanceStatus[athlete.user_id]||'unmarked';
+     return <View key={athlete.user_id} style={{padding:10,borderRadius:11,borderWidth:1,borderColor:c.border,gap:7}}>
+      <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+       <Text style={{color:c.text,fontSize:10,fontWeight:'900'}}>{athlete.full_name||athlete.username||'Athlete'}</Text>
+       <Text style={{color:status==='present'?c.success:status==='late'?c.warning:status==='absent'?c.danger:c.muted,fontSize:8,fontWeight:'900'}}>{status.toUpperCase()}</Text>
+      </View>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>
+       {(['present','late','absent','excused'] as const).map(value=><Pressable key={value} disabled={attendanceBusy||attendanceSession.locked||attendanceSession.status==='completed'} onPress={()=>void setAcademyAttendanceStatus(athlete.user_id,value)} style={{paddingVertical:7,paddingHorizontal:9,borderRadius:8,borderWidth:1,borderColor:status===value?c.accent:c.border,backgroundColor:status===value?c.accentSoft:c.surface,opacity:(attendanceSession.locked||attendanceSession.status==='completed')?0.5:1}}>
+        <Text style={{color:status===value?c.accentBright:c.muted,fontSize:8,fontWeight:'900'}}>{value.toUpperCase()}</Text>
+       </Pressable>)}
+      </View>
+     </View>;
+    }):<Text style={{color:c.muted,fontSize:10}}>No active athletes are assigned to this group session.</Text>}
+    {attendanceSession.status!=='completed'&&!attendanceSession.locked?<Button title="COMPLETE SESSION & SYNC TRAINING HISTORY" onPress={()=>void completeAcademyAttendance()} busy={attendanceBusy}/>:null}
+    <Button title="CLOSE SESSION VIEW" secondary onPress={()=>setAttendanceSession(null)}/>
+   </Card>:null}
+   {attendanceRows.length?<Card><Text style={{color:c.text,fontSize:12,fontWeight:'900'}}>Recent attendance history</Text>{attendanceRows.slice().sort((a:any,b:any)=>String(b.marked_at||'').localeCompare(String(a.marked_at||''))).slice(0,35).map((row:any)=>{
     const linkedGroup=groupRows.find((g:any)=>g.id===row.group_id);
-    return <View key={row.session_id+'-'+row.athlete_user_id} style={{backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:12,padding:12}}>
-     <View style={{flexDirection:'row',alignItems:'center',gap:8}}><View style={{flex:1}}><Text style={{color:c.text,fontSize:10,fontWeight:'900'}}>{athleteName(row.athlete_user_id)}</Text><Text style={{color:c.muted,fontSize:8,marginTop:3}}>{linkedGroup?.name||row.session_title||'Academy training'} · {row.session_date?formatDateDmy(row.session_date):row.marked_at?formatDateDmy(row.marked_at):'Attendance record'}</Text></View><Text style={{color:row.status==='present'?c.success:row.status==='late'?c.warning:row.status==='absent'?c.danger:c.muted,fontSize:9,fontWeight:'900'}}>{String(row.status).toUpperCase()}</Text></View>
+    return <View key={row.session_id+'-'+row.athlete_user_id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:c.border}}>
+     <View style={{flexDirection:'row',alignItems:'center',gap:8}}><View style={{flex:1}}><Text style={{color:c.text,fontSize:10,fontWeight:'900'}}>{athleteName(row.athlete_user_id)}</Text><Text style={{color:c.muted,fontSize:8,marginTop:3}}>{linkedGroup?.name||row.session_title||'Academy training'} · {row.session_date?formatDateDmy(row.session_date):'Attendance record'}</Text></View><Text style={{color:row.status==='present'?c.success:row.status==='late'?c.warning:row.status==='absent'?c.danger:c.muted,fontSize:9,fontWeight:'900'}}>{String(row.status).toUpperCase()}</Text></View>
     </View>;
-   }):<Card><Text style={{color:c.text,fontWeight:'900'}}>No attendance records yet</Text><Text style={{color:c.muted,fontSize:10,marginTop:4}}>Once coaches mark sessions, Academy attendance history and summaries appear here.</Text></Card>}
+   })}</Card>:null}
   </View>:null}
 
-  {tab==='Calendar'?<View style={{gap:10}}>
+{tab==='Calendar'?<View style={{gap:10}}>
    <Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>Academy Calendar</Text>
    <Text style={{color:c.muted,fontSize:10}}>Upcoming group sessions and registered competitions across active Academy athletes.</Text>
    {recentCalendar.length?recentCalendar.slice(0,80).map((row:any)=><Card key={row.calendarKind+'-'+row.id} style={{padding:12}}>
