@@ -112,6 +112,7 @@ export default async function handler(request) {
   if (request.method !== "POST") return json("Method not allowed.", 405);
 
   const body = await request.json().catch(() => ({}));
+  if (body.providerConsent !== true) return json("Explicit consent is required before sending data to the AI provider.", 403);
   const topic = typeof body.topic === "string" ? body.topic.trim() : "";
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
   const history = Array.isArray(body.messages) ? body.messages : [];
