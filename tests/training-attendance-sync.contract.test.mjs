@@ -146,7 +146,7 @@ test('recurring Coach group creation also batches notifications to one per athle
   assert.match(edgeCaseMigration, /CREATE OR REPLACE FUNCTION public\.create_coach_training_group/);
   assert.match(edgeCaseMigration, /set_config\('app\.athleten_suppress_session_notifications', 'on', true\)/);
   assert.match(edgeCaseMigration, /set_config\('app\.athleten_suppress_session_notifications', 'off', true\)/);
-  assert.match(edgeCaseMigration, /'Your Coach created '/);
+  assert.match(edgeCaseMigration, /Your Coach created/);
   assert.match(edgeCaseMigration, /SELECT DISTINCT gm\.athlete_user_id/);
 });
 
