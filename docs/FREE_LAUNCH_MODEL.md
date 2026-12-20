@@ -21,7 +21,7 @@ A user cannot self-assign Coach or Academy privileges. The access migration revo
 - Provider defaults to groq; model defaults to openai/gpt-oss-20b.
 - No per-user monthly request quota or subscription entitlement is enforced during free launch.
 - Groq's provider rate limits and service availability apply. AthleteN also requires authentication, allowlisted topics, bounded prompts/history/context, a model timeout and bounded output tokens.
-- The mobile AI Coach obtains explicit consent before sending the question and permitted record categories to Groq. Weight and injury records are excluded from the AI context.
+- Web and mobile AI Coach and report screens obtain explicit consent before sending prompts and permitted account-record context to Groq. Dedicated weight and injury tables are excluded; free-text training or match notes may contain personal details, so users are warned not to include information they do not want sent.
 - AI Match and Monthly Reports are owner-scoped; report inserts must match the signed-in account role.
 
 ## Fair use
