@@ -7,7 +7,6 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 test("manual Tournament Scanner checks account and scan-history query errors without plan gates", () => {
   const source = read("../netlify/functions/tournament-scan.mjs");
   assert.match(source, /if \(profileError\)/);
-  assert.match(source, /if \(profileError\)/);
   assert.doesNotMatch(source, /activeSubscriptions|subscriptionError|planIntervals/);
   assert.match(source, /if \(existingError\)/);
   assert.match(source, /createServerSupabaseClient\(\)/);
