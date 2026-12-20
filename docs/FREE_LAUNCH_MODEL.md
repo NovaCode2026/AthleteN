@@ -41,8 +41,9 @@ PR #100 adds:
 
 - 20261220160000_free_launch_ai_reports.sql
 - 20261220170000_free_launch_coach_academy_access.sql
+- 20261220180000_free_launch_finance_role_security.sql
 
-These are candidate forward migrations only. They have not been applied to Supabase. The repository has a known migration-history reconciliation requirement; do not run a blind production supabase db push, reset or migration repair. Reconcile history, test both migrations and role/ownership/age policies on a non-production database, then use the approved controlled rollout.
+These are candidate forward migrations only. The finance migration preserves Coach/Academy finance features while requiring approved age status, verified role and account ownership or active Academy membership. They have not been applied to Supabase. The repository has a known migration-history reconciliation requirement; do not run a blind production supabase db push, reset or migration repair. Reconcile history, test both migrations and role/ownership/age policies on a non-production database, then use the approved controlled rollout.
 
 ## Release acceptance
 
