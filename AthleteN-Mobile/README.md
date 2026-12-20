@@ -129,7 +129,7 @@ Copy the supported public configuration from `.env.example`. Only the Supabase p
 Never put any of the following in mobile environment variables or the app bundle:
 
 - Supabase service-role key
-- OpenAI API key
+- GROQ_API_KEY
 - Payment-provider secret or webhook-signing secret
 - Any other server credential
 
