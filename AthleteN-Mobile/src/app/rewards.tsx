@@ -176,7 +176,7 @@ export default function RewardsScreen() {
     void load();
   }, [load, router]);
 
-  // Rewards Centre is a development-only feature until production ad review is complete.
+  // Rewards Centre is available only in development and explicit ad-test builds.
   if (!rewardsCentreVisible) return null;
 
   const dateLabel = (value: string | null) => value
