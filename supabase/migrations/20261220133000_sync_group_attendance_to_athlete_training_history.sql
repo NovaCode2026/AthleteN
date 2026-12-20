@@ -286,3 +286,56 @@ BEGIN
   END LOOP;
 END;
 $backfill$;
+
+
+-- Athlete-side correction requests are separate from coach-owned attendance.
+-- Athletes can create/read their own requests; authorized group managers can
+-- review them without changing the original attendance audit trail.
+CREATE TABLE IF NOT EXISTS public.training_attendance_disputes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id uuid NOT NULL REFERENCES public.training_group_sessions(id) ON DELETE CASCADE,
+  athlete_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  message text NOT NULL CHECK (char_length(btrim(message)) BETWEEN 5 AND 1000),
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','reviewing','resolved','rejected')),
+  resolution_note text,
+  reviewed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  reviewed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS training_attendance_disputes_session_idx
+  ON public.training_attendance_disputes(session_id, created_at DESC);
+ALTER TABLE public.training_attendance_disputes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.training_attendance_disputes FROM anon;
+GRANT SELECT, INSERT ON public.training_attendance_disputes TO authenticated;
+GRANT UPDATE (status, resolution_note, reviewed_by, reviewed_at, updated_at)
+  ON public.training_attendance_disputes TO authenticated;
+
+DROP POLICY IF EXISTS training_attendance_disputes_select ON public.training_attendance_disputes;
+CREATE POLICY training_attendance_disputes_select
+ON public.training_attendance_disputes FOR SELECT TO authenticated
+USING (
+  athlete_user_id = (SELECT auth.uid())
+  OR private.can_manage_training_group_attendance(session_id, athlete_user_id)
+);
+
+DROP POLICY IF EXISTS training_attendance_disputes_insert ON public.training_attendance_disputes;
+CREATE POLICY training_attendance_disputes_insert
+ON public.training_attendance_disputes FOR INSERT TO authenticated
+WITH CHECK (
+  athlete_user_id = (SELECT auth.uid())
+  AND status = 'open'
+  AND reviewed_by IS NULL
+  AND reviewed_at IS NULL
+  AND EXISTS (
+    SELECT 1 FROM public.training_group_attendance a
+    WHERE a.session_id = training_attendance_disputes.session_id
+      AND a.athlete_user_id = training_attendance_disputes.athlete_user_id
+  )
+);
+
+DROP POLICY IF EXISTS training_attendance_disputes_update ON public.training_attendance_disputes;
+CREATE POLICY training_attendance_disputes_update
+ON public.training_attendance_disputes FOR UPDATE TO authenticated
+USING (private.can_manage_training_group_attendance(session_id, athlete_user_id))
+WITH CHECK (private.can_manage_training_group_attendance(session_id, athlete_user_id));
