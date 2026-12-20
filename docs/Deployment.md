@@ -68,12 +68,11 @@ Web and mobile AI Coach and report screens obtain explicit consent before sendin
 
 ### Verification and AI report entitlements
 
-The latest report-entitlement migration is:
+The historical report-entitlement migration is:
 
 `20261103170000_harden_ai_reports_active_subscription_academy_verification.sql`
 
-It is already applied to the connected production Supabase project. It:
-- Restricts saved report reads/inserts to the account owner with a matching paid role and active/trialing, unexpired subscription.
+For this free-launch candidate, the paid-plan policy is superseded by the ordered forward migrations `20261220160000_free_launch_ai_reports.sql` and `20261220190000_free_launch_ai_report_access.sql`. The candidate policies:
 - Requires the latest Student verification request to be approved.
 - Requires Academy Admin role, Academy ownership, active workspace, completed setup and verified Academy contact email.
 - Keeps Coach access on the existing verified Coach role. It does not create a second Coach verification tabl### Verification and AI report entitlements
@@ -155,7 +154,7 @@ Use a test account for each role; do not use a real athlete's private data for a
 - Admin/Super Admin: resource views, role-gated controls, support and announcements.
 - Messaging: direct and group chats, retry after a network interruption, attachments, Delivered/Read receipts.
 - Notifications: in-app inbox and Android push with a registered physical device.
-- AI Coach: entitlement checks, request limits and server-side API key handling.
+- AI Coach: authenticated account and age/guardian approval, explicit Groq consent, bounded prompts/history/context, provider rate limits and server-side API key handling; no paid-plan or per-user monthly quota.
 - AI reports: confirm Free is blocked; Student requires latest Admin approval; Coach requires the existing Coach role and confirmed account email; Academy requires the verified Academy Admin workspace.
 - Monthly reports: check the previous completed month, attendance/training/competition snapshot, correct athlete relationship scope and private saved report history.
 - Deep links and refresh: `/auth/callback`, `/reset-password`, and normal SPA route refresh.
