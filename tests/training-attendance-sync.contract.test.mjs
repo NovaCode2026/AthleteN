@@ -142,6 +142,15 @@ test('attendance writes serialize with session completion and empty rosters cann
   assert.match(academyScreen, /attendanceAthletes\.length>0/);
 });
 
+test('recurring Academy group creation sends one group-level notification, not one alert per session', () => {
+  assert.match(migration, /set_config\('app\.athleten_suppress_session_notifications', 'on', true\)/);
+  assert.match(migration, /set_config\('app\.athleten_suppress_session_notifications', 'off', true\)/);
+  assert.match(migration, /current_setting\('app\.athleten_suppress_session_notifications', true\)/);
+  assert.match(migration, /'New training group'/);
+  assert.match(migration, /SELECT DISTINCT recipients\.user_id/);
+  assert.match(migration, /training_group_session_id/);
+});
+
 test('future and locked Academy attendance screens are explicitly read-only', () => {
   assert.match(academyScreen, /UPCOMING · ATTENDANCE NOT OPEN/);
   assert.match(academyScreen, /LOCKED · ATTENDANCE READ-ONLY/);
