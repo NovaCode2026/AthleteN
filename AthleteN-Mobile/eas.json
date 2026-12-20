@@ -33,6 +33,21 @@
         "buildType": "app-bundle"
       },
       "channel": "production"
+    },
+    "rewarded-test": {
+      "distribution": "internal",
+      "environment": "preview",
+      "channel": "preview",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "ADMOB_ANDROID_APP_ID": "ca-app-pub-3940256099942544~3347511713",
+        "ADMOB_IOS_APP_ID": "ca-app-pub-3940256099942544~1458002511",
+        "EXPO_PUBLIC_ADMOB_REWARDED_AD_UNIT_ID": "ca-app-pub-3940256099942544/5224354917",
+        "EXPO_PUBLIC_ATHLETEN_ADS_TEST_MODE": "true",
+        "EXPO_PUBLIC_ATHLETEN_REWARDED_ADS_ENABLED": "true"
+      }
     }
   }
 }

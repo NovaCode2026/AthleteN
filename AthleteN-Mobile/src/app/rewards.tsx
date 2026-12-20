@@ -51,10 +51,18 @@ export default function RewardsScreen() {
   const [adBusy, setAdBusy] = useState(false);
   const [adNotice, setAdNotice] = useState('');
   const [privacyNotice, setPrivacyNotice] = useState('');
-  const adsFeatureEnabled = __DEV__ || process.env.EXPO_PUBLIC_ATHLETEN_REWARDED_ADS_ENABLED === 'true';
+  const adsTestMode = __DEV__ || process.env.EXPO_PUBLIC_ATHLETEN_ADS_TEST_MODE === 'true';
+  const adsFeatureEnabled = adsTestMode || process.env.EXPO_PUBLIC_ATHLETEN_REWARDED_ADS_ENABLED === 'true';
   const ageEligibleAccount = isRewardAgeEligibleDateOfBirth(profile?.date_of_birth);
 
   const load = useCallback(async () => {
+    if (adsTestMode) {
+      setBusy(false);
+      setError('');
+      setHistoryError('');
+      setWallet(null);
+      return;
+    }
     if (!session?.access_token) {
       setBusy(false);
       setError('Sign in to view your Rewards Centre.');
@@ -83,7 +91,7 @@ export default function RewardsScreen() {
     } finally {
       setBusy(false);
     }
-  }, [session?.access_token]);
+  }, [session?.access_token, adsTestMode]);
 
   const loadMore = useCallback(async () => {
     const cursor = wallet?.nextCursor;
@@ -110,17 +118,31 @@ export default function RewardsScreen() {
   }, [session?.access_token, wallet?.nextCursor, loadingMore]);
 
   const watchRewardedAd = useCallback(async () => {
-    if (!session?.access_token || adBusy) return;
+    if ((!adsTestMode && !session?.access_token) || adBusy) return;
     setAdBusy(true);
     setAdNotice('');
     let adPresentationStarted = false;
     try {
+      if (adsTestMode) {
+        adPresentationStarted = true;
+        const outcome = await presentRewardedAd();
+        setAdNotice(outcome === 'earned'
+          ? 'Google test ad completed. No production reward session was created and no AI credits were added.'
+          : 'Google test ad closed before completion. No reward session or credits were created.');
+        return;
+      }
+
+      const accessToken = session?.access_token;
+      if (!accessToken) {
+        throw new Error('Sign in to use live rewarded ads.');
+      }
+
       const baseValue = process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app';
       const base = baseValue.endsWith('/') ? baseValue.slice(0, -1) : baseValue;
       const response = await fetch(base + '/.netlify/functions/create-reward-ad-session', {
         method: 'POST',
         headers: {
-          Authorization: 'Bearer ' + session.access_token,
+          Authorization: 'Bearer ' + accessToken,
           'Content-Type': 'application/json'
         },
         body: '{}'
@@ -147,13 +169,15 @@ export default function RewardsScreen() {
       // no credit is fabricated, no allowance is consumed, and they may retry.
       const message = e instanceof Error ? e.message : '';
       const deliveryFailure = adPresentationStarted;
-      setAdNotice(deliveryFailure
-        ? 'No ad is available right now. You have not lost your reward opportunity, and no credits or ad allowance were used. Please try again later.'
-        : (message || 'AthleteN could not prepare the ad session. Your access is unchanged.'));
+      setAdNotice(adsTestMode
+        ? 'Google test ad could not be loaded. No production reward session or credits were created.'
+        : deliveryFailure
+          ? 'No ad is available right now. You have not lost your reward opportunity, and no credits or ad allowance were used. Please try again later.'
+          : (message || 'AthleteN could not prepare the ad session. Your access is unchanged.'));
     } finally {
       setAdBusy(false);
     }
-  }, [session?.access_token, adBusy, load]);
+  }, [session?.access_token, adBusy, load, adsTestMode]);
 
 
   const manageAdsPrivacy = useCallback(async () => {
@@ -173,8 +197,8 @@ export default function RewardsScreen() {
       router.replace('/explore');
       return;
     }
-    void load();
-  }, [load, router]);
+    if (!adsTestMode) void load();
+  }, [adsTestMode, load, router]);
 
   // Rewards Centre is available only in development and explicit ad-test builds.
   if (!rewardsCentreVisible) return null;
@@ -194,11 +218,12 @@ export default function RewardsScreen() {
             <Text style={s.kicker}>ATHLETEN BENEFITS</Text>
             <Text style={s.title}>Rewards Centre</Text>
           </View>
-          <Pressable onPress={() => void load()} style={s.refresh} accessibilityRole="button" accessibilityLabel="Refresh rewards">
+          {!adsTestMode ? <Pressable onPress={() => void load()} style={s.refresh} accessibilityRole="button" accessibilityLabel="Refresh rewards">
             <Icon name="refresh" size={18} color={c.accentBright} />
-          </Pressable>
+          </Pressable> : null}
         </View>
 
+        {!adsTestMode ? <>
         <View style={s.hero}>
           <Text style={s.heroKicker}>YOUR REWARD BALANCE</Text>
           <View style={s.balanceRow}>
@@ -218,28 +243,33 @@ export default function RewardsScreen() {
             <Text style={s.statLabel}>BONUS CREDITS THIS MONTH</Text>
           </View>
         </View>
+        </> : null}
 
         <View style={s.notice}>
           <View style={s.noticeIcon}><Icon name="shield" size={18} color={c.accentBright} /></View>
           <View style={{ flex: 1 }}>
-            <Text style={s.noticeTitle}>Rewarded ads are not live yet</Text>
-            <Text style={s.noticeText}>Ads are optional and require adult eligibility or parent/guardian-approved teen eligibility (13–17), age-appropriate ad treatment, consent and release approval. Accounts under 13 are not eligible. No ad will play until those checks pass. Your existing AthleteN access is not affected.</Text>
+            <Text style={s.noticeTitle}>{adsTestMode ? 'Google test inventory enabled' : 'Rewarded ads are not live yet'}</Text>
+            <Text style={s.noticeText}>{adsTestMode
+              ? 'This internal test build uses Google sample ad inventory. It never creates a production reward session, loads the production wallet, sends SSV custom data, or adds AI credits.'
+              : 'Ads are optional and require adult eligibility or parent/guardian-approved teen eligibility (13–17), age-appropriate ad treatment, consent and release approval. Accounts under 13 are not eligible. No ad will play until those checks pass. Your existing AthleteN access is not affected.'}</Text>
           </View>
         </View>
 
         {adsFeatureEnabled && ageEligibleAccount ? (
           <View style={s.adCard}>
             <Text style={s.section}>OPTIONAL REWARDED AD</Text>
-            <Text style={s.adTitle}>Watch voluntarily · Earn 2 AI messages</Text>
-            <Text style={s.meta}>Eligible adults and parent/guardian-approved teens (13–17) may participate using teen-safe ad treatment. Accounts under 13 are not eligible. You must finish the rewarded ad to qualify. Closing or skipping before Google marks it earned gives 0 credits. Credits are added only after Google verifies completion on AthleteN’s server. Daily and monthly limits apply.</Text>
+            <Text style={s.adTitle}>{adsTestMode ? 'Google sample rewarded ad · No credits' : 'Watch voluntarily · Earn 2 AI messages'}</Text>
+            <Text style={s.meta}>{adsTestMode
+              ? 'Use this internal build to test consent, loading, presentation and close states only. Test ads do not issue AI credits and do not contact the production rewards API.'
+              : 'Eligible adults and parent/guardian-approved teens (13–17) may participate using teen-safe ad treatment. Accounts under 13 are not eligible. You must finish the rewarded ad to qualify. Closing or skipping before Google marks it earned gives 0 credits. Credits are added only after Google verifies completion on AthleteN’s server. Daily and monthly limits apply.'}</Text>
             <Pressable
               onPress={() => void watchRewardedAd()}
-              disabled={adBusy || !session?.access_token}
+              disabled={adBusy || (!adsTestMode && !session?.access_token)}
               accessibilityRole="button"
-              accessibilityLabel="Watch an optional rewarded ad for two AI messages"
-              style={[s.adButton, (adBusy || !session?.access_token) && s.adButtonDisabled]}
+              accessibilityLabel={adsTestMode ? "Load a Google test rewarded ad" : "Watch an optional rewarded ad for two AI messages"}
+              style={[s.adButton, (adBusy || (!adsTestMode && !session?.access_token)) && s.adButtonDisabled]}
             >
-              {adBusy ? <ActivityIndicator color="#fff" /> : <Text style={s.adButtonText}>WATCH REWARDED AD</Text>}
+              {adBusy ? <ActivityIndicator color="#fff" /> : <Text style={s.adButtonText}>{adsTestMode ? "LOAD GOOGLE TEST AD" : "WATCH REWARDED AD"}</Text>}
             </Pressable>
             <View style={s.adDisclosure}>
               <Text style={s.adDisclosureText}>Ad · Not endorsed</Text>
@@ -257,13 +287,14 @@ export default function RewardsScreen() {
           </View>
         ) : null}
 
-        <View style={s.ruleCard}>
+        {!adsTestMode ? <View style={s.ruleCard}>
           <Text style={s.section}>HOW REWARDS WILL WORK</Text>
           <View style={s.ruleRow}><Text style={s.ruleNumber}>+2</Text><View style={{ flex: 1 }}><Text style={s.ruleTitle}>AI messages per verified ad</Text><Text style={s.meta}>Only a completed and server-verified ad can issue credits.</Text></View></View>
           <View style={s.ruleRow}><Text style={s.ruleNumber}>3</Text><View style={{ flex: 1 }}><Text style={s.ruleTitle}>Maximum rewarded ads per day</Text><Text style={s.meta}>The daily limit is enforced by the server.</Text></View></View>
           <View style={s.ruleRow}><Text style={s.ruleNumber}>30</Text><View style={{ flex: 1 }}><Text style={s.ruleTitle}>Maximum bonus messages per month</Text><Text style={s.meta}>Unused ad-earned credits expire at month end and do not roll over.</Text></View></View>
-        </View>
+        </View> : null}
 
+        {!adsTestMode ? <>
         <View style={s.historyHeader}>
           <Text style={s.section}>REWARD HISTORY</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -286,6 +317,7 @@ export default function RewardsScreen() {
             <Text style={[s.historyAmount, event.amount < 0 && { color: c.muted }]}>{event.amount > 0 ? '+' : ''}{event.amount}</Text>
           </View>
         )) : null}
+        </> : null}
       </ScrollView>
     </SafeAreaView>
   );

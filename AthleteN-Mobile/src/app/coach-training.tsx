@@ -23,6 +23,8 @@ export default function CoachTraining(){
  const [selectedAthletes,setSelectedAthletes]=useState<string[]>([]);
  const [selectedSession,setSelectedSession]=useState<Session|null>(null);
  const [attendance,setAttendance]=useState<Record<string,string>>({});
+ const [attendedMinutes,setAttendedMinutes]=useState<Record<string,string>>({});
+ const [attendanceDisputes,setAttendanceDisputes]=useState<any[]>([]);
  const [name,setName]=useState('Regular Kyorugi Training');
  const [focus,setFocus]=useState('Kyorugi');
  const [duration,setDuration]=useState('90');
@@ -75,17 +77,43 @@ export default function CoachTraining(){
  async function createExtra(){ const gid=extraGroup||groups[0]?.id; if(!gid)return Alert.alert('No training group','Create a regular group first.'); if(!validDate(extraDate)||!validTime(extraTime)||!Number.isFinite(Number(duration))||Number(duration)<15||Number(duration)>360)return Alert.alert('Invalid schedule','Check the date, 24-hour time, and duration (15–360 minutes).'); setBusy(true); try{const {error}=await supabase.rpc('create_coach_extra_training',{p_group_id:gid,p_session_date:extraDate,p_start_time:extraTime,p_duration_minutes:Number(duration),p_training_type:extraType,p_title:extraTitle.trim()||'Extra training',p_focus:null,p_venue:extraVenue.trim()||null,p_notes:extraNotes.trim()||null}); if(error)throw error; await load();Alert.alert('Extra training added','The session is now on the group schedule.');}catch(e){Alert.alert('Could not add extra training',e instanceof Error?e.message:'Request failed.')}finally{setBusy(false)} }
  async function cancelDate(){ if(!validDate(holidayDate))return Alert.alert('Invalid date','Select a valid date in DD-MM-YYYY format.'); setBusy(true);try{const {data,error}=await supabase.rpc('cancel_coach_training_date',{p_date:holidayDate,p_group_id:holidayGroup||null,p_reason:holidayReason.trim()||'Academy holiday'});if(error)throw error;await load();Alert.alert('Training cancelled',String(data||0)+' session(s) cancelled.');}catch(e){Alert.alert('Could not cancel training',e instanceof Error?e.message:'Request failed.')}finally{setBusy(false)} }
  async function markAllPresent(){ if(!selectedSession||selectedSession.status==='cancelled'||selectedSession.locked)return; const m=await supabase.from('training_group_members').select('athlete_user_id').eq('group_id',selectedSession.group_id).eq('status','active'); const ids=(m.data||[]).map((x:any)=>x.athlete_user_id); const {error}=await supabase.from('training_group_attendance').upsert(ids.map(id=>({session_id:selectedSession.id,athlete_user_id:id,status:'present',updated_at:new Date().toISOString()})),{onConflict:'session_id,athlete_user_id'}); if(error)Alert.alert('Attendance not saved',error.message); else setAttendance(Object.fromEntries(ids.map(id=>[id,'present']))); }
- async function lockAttendance(){ if(!selectedSession)return; const {error}=await supabase.from('training_group_sessions').update({locked:true,updated_at:new Date().toISOString()}).eq('id',selectedSession.id).eq('locked',false); if(error)Alert.alert('Could not lock attendance',error.message); else {setSelectedSession({...selectedSession,locked:true});Alert.alert('Attendance locked','This session can no longer be edited.');} }
+ async function lockAttendance(){
+  if(!selectedSession)return;
+  if(selectedSession.status==='cancelled')return Alert.alert('Session cancelled','Cancelled sessions cannot be completed.');
+  if(selectedSession.session_date>todayIST())return Alert.alert('Session is in the future','Attendance can be finalized after the scheduled training date.');
+  if(!selectedAthletes.every(id=>['present','late','absent','excused'].includes(attendance[id])))return Alert.alert('Attendance incomplete','Mark every active athlete present, late, absent or excused before completing the session.');
+  setBusy(true);
+  const {error}=await supabase.from('training_group_sessions')
+   .update({locked:true,status:'completed',completed_at:new Date().toISOString(),updated_at:new Date().toISOString()})
+   .eq('id',selectedSession.id).eq('locked',false);
+  setBusy(false);
+  if(error)Alert.alert('Could not complete session',error.message);
+  else {
+   setSelectedSession({...selectedSession,locked:true,status:'completed'});
+   await load();
+   Alert.alert('Session completed','Attendance is locked and present/late athletes are now synced to Training History.');
+  }
+ }
  async function openAttendance(s:Session){
   setSelectedSession(s);
-  const {data,error}=await supabase.from('training_group_attendance').select('athlete_user_id,status').eq('session_id',s.id);
+  const {data,error}=await supabase.from('training_group_attendance').select('athlete_user_id,status,attended_minutes').eq('session_id',s.id);
   if(error){Alert.alert('Could not load attendance',error.message);return;}
-  const map:Record<string,string>={}; for(const a of data||[])map[a.athlete_user_id]=a.status||'absent'; setAttendance(map);
+  const map:Record<string,string>={}; const minuteMap:Record<string,string>={}; for(const a of data||[]){map[a.athlete_user_id]=a.status||'absent';minuteMap[a.athlete_user_id]=a.attended_minutes==null?'':String(a.attended_minutes);} setAttendance(map); setAttendedMinutes(minuteMap);
+  const disputeResult=await supabase.from('training_attendance_disputes').select('id,athlete_user_id,message,status,created_at').eq('session_id',s.id).order('created_at',{ascending:false});
+  if(disputeResult.error)Alert.alert('Could not load attendance review requests',disputeResult.error.message);
+  setAttendanceDisputes(disputeResult.data||[]);
   const m=await supabase.from('training_group_members').select('athlete_user_id').eq('group_id',s.group_id).eq('status','active');
   if(m.error){Alert.alert('Could not load group members',m.error.message);return;}
   setSelectedAthletes((m.data||[]).map((x:any)=>x.athlete_user_id));
  }
 
+ async function reviewAttendanceDispute(id:string,status:'reviewing'|'resolved'|'rejected'){
+  const {error}=await supabase.from('training_attendance_disputes').update({
+   status,reviewed_by:profile?.user_id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()
+  }).eq('id',id);
+  if(error){Alert.alert('Could not update review request',error.message);return;}
+  setAttendanceDisputes(rows=>rows.map(row=>row.id===id?{...row,status}:row));
+ }
  async function toggleAttendance(id:string){ const next=attendance[id]==='present'?'absent':'present'; setAttendance(v=>({...v,[id]:next})); const {error}=await supabase.from('training_group_attendance').upsert({session_id:selectedSession?.id,athlete_user_id:id,status:next,updated_at:new Date().toISOString()},{onConflict:'session_id,athlete_user_id'}); if(error)Alert.alert('Attendance not saved',error.message); }
 
  const selectedMemberCount=selectedSession?selectedAthletes.length:0; const attendanceCounts=useMemo(()=>{const vals=Object.values(attendance);return {present:vals.filter(v=>v==='present').length,late:vals.filter(v=>v==='late').length,absent:vals.filter(v=>v==='absent').length,excused:vals.filter(v=>v==='excused').length}},[attendance]); const selectedGroupName=useMemo(()=>selectedSession?groups.find(g=>g.id===selectedSession.group_id)?.name:'', [selectedSession,groups]); const TYPES=['sparring','poomsae','technique','kicking','footwork','defense','pads','strength','endurance','mobility','tactics','tournament','grading','camp','recovery','other'];
@@ -113,7 +141,28 @@ export default function CoachTraining(){
   <Section title="SESSIONS / ATTENDANCE">
    {sessions.length?sessions.map(s=><Pressable key={s.id} onPress={()=>void openAttendance(s)}><Card><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><View style={{flex:1}}><Text style={{color:c.text,fontWeight:'900'}}>{s.title}</Text><Text style={{color:c.muted,fontSize:10,marginTop:3}}>{formatDateDmy(s.session_date)} · {s.start_time||'Time not set'} · {(s.training_type||'regular').toUpperCase()}</Text></View><Text style={{color:s.status==='cancelled'?'#ff7082':c.accentBright,fontWeight:'900'}}>{s.status==='cancelled'?'OFF':'ATTEND ›'}</Text></View></Card></Pressable>):<Card><Text style={{color:c.muted}}>No training sessions yet.</Text></Card>}
   </Section>
-  {selectedSession?<Section title={'ATTENDANCE · '+selectedGroupName}><Card><Text style={{color:c.text,fontWeight:'900'}}>{selectedSession.title}</Text><Text style={{color:c.muted,fontSize:10,marginBottom:8}}>{formatDateDmy(selectedSession.session_date)} · {selectedMemberCount} athletes · {selectedSession.locked?'Attendance locked':'Tap a status to update.'}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:10}}><Text style={{color:c.success,fontSize:9,fontWeight:'900'}}>PRESENT {attendanceCounts.present}</Text><Text style={{color:c.warning,fontSize:9,fontWeight:'900'}}>LATE {attendanceCounts.late}</Text><Text style={{color:c.danger,fontSize:9,fontWeight:'900'}}>ABSENT {attendanceCounts.absent}</Text><Text style={{color:c.muted,fontSize:9,fontWeight:'900'}}>EXCUSED {attendanceCounts.excused}</Text></View><Pressable disabled={selectedSession.locked||selectedSession.status==='cancelled'} onPress={()=>void markAllPresent()}><Text style={{color:c.accentBright,fontWeight:'900',fontSize:10,marginBottom:8}}>MARK ALL PRESENT</Text></Pressable>{athletes.filter(a=>selectedAthletes.includes(a.user_id)).map(a=><View key={a.user_id} style={{padding:10,borderRadius:11,borderWidth:1,borderColor:c.border,marginBottom:6}}><View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={{color:c.text,fontWeight:'900'}}>{a.full_name||'Athlete'}</Text><Text style={{color:c.muted,fontSize:9,fontWeight:'900'}}>{(attendance[a.user_id]||'absent').toUpperCase()}</Text></View><View style={{flexDirection:'row',gap:5,marginTop:8}}>{['present','late','absent','excused'].map(st=><Pressable key={st} disabled={selectedSession.locked||selectedSession.status==='cancelled'} onPress={()=>void (async()=>{const previous=attendance[a.user_id];setAttendance(v=>({...v,[a.user_id]:st}));try{const {error}=await supabase.from('training_group_attendance').upsert({session_id:selectedSession.id,athlete_user_id:a.user_id,status:st,updated_at:new Date().toISOString()},{onConflict:'session_id,athlete_user_id'});if(error)throw error;}catch(e){setAttendance(v=>({...v,[a.user_id]:previous||'absent'}));Alert.alert('Attendance not saved',e instanceof Error?e.message:'Request failed');}})()} style={{paddingVertical:6,paddingHorizontal:7,borderRadius:8,borderWidth:1,borderColor:attendance[a.user_id]===st?c.accent:c.border}}><Text style={{color:attendance[a.user_id]===st?c.accentBright:c.muted,fontSize:8,fontWeight:'900'}}>{st.toUpperCase()}</Text></Pressable>)}</View></View>)}<Button title="LOCK ATTENDANCE" onPress={()=>void lockAttendance()} busy={busy}/></Card></Section>:null}
+  {selectedSession?<Section title={'ATTENDANCE · '+selectedGroupName}><Card><Text style={{color:c.text,fontWeight:'900'}}>{selectedSession.title}</Text><Text style={{color:c.muted,fontSize:10,marginBottom:8}}>{formatDateDmy(selectedSession.session_date)} · {selectedMemberCount} athletes · {selectedSession.status==='completed'?'Completed · attendance locked':selectedSession.locked?'Attendance locked':'Tap a status to update, then complete the session.'}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:10}}><Text style={{color:c.success,fontSize:9,fontWeight:'900'}}>PRESENT {attendanceCounts.present}</Text><Text style={{color:c.warning,fontSize:9,fontWeight:'900'}}>LATE {attendanceCounts.late}</Text><Text style={{color:c.danger,fontSize:9,fontWeight:'900'}}>ABSENT {attendanceCounts.absent}</Text><Text style={{color:c.muted,fontSize:9,fontWeight:'900'}}>EXCUSED {attendanceCounts.excused}</Text></View><Pressable disabled={selectedSession.locked||selectedSession.status==='cancelled'} onPress={()=>void markAllPresent()}><Text style={{color:c.accentBright,fontWeight:'900',fontSize:10,marginBottom:8}}>MARK ALL PRESENT</Text></Pressable>{athletes.filter(a=>selectedAthletes.includes(a.user_id)).map(a=><View key={a.user_id} style={{padding:10,borderRadius:11,borderWidth:1,borderColor:c.border,marginBottom:6}}><View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={{color:c.text,fontWeight:'900'}}>{a.full_name||'Athlete'}</Text><Text style={{color:c.muted,fontSize:9,fontWeight:'900'}}>{(attendance[a.user_id]||'absent').toUpperCase()}</Text></View>{['present','late'].includes(attendance[a.user_id])?<View style={{marginTop:8}}>
+ <Text style={{color:c.muted,fontSize:8,marginBottom:4}}>ACTUAL MINUTES ATTENDED · OPTIONAL</Text>
+ <TextInput value={attendedMinutes[a.user_id]||''} onChangeText={value=>setAttendedMinutes(v=>({...v,[a.user_id]:value}))} onEndEditing={async event=>{
+  const raw=String(event.nativeEvent.text||'').trim();
+  const mins=raw===''?null:Number(raw);
+  if(mins!==null&&(!Number.isInteger(mins)||mins<1||mins>1440)){Alert.alert('Invalid duration','Enter 1–1440 minutes, or leave blank to use the session duration.');return;}
+  const {error}=await supabase.from('training_group_attendance').upsert({session_id:selectedSession.id,athlete_user_id:a.user_id,attended_minutes:mins,updated_at:new Date().toISOString()},{onConflict:'session_id,athlete_user_id'});
+  if(error)Alert.alert('Duration not saved',error.message);
+ }} editable={!selectedSession.locked&&selectedSession.status!=='cancelled'} keyboardType="number-pad" placeholder="Use scheduled duration" placeholderTextColor={c.muted} style={[input,{marginBottom:4}]}/>
+ </View>:null}
+ <View style={{flexDirection:'row',gap:5,marginTop:8}}>{['present','late','absent','excused'].map(st=><Pressable key={st} disabled={selectedSession.locked||selectedSession.status==='cancelled'} onPress={()=>void (async()=>{const previous=attendance[a.user_id];setAttendance(v=>({...v,[a.user_id]:st}));try{const {error}=await supabase.from('training_group_attendance').upsert({session_id:selectedSession.id,athlete_user_id:a.user_id,status:st,updated_at:new Date().toISOString()},{onConflict:'session_id,athlete_user_id'});if(error)throw error;}catch(e){setAttendance(v=>({...v,[a.user_id]:previous||'absent'}));Alert.alert('Attendance not saved',e instanceof Error?e.message:'Request failed');}})()} style={{paddingVertical:6,paddingHorizontal:7,borderRadius:8,borderWidth:1,borderColor:attendance[a.user_id]===st?c.accent:c.border}}><Text style={{color:attendance[a.user_id]===st?c.accentBright:c.muted,fontSize:8,fontWeight:'900'}}>{st.toUpperCase()}</Text></Pressable>)}</View></View>)}{selectedSession.status!=='completed'?<Button title="COMPLETE SESSION & LOCK ATTENDANCE" onPress={()=>void lockAttendance()} busy={busy}/>:<Text style={{color:c.success,fontSize:10,fontWeight:'900'}}>COMPLETED · SYNCED TO ATHLETE TRAINING HISTORY</Text>}
+ {attendanceDisputes.length?<View style={{marginTop:14,gap:8}}>
+  <Text style={{color:c.text,fontSize:10,fontWeight:'900'}}>ATHLETE ATTENDANCE REVIEW REQUESTS</Text>
+  {attendanceDisputes.map(item=><View key={item.id} style={{padding:10,borderRadius:10,borderWidth:1,borderColor:c.border,gap:6}}>
+   <Text style={{color:c.text,fontSize:10}}>{athletes.find(a=>a.user_id===item.athlete_user_id)?.full_name||'Athlete'} · {item.message}</Text>
+   <Text style={{color:c.muted,fontSize:8,fontWeight:'900'}}>STATUS: {String(item.status).toUpperCase()}</Text>
+   {item.status!=='resolved'&&item.status!=='rejected'?<View style={{flexDirection:'row',gap:6}}>
+    {(['reviewing','resolved','rejected'] as const).map(status=><Pressable key={status} onPress={()=>void reviewAttendanceDispute(item.id,status)} style={{padding:7,borderRadius:7,borderWidth:1,borderColor:c.border}}><Text style={{color:c.accentBright,fontSize:8,fontWeight:'900'}}>{status.toUpperCase()}</Text></Pressable>)}
+   </View>:null}
+  </View>)}
+ </View>:null}
+ </Card></Section>:null}
  
   
 </Screen>;
