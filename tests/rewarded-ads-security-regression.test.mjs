@@ -135,7 +135,7 @@ test("mobile Rewards Centre supports loading older history pages", () => {
 test("mobile Rewards Centre shows wallet history and clearly discloses that ads are not live", () => {
   assert.match(mobileRewards, /reward-wallet/);
   assert.match(mobileRewards, /REWARD HISTORY/);
-  assert.match(mobileRewards, /Rewarded ads are not live yet/);
+  assert.match(mobileRewards, /Rewarded ads are paused during free launch/);
   assert.match(mobileRewards, /Your existing AthleteN access is not affected/);
   assert.match(mobileExplore, /title: 'Rewards Centre'[^\n]+route: '\/rewards'/);
   assert.match(mobileExplore, /router\.push\(item\.route as never\)/);
