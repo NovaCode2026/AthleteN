@@ -76,13 +76,12 @@ Reports are stored in `public.ai_intelligence_reports`:
 | `content` | AI-generated report text |
 | `created_at` | Saved timestamp |
 
-RLS controls private report history. Inserts require:
+RLS controls private report history. During free launch, inserts require:
 - The authenticated user owns the row.
-- The report role matches the user's profile role.
-- The role has the matching paid plan.
-- The subscription for that plan is active or trialing and not expired.
-- Student verification is approved for the latest request.
-- Academy workspace verification is complete for Academy reports.
+- The report role matches the user's current profile role (with the legacy Academy role alias normalized to Academy Admin).
+- The caller's existing row-level security and workspace permissions permit access to the source records used in the report.
+
+No paid plan, active subscription or per-user monthly AI allowance is required during free launch. Coach and Academy roles remain Admin-assigned; Coach-athlete links, active Academy memberships, workspace ownership, age approval and existing data-access policies continue to govern access to other athletes' records.
 
 The user's saved report history is not a shared team feed. Coach/Academy reports can include authorized athletes in the generated snapshot, but the report record itself remains owned by the generating account.
 
