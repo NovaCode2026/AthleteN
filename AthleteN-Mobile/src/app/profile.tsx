@@ -17,6 +17,7 @@ import { DateField } from '@/components/date-field';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const c = Colors.dark;
+const rewardsCentreVisible = __DEV__ || process.env.EXPO_PUBLIC_ATHLETEN_ADS_TEST_MODE === 'true';
 
 function ScreenLikeProfile({router,profile,session,signOut,topInset=0}:{router:any;profile:any;session:any;signOut:()=>void;topInset?:number}){
   const scrollRef=useNavigationScrollToTop();
@@ -148,7 +149,7 @@ export default function ProfileScreen() {
   return <ScrollView style={s.screen} contentContainerStyle={[s.content,{paddingTop:Math.max(insets.top,16)}]} showsVerticalScrollIndicator={false}>
     <View style={s.brandRow}><AthleteNLogo width={92} height={56} style={s.logo}/><Text style={s.brandSub}>ATHLETE PROFILE</Text></View>
     <View style={s.profileHero}><Pressable accessibilityRole="button" accessibilityLabel="Change profile photo" onPress={()=>void changePhoto()} disabled={avatarBusy} style={s.avatarWrap}>{avatarUrl?<Image source={{uri:avatarUrl}} style={s.avatar} contentFit="cover"/>:<View style={s.avatar}><Text style={s.avatarText}>{String(profile?.full_name||'A').slice(0,1).toUpperCase()}</Text></View>}<View style={s.photoBadge}><Text style={s.photoBadgeText}>{avatarBusy?'…':'+'}</Text></View></Pressable><View style={s.heroCopy}><Text style={s.name}>{String(profile?.full_name||'Athlete')}</Text><Text style={s.meta}>{discipline==='poomsae'?'Poomsae':discipline==='kyorugi'?'Kyorugi':'Discipline not selected'} • {String(profile?.plan_id||'free')} plan</Text><Pressable onPress={()=>void changePhoto()}><Text style={s.changePhoto}>CHANGE PROFILE PHOTO</Text></Pressable></View><View style={s.liveDot}/></View>
-    {__DEV__ ? (
+    {rewardsCentreVisible ? (
     <Pressable onPress={()=>router.push('/rewards')} style={s.adminCard} accessibilityRole="button">
       <View style={s.adminCardCopy}><Text style={s.adminKicker}>ATHLETEN BENEFITS</Text><Text style={s.adminTitle}>Rewards Centre</Text><Text style={s.meta}>View bonus AI messages, reward limits and reward history.</Text></View><Text style={s.adminArrow}>›</Text>
     </Pressable>
