@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { Screen, Header, Section, Card, FeatureRow, Icon, c } from '@/components/mobile-ui';
 
 type HubItem = { title: string; text: string; route: string; icon?: string; badge?: string };
+const rewardsCentreVisible = __DEV__ || process.env.EXPO_PUBLIC_ATHLETEN_ADS_TEST_MODE === 'true';
 
 export default function ExploreScreen() {
   const router = useRouter();
@@ -72,7 +73,7 @@ export default function ExploreScreen() {
       ]},
       { title: 'Account & Preferences', items: [
         { title: 'Plans & Usage', text: 'Subscription, feature access and AI usage', route: '/plans', icon: 'credit-card' },
-        ...(__DEV__ ? [{ title: 'Rewards Centre', text: 'Bonus AI credits and reward history', route: '/rewards', icon: 'gift' }] : []),
+        ...(rewardsCentreVisible ? [{ title: 'Rewards Centre', text: 'Bonus AI credits and reward history', route: '/rewards', icon: 'gift' }] : []),
         { title: 'Settings', text: 'Account preferences and app settings', route: '/settings', icon: 'settings' },
         { title: 'Notification Preferences', text: 'Choose which alerts you receive', route: '/notification-settings', icon: 'bell' },
         { title: 'Customize Navigation', text: 'Reorder shortcuts on your bottom navigation', route: '/navigation-settings', icon: 'menu' },
