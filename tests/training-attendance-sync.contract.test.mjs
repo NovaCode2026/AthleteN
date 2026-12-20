@@ -111,6 +111,7 @@ test('temporary timing changes affect one session and notify all affected users'
   assert.match(migration, /timing_original_start_time/);
   assert.match(migration, /Only unlocked scheduled sessions can receive a temporary timing change/);
   assert.match(migration, /Temporary training time changed/);
+  assert.match(migration, /Original training time restored/);
   assert.match(migration, /This change applies to this session only/);
   assert.match(migration, /SELECT m\.athlete_user_id AS user_id/);
   assert.match(migration, /SELECT v_coach WHERE v_coach IS NOT NULL/);
