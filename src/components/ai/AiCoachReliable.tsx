@@ -17,7 +17,7 @@ async function parseApiResponse(response: Response) {
   }
 }
 
-export default function AiCoachReliable({ usage, accessToken, setToast }: Props) {
+export default function AiCoachReliable({ accessToken, setToast }: Props) {
   const [topic, setTopic] = useState("Training Coach");
   const [prompt, setPrompt] = useState("");
   const [answer, setAnswer] = useState("");
