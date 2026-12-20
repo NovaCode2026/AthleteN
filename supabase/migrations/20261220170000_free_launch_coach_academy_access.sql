@@ -36,6 +36,46 @@ $function$;
 REVOKE ALL ON FUNCTION private.user_has_coach_workspace(uuid)
   FROM PUBLIC, anon, authenticated, service_role;
 
+-- Keep training-group trigger authorization aligned with role-based Coach access.
+-- The trigger continues to require the verified Coach role or an active Academy
+-- Coach seat; the failure message no longer refers to a paid plan.
+CREATE OR REPLACE FUNCTION private.enforce_training_group_workspace()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE v_uid uuid := auth.uid();
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.coach_user_id = v_uid AND NOT private.user_has_coach_workspace(v_uid) THEN
+      RAISE EXCEPTION 'A verified Coach role or active Academy Coach seat is required';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF NEW.coach_user_id = v_uid AND NEW.academy_id IS NULL
+     AND NOT private.user_has_coach_workspace(v_uid) THEN
+    RAISE EXCEPTION 'A verified Coach role or active Academy Coach seat is required';
+  END IF;
+  IF NEW.academy_id IS NOT NULL AND NOT (
+    EXISTS (SELECT 1 FROM public.academies a WHERE a.id = NEW.academy_id AND a.owner_user_id = v_uid)
+    OR EXISTS (
+      SELECT 1 FROM public.academy_memberships m
+      WHERE m.academy_id = NEW.academy_id
+        AND m.user_id = v_uid
+        AND m.role = 'academy_admin'
+        AND m.status = 'active'
+    )
+  ) AND NEW.coach_user_id = v_uid THEN
+    RAISE EXCEPTION 'Academy administrator permission required';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.enforce_training_group_workspace()
+  FROM PUBLIC, anon, authenticated, service_role;
+
 -- Legacy clients may still call create_academy. Delegate to the hardened
 -- workspace RPC; it verifies the pre-approved Academy Admin role and creates
 -- the workspace atomically. No subscription is required during free launch.
