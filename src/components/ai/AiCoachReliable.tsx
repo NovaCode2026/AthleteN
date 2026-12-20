@@ -29,7 +29,7 @@ export default function AiCoachReliable({ accessToken, setToast }: Props) {
     if (!providerConsent) { setToast({ type: "warning", message: "Review and accept how AI Coach uses your records before sending a question." }); return; }
     setLoading(true); setAnswer("");
     try {
-      const response = await fetch("/.netlify/functions/ai-coach", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ topic, prompt: prompt.trim() }) });
+      const response = await fetch("/.netlify/functions/ai-coach", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ topic, prompt: prompt.trim(), providerConsent: true }) });
       const payload = await parseApiResponse(response);
       if (!response.ok) throw new Error(payload.error || `AI request failed (HTTP ${response.status}).`);
       if (!payload.answer?.trim()) throw new Error("AI Coach returned no answer. Please try again.");
