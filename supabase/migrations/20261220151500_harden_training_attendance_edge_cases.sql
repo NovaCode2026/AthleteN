@@ -55,6 +55,22 @@ DECLARE
   v_active_count integer;
   v_missing_count integer;
 BEGIN
+  -- A completed session can only be upgraded from legacy unlocked to locked.
+  -- It cannot be reopened, unlocked or have its historical session details edited.
+  IF OLD.status = 'completed' AND (
+    NEW.status IS DISTINCT FROM 'completed'
+    OR NEW.locked IS DISTINCT FROM true
+    OR NEW.session_date IS DISTINCT FROM OLD.session_date
+    OR NEW.start_time IS DISTINCT FROM OLD.start_time
+    OR NEW.duration_minutes IS DISTINCT FROM OLD.duration_minutes
+    OR NEW.title IS DISTINCT FROM OLD.title
+    OR NEW.training_type IS DISTINCT FROM OLD.training_type
+    OR NEW.venue IS DISTINCT FROM OLD.venue
+    OR NEW.notes IS DISTINCT FROM OLD.notes
+  ) THEN
+    RAISE EXCEPTION 'Completed sessions cannot be reopened, unlocked or edited';
+  END IF;
+
   IF NEW.status = 'completed' AND (OLD.status IS DISTINCT FROM 'completed' OR (NEW.locked IS TRUE AND OLD.locked IS DISTINCT FROM TRUE)) THEN
     IF NEW.locked IS DISTINCT FROM true THEN
       RAISE EXCEPTION 'Lock attendance before completing the session';
