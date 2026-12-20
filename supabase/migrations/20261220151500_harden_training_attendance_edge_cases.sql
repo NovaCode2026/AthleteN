@@ -107,6 +107,15 @@ $function$;
 REVOKE ALL ON FUNCTION private.validate_training_group_session_completion()
   FROM PUBLIC, anon, authenticated, service_role;
 
+-- Reattach to every session update, not only status/locked updates, so a
+-- completed record cannot be edited through date/time/title/venue mutations.
+DROP TRIGGER IF EXISTS training_group_session_completion_guard
+  ON public.training_group_sessions;
+CREATE TRIGGER training_group_session_completion_guard
+  BEFORE UPDATE ON public.training_group_sessions
+  FOR EACH ROW
+  EXECUTE FUNCTION private.validate_training_group_session_completion();
+
 
 -- The Coach path also pre-creates eight weeks of recurring rows. Batch those
 -- alerts into one group-level notification per athlete, just like the Academy
