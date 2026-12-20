@@ -58,6 +58,8 @@ test('attendance changes are audited and locked records cannot be silently edite
   assert.match(migration, /audit_training_group_attendance_change/);
   assert.match(migration, /guard_locked_training_group_attendance/);
   assert.match(migration, /Attendance is locked for this session/);
+  assert.match(migration, /source_session_deleted_at timestamptz/);
+  assert.match(migration, /historical training entry is retained/);
 });
 
 test('athletes can request a review without editing coach-owned attendance', () => {
