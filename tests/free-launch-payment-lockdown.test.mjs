@@ -46,12 +46,13 @@ test("web subscription and trial API endpoints fail closed during Free launch", 
 });
 
 
+
 test("free launch exposes only the Free catalogue and keeps mobile entitlements role-based", () => {
   const mobileEntitlements = readFileSync(new URL("../AthleteN-Mobile/src/lib/entitlements.ts", import.meta.url), "utf8");
-  const visiblePlanIds = [...webPlans.matchAll(/\\bid\\s*:\\s*"([^"]+)"/g)].map((match) => match[1]);
+  const visiblePlanIds = [...webPlans.matchAll(/\bid\s*:\s*"([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(visiblePlanIds, ["free"]);
   assert.match(webPlans, /paidCheckoutEnabled = false/);
-  assert.match(mobileEntitlements, /Number\\.MAX_SAFE_INTEGER/);
+  assert.match(mobileEntitlements, /Number\.MAX_SAFE_INTEGER/);
   assert.match(mobileEntitlements, /accountRole === 'coach'/);
   assert.match(mobileEntitlements, /accountRole === 'academy_admin'/);
   assert.equal([...mobileEntitlements.matchAll(/export function getAiRemaining/g)].length, 1);
