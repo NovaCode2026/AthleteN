@@ -6,13 +6,13 @@
 
 <img src="https://img.shields.io/badge-HANDBOOK-PRODUCT%20%2B%20ENGINEERING-0B1F3A?style=for-the-badge" alt="Product and engineering handbook">
 <img src="https://img.shields.io/badge-CLIENTS-WEB%20%2B%20ANDROID-6C5CE7?style=for-the-badge" alt="Web and Android">
-<img src="https://img.shields.io/badge-UPDATED-27%20NOV%202026-E09B32?style=for-the-badge" alt="Updated 27 November 2026">
+<img src="https://img.shields.io/badge-UPDATED-04%20DEC%202026-E09B32?style=for-the-badge" alt="Updated 4 December 2026">
 
 </div>
 
 ---
 
-> **Current release decision: not approved for public production.** Candidate implementation, CI and isolated SQL tests do not substitute for production migration reconciliation, physical-device acceptance, security/policy review, billing and release signing. See [Release Status — 27 Nov 2026](./RELEASE_STATUS_2026-11-27.md).
+> **Current release decision: not approved for public production.** Candidate implementation, CI and isolated SQL tests do not substitute for production migration reconciliation, physical-device acceptance, security/policy review, billing and release signing. See [Release Readiness — 4 Dec 2026](./RELEASE_READINESS_2026-12-04.md).
 
 ## Start here
 
@@ -21,7 +21,7 @@
 | Athlete, Coach or Academy user | [Platform Guide](./ATHLETEN_PLATFORM_GUIDE.md) |
 | Developer | [Development](./Development.md), [Architecture](./Architecture.md) |
 | QA / tester | [Feature Inventory](./FEATURES.md), [Release Checklist](./RELEASE_CHECKLIST.md), [Web/Mobile Model](./WEB_MOBILE_EXPERIENCE_MODEL.md) |
-| Release owner | [Current Status](./RELEASE_STATUS_2026-11-27.md), [Known Issues](./KNOWN_ISSUES.md), [Deployment](./Deployment.md) |
+| Release owner | [Current Status](./RELEASE_READINESS_2026-12-04.md), [Known Issues](./KNOWN_ISSUES.md), [Deployment](./Deployment.md) |
 | Product planning | [Roadmap](./ROADMAP.md), [Pricing](./PRICING_AND_FINANCIAL_CONTROL_V1.md) |
 | Security / privacy reviewer | [Security](./SECURITY.md), [Legal Index](./LEGAL_INDEX.md), [Privacy Policy](./PRIVACY_POLICY.md) |
 
@@ -48,7 +48,7 @@
 
 ## Operations and release
 
-- [Release Status — 27 Nov 2026](./RELEASE_STATUS_2026-11-27.md) — current candidate and gates
+- [Release Readiness — 4 Dec 2026](./RELEASE_READINESS_2026-12-04.md) — current candidate and gates
 - [Known Issues](./KNOWN_ISSUES.md) — active investigations
 - [Release Checklist](./RELEASE_CHECKLIST.md) — required acceptance
 - [Changelog](./CHANGELOG.md) — repository change summary
