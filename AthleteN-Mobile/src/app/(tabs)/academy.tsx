@@ -240,6 +240,15 @@ export default function Academy(){
   await load();
   alert('Temporary timing saved. A notification has been queued for the affected athletes and Academy/Coach staff. The weekly group schedule is unchanged.');
  }
+ async function restoreTemporaryTimingChange(s:Session){
+  if(!s.timing_changed_at)return;
+  setBusy(true);
+  const {error}=await supabase.rpc('academy_restore_training_group_session_timing',{p_session_id:s.id});
+  setBusy(false);
+  if(error){alert(error.message);return;}
+  await load();
+  alert('Original session timing restored. Affected athletes and Academy/Coach staff have been notified.');
+ }
  async function openAcademyAttendance(s:Session){
   setAttendanceBusy(true);
   const [memberResult,attendanceResult]=await Promise.all([
@@ -487,6 +496,7 @@ export default function Academy(){
      <Text style={{color:c.muted,fontSize:9}}>{group?.name||'Academy training'} · {formatDateDmy(s.session_date)} · {s.start_time?.slice(0,5)||'Time not set'}</Text>
      <Text style={{color:c.accentBright,fontSize:8,fontWeight:'900'}}>{group?.coach_user_id?('COACH: '+coachName(group.coach_user_id)):'ACADEMY-LED · NO COACH REQUIRED'}</Text>
      {s.timing_changed_at?<Text style={{color:c.warning,fontSize:8}}>Temporary override · originally {s.timing_original_session_date?formatDateDmy(s.timing_original_session_date):'scheduled'}{s.timing_original_start_time?' at '+String(s.timing_original_start_time).slice(0,5):''}{s.timing_change_reason?' · '+s.timing_change_reason:''}</Text>:null}
+     {s.timing_changed_at&&s.status==='scheduled'&&!s.locked?<Button title="RESTORE ORIGINAL TIMING" secondary onPress={()=>void restoreTemporaryTimingChange(s)} busy={busy}/>:null}
      {s.status==='scheduled'&&!s.locked?<Button title={editing?'EDITING THIS SESSION':'CHANGE THIS SESSION ONLY'} secondary onPress={()=>editing?setTimingSession(null):beginTemporaryTimingChange(s)}/>:<Text style={{color:c.muted,fontSize:8,fontWeight:'900'}}>{String(s.status||'scheduled').toUpperCase()} · TIMING LOCKED</Text>}
      {editing?<View style={{gap:8,marginTop:3}}>
       <Text style={{color:c.accentBright,fontSize:8,fontWeight:'900'}}>TEMPORARY OVERRIDE · WEEKLY SCHEDULE STAYS THE SAME</Text>
