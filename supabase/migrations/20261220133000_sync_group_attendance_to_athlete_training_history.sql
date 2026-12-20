@@ -407,3 +407,50 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.create_coach_extra_training(uuid,date,time,integer,text,text,text,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.create_coach_extra_training(uuid,date,time,integer,text,text,text,text,text) TO authenticated;
+
+
+-- A session cannot be finalized until every active group member has an explicit
+-- attendance decision. This prevents an unmarked athlete being silently treated
+-- as absent just because the UI rendered an empty row as a default.
+CREATE OR REPLACE FUNCTION private.validate_training_group_session_completion()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_missing_count integer;
+BEGIN
+  IF NEW.status = 'completed' AND OLD.status IS DISTINCT FROM 'completed' THEN
+    IF NEW.locked IS DISTINCT FROM true THEN
+      RAISE EXCEPTION 'Lock attendance before completing the session';
+    END IF;
+    IF NEW.session_date > (now() AT TIME ZONE 'Asia/Kolkata')::date THEN
+      RAISE EXCEPTION 'A future session cannot be completed';
+    END IF;
+    SELECT count(*) INTO v_missing_count
+    FROM public.training_group_members m
+    WHERE m.group_id = NEW.group_id
+      AND m.status = 'active'
+      AND NOT EXISTS (
+        SELECT 1 FROM public.training_group_attendance a
+        WHERE a.session_id = NEW.id
+          AND a.athlete_user_id = m.athlete_user_id
+      );
+    IF v_missing_count > 0 THEN
+      RAISE EXCEPTION 'Mark attendance for every active athlete before completing this session';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.validate_training_group_session_completion() FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS training_group_session_completion_guard ON public.training_group_sessions;
+CREATE TRIGGER training_group_session_completion_guard
+BEFORE UPDATE OF status, locked ON public.training_group_sessions
+FOR EACH ROW EXECUTE FUNCTION private.validate_training_group_session_completion();
+
+CREATE UNIQUE INDEX IF NOT EXISTS training_attendance_disputes_one_open_per_athlete_session_uidx
+  ON public.training_attendance_disputes(session_id, athlete_user_id)
+  WHERE status IN ('open','reviewing');
