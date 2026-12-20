@@ -69,3 +69,21 @@ test("Account deletion help links to the published request route and does not cl
   assert.match(deletion, /AthleteN Account and Data Deletion Request/);
   assert.match(deletion, /Do not email your password/);
 });
+
+test("free-launch mobile entitlements are plan-independent and preserve role boundaries", () => {
+  const entitlements = read("../AthleteN-Mobile/src/lib/entitlements.ts");
+  const coach = read("../AthleteN-Mobile/src/app/ai-coach.tsx");
+  const academy = read("../AthleteN-Mobile/src/app/(tabs)/academy.tsx");
+  const reports = read("../AthleteN-Mobile/src/app/(tabs)/reports.tsx");
+
+  assert.match(entitlements, /FREE_LAUNCH_MODE = true/);
+  assert.equal((entitlements.match(/function getAiRemaining/g) || []).length, 1);
+  assert.equal((entitlements.match(/function hasFeature/g) || []).length, 1);
+  assert.match(entitlements, /return Number\.MAX_SAFE_INTEGER/);
+  assert.match(entitlements, /if \(feature === 'coach_dashboard'\) return isCoach/);
+  assert.match(entitlements, /return isCoach \|\| isAcademy/);
+  for (const screen of [coach, academy, reports]) {
+    assert.match(screen, /EXPO_PUBLIC_ATHLETEN_API_URL/);
+    assert.match(screen, /\.netlify\/functions\/ai-coach/);
+  }
+});
