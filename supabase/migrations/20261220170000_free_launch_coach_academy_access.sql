@@ -1,4 +1,8 @@
 -- Free-launch Coach and Academy workspaces.
+-- Prevent direct authenticated self-enrolment into privileged product roles.
+-- Coach and Academy role assignment stays in the private Admin-reviewed flow.
+REVOKE ALL ON FUNCTION public.switch_my_product_role(text)
+  FROM PUBLIC, anon, authenticated;
 -- Preserve administrator-controlled role assignment, academy ownership, active
 -- membership/seat checks, age gates and existing row-level security.
 CREATE OR REPLACE FUNCTION private.user_has_coach_workspace(p_user_id uuid)
