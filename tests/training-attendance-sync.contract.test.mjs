@@ -101,6 +101,7 @@ test('Academy administrators can mark and finalize attendance without a Coach', 
   assert.match(migration, /Academy administrator permission required/);
   assert.match(academyScreen, /Academy administrators can mark attendance and complete sessions directly/);
   assert.match(academyScreen, /setAcademyAttendanceStatus/);
+  assert.match(academyScreen, /Attendance can be recorded on or after the training date/);
   assert.match(academyScreen, /COMPLETE SESSION & SYNC TRAINING HISTORY/);
 });
 
