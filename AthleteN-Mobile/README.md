@@ -23,7 +23,7 @@
 
 ## What the mobile app does
 
-AthleteN Mobile is built with **React Native, Expo SDK 57 and Expo Router**. It uses the AthleteN Supabase project and shared identity, role, subscription and record model.
+AthleteN Mobile is built with **React Native, Expo SDK 57 and Expo Router**. It uses the AthleteN Supabase project and shared identity, verified account-role and record model. Legacy subscription records remain for compatibility but do not control access during free launch.
 
 Mobile is designed for quick daily actions: checking the athlete dashboard, recording training, preparing for competitions, reviewing messages and using supported Coach or Academy tools. The Web client remains the more detailed workspace for deep analytics, long histories and complex administration.
 
@@ -42,7 +42,7 @@ Mobile is designed for quick daily actions: checking the athlete dashboard, reco
 - Academy workspace, member relationships and operational views
 - Competition and medal overviews
 - Messages and notifications
-- AI reports where plan, role, usage and data-scope checks allow access
+- AI Coach and reports for all account types, with owner/role data-scope checks and Groq service limits
 
 A route or button is not proof that the underlying operation is complete. Validate saving, refreshing, permissions and error states against the acceptance checklist.
 
@@ -52,28 +52,30 @@ Athletes select **Taekwondo** first and then explicitly choose **Kyorugi** or **
 
 See the [Taekwondo Disciplines Guide](../docs/TAEKWONDO_DISCIPLINES.md) for the full workflow and acceptance checklist.
 
-## Plans shown in the app
+## Free launch and account types
 
-| Plan | Monthly | Annual | AI requests / month |
-|---|---:|---:|---:|
-| Free | ₹0 | ₹0 | 0 |
-| Pro | ₹99 | ₹999 | 50 |
-| Elite | ₹199 | ₹1,999 | 200 |
-| Coach | ₹499 | ₹4,999 | 750 |
-| Academy | ₹799 | ₹7,999 | 1,000 shared |
+AthleteN is free for every account during the user-growth phase. There are no customer-facing paid plans, subscription requirements or per-user monthly AI quotas during this phase.
 
-**Student is a legacy plan** for existing subscribers only; it is not available for new purchases. Displayed prices are intended as totals inclusive of applicable GST. Do not add GST on top of the displayed price. The exact tax treatment and invoice requirements must be reviewed before billing is enabled.
+| Account type | How access is granted |
+|---|---|
+| Athlete | Default account type |
+| Coach | Private Support Center request, then Admin role approval |
+| Academy | Private Support Center request, then Admin role approval, Academy Setup and contact-email verification |
 
-**Paid checkout and recurring billing are currently disabled.** Plan information in the app is catalogue information, not an active purchase flow.
+A user cannot self-assign Coach or Academy permissions. Server-side role, relationship, ownership, age and consent checks remain authoritative.
 
-## Purchase and permission rules
+AI Coach and AI reports use the server-side Groq integration. Groq provider limits and service availability apply; AthleteN also bounds prompts, conversation history, context and output. The mobile AI Coach requires explicit consent before sending permitted record categories to Groq. Weight and injury records are excluded.
 
-- A plan selection never changes the user's account role.
-- Coach access requires the existing verified Coach role and confirmed account email.
-- Academy access requires the Academy Admin role, an active owned workspace, completed setup and verified contact email.
-- Student verification is retained for legacy account handling; it is not open for new sales.
-- Verification, provider payment confirmation and active subscription are separate states.
-- The server and database must re-check role, relationship, entitlement and subscription rules. Hiding a button is not an authorization boundary.
+Paid plans may be introduced later after the product owner decides the adoption threshold. Checkout and trial endpoints remain disabled. Existing subscription records are retained for historical compatibility but do not determine access during free launch.
+
+See the [Free Launch Model](../docs/FREE_LAUNCH_MODEL.md) for implementation and database rollout details.
+
+## Workspace and permission rules
+
+- A plan selection never changes a user's account role.
+- Coach access requires an Admin-approved Coach role or an authorized active Academy coach connection; no Coach subscription is required during free launch.
+- Academy access requires the Admin-approved Academy Admin role, an active owned workspace, completed setup and verified contact email; no Academy subscription is required.
+- The server and database re-check role, relationship, age/consent and ownership. Hiding a button is not an authorization boundary.
 
 ## Develop locally
 
