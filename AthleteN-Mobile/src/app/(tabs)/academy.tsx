@@ -266,29 +266,41 @@ export default function Academy(){
   setAttendanceSession(s);
  }
  async function setAcademyAttendanceStatus(athleteId:string,status:'present'|'late'|'absent'|'excused'){
-  if(!attendanceSession||attendanceSession.locked||attendanceSession.status==='completed'||attendanceSession.status==='cancelled')return;
-  if(attendanceSession.session_date>getIndiaDateIso())return alert('Attendance can be recorded on or after the training date.');
+  const selected=attendanceSession;
+  if(!selected||selected.locked||selected.status==='completed'||selected.status==='cancelled')return;
+  if(selected.session_date>getIndiaDateIso())return alert('Attendance can be recorded on or after the training date.');
   setAttendanceBusy(true);
-  const {error}=await supabase.from('training_group_attendance').upsert({
-   session_id:attendanceSession.id,athlete_user_id:athleteId,status,updated_at:new Date().toISOString()
-  },{onConflict:'session_id,athlete_user_id'});
-  setAttendanceBusy(false);
-  if(error){alert(error.message);return;}
-  setAttendanceStatus(v=>({...v,[athleteId]:status}));
-  await load();
+  try{
+   const {error}=await supabase.from('training_group_attendance').upsert({
+    session_id:selected.id,athlete_user_id:athleteId,status,updated_at:new Date().toISOString()
+   },{onConflict:'session_id,athlete_user_id'});
+   if(error)throw error;
+   setAttendanceStatus(v=>({...v,[athleteId]:status}));
+   await load();
+  }catch(error){
+   alert(error instanceof Error?error.message:'Attendance could not be saved. Refresh and try again.');
+  }finally{
+   setAttendanceBusy(false);
+  }
  }
  async function completeAcademyAttendance(){
   if(!attendanceSession)return;
   if(attendanceSession.session_date>getIndiaDateIso())return alert('A future session cannot be completed.');
+  if(!attendanceAthletes.length)return alert('Add at least one active athlete to this training group before completing the session.');
   if(!attendanceAthletes.every((athlete:any)=>['present','late','absent','excused'].includes(attendanceStatus[athlete.user_id])))
    return alert('Mark every active athlete present, late, absent or excused before completing the session.');
   setAttendanceBusy(true);
-  const {error}=await supabase.rpc('academy_complete_training_group_session',{p_session_id:attendanceSession.id});
-  setAttendanceBusy(false);
-  if(error){alert(error.message);return;}
-  setAttendanceSession(null);
-  await load();
-  alert('Session completed. Present and late athletes have been synced to Training History.');
+  try{
+   const {error}=await supabase.rpc('academy_complete_training_group_session',{p_session_id:attendanceSession.id});
+   if(error)throw error;
+   setAttendanceSession(null);
+   await load();
+   alert('Session completed. Present and late athletes have been synced to Training History.');
+  }catch(error){
+   alert(error instanceof Error?error.message:'The session could not be completed. Refresh and try again.');
+  }finally{
+   setAttendanceBusy(false);
+  }
  }
  async function reviewAcademyApproval(requestId:string,status:'approved'|'rejected'){
   const request=academyApprovals.find((x:any)=>x.id===requestId);
@@ -560,14 +572,15 @@ export default function Academy(){
        <Text style={{color:c.text,fontSize:10,fontWeight:'900'}}>{s.title}</Text>
        <Text style={{color:c.muted,fontSize:8,marginTop:3}}>{formatDateDmy(s.session_date)} · {s.start_time?.slice(0,5)||'Time not set'} · {group?.coach_user_id?'Coach assigned':'Academy-led'}</Text>
       </View>
-      <Text style={{color:s.status==='completed'?c.success:c.accentBright,fontSize:8,fontWeight:'900'}}>{s.status==='completed'?'COMPLETED':'MANAGE ›'}</Text>
+      <Text style={{color:s.status==='completed'?c.success:s.session_date>getIndiaDateIso()?c.warning:c.accentBright,fontSize:8,fontWeight:'900'}}>{s.status==='completed'?'COMPLETED':s.session_date>getIndiaDateIso()?'UPCOMING':'MANAGE ›'}</Text>
      </Pressable>;
     }):<Text style={{color:c.muted,fontSize:10}}>No training sessions are available yet.</Text>}
    </Card>
    {attendanceSession?<Card style={{gap:9}}>
     <Text style={{color:c.text,fontSize:14,fontWeight:'900'}}>{attendanceSession.title}</Text>
     <Text style={{color:c.muted,fontSize:9}}>{formatDateDmy(attendanceSession.session_date)} · {attendanceSession.start_time?.slice(0,5)||'Time not set'} · {attendanceAthletes.length} active athletes</Text>
-    <Text style={{color:attendanceSession.status==='completed'?c.success:c.accentBright,fontSize:8,fontWeight:'900'}}>{attendanceSession.status==='completed'?'COMPLETED · RECORDS SYNCED':'ACADEMY ATTENDANCE CONTROL'}</Text>
+    <Text style={{color:attendanceSession.status==='completed'?c.success:c.accentBright,fontSize:8,fontWeight:'900'}}>{attendanceSession.status==='completed'?'COMPLETED · RECORDS SYNCED':attendanceSession.session_date>getIndiaDateIso()?'UPCOMING · ATTENDANCE NOT OPEN':'ACADEMY ATTENDANCE CONTROL'}</Text>
+    {attendanceSession.session_date>getIndiaDateIso()?<Text style={{color:c.warning,fontSize:9}}>This session is in the future. You can view the roster, but attendance opens on the scheduled date.</Text>:null}
     {attendanceAthletes.length?attendanceAthletes.map((athlete:any)=>{
      const status=attendanceStatus[athlete.user_id]||'unmarked';
      return <View key={athlete.user_id} style={{padding:10,borderRadius:11,borderWidth:1,borderColor:c.border,gap:7}}>
@@ -576,13 +589,13 @@ export default function Academy(){
        <Text style={{color:status==='present'?c.success:status==='late'?c.warning:status==='absent'?c.danger:c.muted,fontSize:8,fontWeight:'900'}}>{status.toUpperCase()}</Text>
       </View>
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>
-       {(['present','late','absent','excused'] as const).map(value=><Pressable key={value} disabled={attendanceBusy||attendanceSession.locked||attendanceSession.status==='completed'} onPress={()=>void setAcademyAttendanceStatus(athlete.user_id,value)} style={{paddingVertical:7,paddingHorizontal:9,borderRadius:8,borderWidth:1,borderColor:status===value?c.accent:c.border,backgroundColor:status===value?c.accentSoft:c.surface,opacity:(attendanceSession.locked||attendanceSession.status==='completed')?0.5:1}}>
+       {(['present','late','absent','excused'] as const).map(value=><Pressable key={value} disabled={attendanceBusy||attendanceSession.locked||attendanceSession.status==='completed'||attendanceSession.status==='cancelled'||attendanceSession.session_date>getIndiaDateIso()} onPress={()=>void setAcademyAttendanceStatus(athlete.user_id,value)} style={{paddingVertical:7,paddingHorizontal:9,borderRadius:8,borderWidth:1,borderColor:status===value?c.accent:c.border,backgroundColor:status===value?c.accentSoft:c.surface,opacity:(attendanceSession.locked||attendanceSession.status==='completed'||attendanceSession.status==='cancelled'||attendanceSession.session_date>getIndiaDateIso())?0.5:1}}>
         <Text style={{color:status===value?c.accentBright:c.muted,fontSize:8,fontWeight:'900'}}>{value.toUpperCase()}</Text>
        </Pressable>)}
       </View>
      </View>;
-    }):<Text style={{color:c.muted,fontSize:10}}>No active athletes are assigned to this group session.</Text>}
-    {attendanceSession.status!=='completed'&&!attendanceSession.locked?<Button title="COMPLETE SESSION & SYNC TRAINING HISTORY" onPress={()=>void completeAcademyAttendance()} busy={attendanceBusy}/>:null}
+    }):<Text style={{color:c.muted,fontSize:10}}>No active athletes are assigned to this group session. Add at least one athlete before completing it.</Text>}
+    {attendanceSession.status!=='completed'&&attendanceSession.status!=='cancelled'&&!attendanceSession.locked&&attendanceSession.session_date<=getIndiaDateIso()&&attendanceAthletes.length>0?<Button title="COMPLETE SESSION & SYNC TRAINING HISTORY" onPress={()=>void completeAcademyAttendance()} busy={attendanceBusy}/>:null}
     <Button title="CLOSE SESSION VIEW" secondary onPress={()=>setAttendanceSession(null)}/>
    </Card>:null}
    {attendanceRows.length?<Card><Text style={{color:c.text,fontSize:12,fontWeight:'900'}}>Recent attendance history</Text>{attendanceRows.slice().sort((a:any,b:any)=>String(b.marked_at||'').localeCompare(String(a.marked_at||''))).slice(0,35).map((row:any)=>{
