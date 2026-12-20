@@ -9,6 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import { openAdsPrivacyOptions, presentRewardedAd } from '@/lib/rewarded-ads';
 
 const c = Colors.dark;
+const rewardsCentreVisible = __DEV__ || process.env.EXPO_PUBLIC_ATHLETEN_ADS_TEST_MODE === 'true';
 type RewardEvent = {
   id: string;
   rewardKey: string;
@@ -191,7 +192,16 @@ export default function RewardsScreen() {
     }
   }, []);
 
-  useEffect(() => { if (!adsTestMode) void load(); }, [adsTestMode, load]);
+  useEffect(() => {
+    if (!rewardsCentreVisible) {
+      router.replace('/explore');
+      return;
+    }
+    if (!adsTestMode) void load();
+  }, [adsTestMode, load, router]);
+
+  // Rewards Centre is available only in development and explicit ad-test builds.
+  if (!rewardsCentreVisible) return null;
 
   const dateLabel = (value: string | null) => value
     ? formatDateDmy(value)
