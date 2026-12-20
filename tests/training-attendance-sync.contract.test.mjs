@@ -131,18 +131,18 @@ test('temporary timing changes affect one session and notify all affected users'
 
 
 test('attendance writes serialize with session completion and empty rosters cannot be finalized', () => {
-  assert.match(edgeCaseMigration, /ORDER BY s\\.id FOR UPDATE/);
+  assert.match(edgeCaseMigration, /ORDER BY s\.id FOR UPDATE/);
   assert.match(edgeCaseMigration, /Attendance is locked for this session/);
   assert.match(edgeCaseMigration, /v_active_count = 0/);
   assert.match(edgeCaseMigration, /A training session needs at least one active athlete/);
   assert.match(edgeCaseMigration, /Mark attendance for every active athlete/);
   assert.match(academyScreen, /Add at least one active athlete to this training group/);
-  assert.match(academyScreen, /attendanceAthletes\\.length>0/);
+  assert.match(academyScreen, /attendanceAthletes\.length>0/);
 });
 
 test('future Academy sessions are view-only until the scheduled date', () => {
   assert.match(academyScreen, /UPCOMING · ATTENDANCE NOT OPEN/);
-  assert.match(academyScreen, /attendanceSession\\.session_date>getIndiaDateIso\\(\\)/);
-  assert.match(academyScreen, /attendanceSession\\.session_date<=getIndiaDateIso\\(\\)/);
+  assert.match(academyScreen, /attendanceSession\.session_date>getIndiaDateIso\\(\\)/);
+  assert.match(academyScreen, /attendanceSession\.session_date<=getIndiaDateIso\\(\\)/);
   assert.match(academyScreen, /attendance opens on the scheduled date/);
 });
