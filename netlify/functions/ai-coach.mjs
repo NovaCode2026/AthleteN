@@ -165,6 +165,18 @@ export default async function handler(request) {
   if (profileError) return json("Unable to verify your account.", 503);
   if (!profile) return json("Complete onboarding before using AI Coach.", 403);
 
+  // Free launch removes subscription checks, not the platform's age/guardian
+  // approval gate. The RPC is user-scoped and retains the database's QA policy.
+  const { data: ageApproved, error: ageApprovalError } = await supabase
+    .rpc("is_age_approved", { p_user_id: userId });
+  if (ageApprovalError) {
+    console.error("AI age-approval check failed:", ageApprovalError);
+    return json("Unable to verify account approval. Please try again.", 503);
+  }
+  if (ageApproved !== true) {
+    return json("Account approval is required before using AI Coach.", 403);
+  }
+
   let athleteContext;
   try { athleteContext = await loadAthleteContext(supabase, userId); }
   catch (error) { console.error("AI athlete context query failed:", error); return json("Your athlete records could not be loaded securely. Please try again.", 503); }
