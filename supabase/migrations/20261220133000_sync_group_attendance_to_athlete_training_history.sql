@@ -1,6 +1,19 @@
--- Synchronize verified Coach/Academy attendance into the athlete's canonical
--- training history. One source session creates at most one generated record per
--- athlete; manual training logs remain independent.
+-- Smart Training Sync: only locked/completed sessions become athlete history.
+-- Scheduled duration is snapshotted per session; per-athlete attended_minutes
+-- overrides it without rewriting historical durations when a group changes.
+
+ALTER TABLE public.training_group_sessions
+  ADD COLUMN IF NOT EXISTS duration_minutes integer
+    CHECK (duration_minutes IS NULL OR duration_minutes BETWEEN 1 AND 1440);
+
+UPDATE public.training_group_sessions s
+SET duration_minutes = g.duration_minutes
+FROM public.training_groups g
+WHERE g.id = s.group_id AND s.duration_minutes IS NULL;
+
+ALTER TABLE public.training_group_attendance
+  ADD COLUMN IF NOT EXISTS attended_minutes integer
+    CHECK (attended_minutes IS NULL OR attended_minutes BETWEEN 1 AND 1440);
 
 ALTER TABLE public.training_sessions
   ADD COLUMN IF NOT EXISTS source_training_group_session_id uuid
@@ -12,73 +25,144 @@ ALTER TABLE public.training_sessions
   ADD COLUMN IF NOT EXISTS source_academy_id uuid
     REFERENCES public.academies(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS source_coach_user_id uuid
-    REFERENCES auth.users(id) ON DELETE SET NULL;
+    REFERENCES auth.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS source_actual_minutes integer
+    CHECK (source_actual_minutes IS NULL OR source_actual_minutes BETWEEN 1 AND 1440),
+  ADD COLUMN IF NOT EXISTS source_completed_at timestamptz;
 
 CREATE UNIQUE INDEX IF NOT EXISTS training_sessions_group_session_athlete_uidx
   ON public.training_sessions(source_training_group_session_id, user_id)
   WHERE source_training_group_session_id IS NOT NULL;
 
-CREATE OR REPLACE FUNCTION private.sync_training_group_session_training_records(
-  p_session_id uuid
-)
+-- A private audit ledger records every attendance correction without exposing
+-- audit rows through the public Data API.
+CREATE TABLE IF NOT EXISTS private.training_group_attendance_audit (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  session_id uuid NOT NULL,
+  athlete_user_id uuid NOT NULL,
+  action text NOT NULL CHECK (action IN ('insert','update','delete')),
+  old_status text,
+  new_status text,
+  old_attended_minutes integer,
+  new_attended_minutes integer,
+  actor_user_id uuid,
+  changed_at timestamptz NOT NULL DEFAULT now()
+);
+REVOKE ALL ON private.training_group_attendance_audit FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION private.audit_training_group_attendance_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  INSERT INTO private.training_group_attendance_audit(
+    session_id, athlete_user_id, action, old_status, new_status,
+    old_attended_minutes, new_attended_minutes, actor_user_id
+  ) VALUES (
+    CASE WHEN TG_OP = 'DELETE' THEN OLD.session_id ELSE NEW.session_id END,
+    CASE WHEN TG_OP = 'DELETE' THEN OLD.athlete_user_id ELSE NEW.athlete_user_id END,
+    lower(TG_OP),
+    CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE OLD.status END,
+    CASE WHEN TG_OP = 'DELETE' THEN NULL ELSE NEW.status END,
+    CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE OLD.attended_minutes END,
+    CASE WHEN TG_OP = 'DELETE' THEN NULL ELSE NEW.attended_minutes END,
+    auth.uid()
+  );
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.audit_training_group_attendance_change() FROM PUBLIC, anon, authenticated, service_role;
+
+-- Freeze attendance after the Coach locks it; corrections must be handled
+-- through a controlled administrative workflow rather than silent edits.
+CREATE OR REPLACE FUNCTION private.guard_locked_training_group_attendance()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_session_id uuid := CASE WHEN TG_OP = 'DELETE' THEN OLD.session_id ELSE NEW.session_id END;
+  v_locked boolean;
+  v_status text;
+BEGIN
+  SELECT s.locked, s.status INTO v_locked, v_status
+  FROM public.training_group_sessions s WHERE s.id = v_session_id;
+  IF coalesce(v_locked, false) OR v_status = 'cancelled' OR v_status = 'completed' THEN
+    RAISE EXCEPTION 'Attendance is locked for this session';
+  END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.guard_locked_training_group_attendance() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION private.snapshot_training_group_session_duration()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE v_group_duration integer;
+BEGIN
+  IF TG_OP = 'INSERT' AND NEW.duration_minutes IS NULL THEN
+    SELECT g.duration_minutes INTO v_group_duration
+    FROM public.training_groups g WHERE g.id = NEW.group_id;
+    NEW.duration_minutes := greatest(1, coalesce(v_group_duration, 1));
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.snapshot_training_group_session_duration() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION private.sync_training_group_session_training_records(p_session_id uuid)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $function$
 BEGIN
-  IF p_session_id IS NULL THEN
-    RETURN;
-  END IF;
+  IF p_session_id IS NULL THEN RETURN; END IF;
 
   INSERT INTO public.training_sessions (
-    user_id,
-    title,
-    session_date,
-    minutes,
-    intensity,
-    notes,
-    source_training_group_session_id,
-    source_attendance_status,
-    source_start_time,
-    source_group_name,
-    source_academy_id,
-    source_coach_user_id
+    user_id, title, session_date, minutes, intensity, notes,
+    source_training_group_session_id, source_attendance_status,
+    source_start_time, source_group_name, source_academy_id,
+    source_coach_user_id, source_actual_minutes, source_completed_at
   )
   SELECT
-    attendance.athlete_user_id,
-    session.title,
-    session.session_date,
-    greatest(1, coalesce(group_row.duration_minutes, 1)),
-    'Group attendance: ' || attendance.status,
+    a.athlete_user_id,
+    s.title,
+    s.session_date,
+    greatest(1, coalesce(a.attended_minutes, s.duration_minutes, g.duration_minutes, 1)),
+    'Group attendance: ' || a.status,
     concat(
       'Automatically synced from ',
-      CASE WHEN group_row.academy_id IS NOT NULL THEN 'Academy' ELSE 'Coach' END,
+      CASE WHEN g.academy_id IS NOT NULL THEN 'Academy' ELSE 'Coach' END,
       ' training attendance.',
-      CASE WHEN session.start_time IS NOT NULL
-        THEN ' Scheduled start: ' || to_char(session.start_time, 'HH24:MI') || '.'
-        ELSE '' END
+      CASE WHEN s.start_time IS NOT NULL THEN ' Scheduled start: ' || to_char(s.start_time, 'HH24:MI') || '.' ELSE '' END
     ),
-    session.id,
-    attendance.status,
-    session.start_time,
-    group_row.name,
-    group_row.academy_id,
-    group_row.coach_user_id
-  FROM public.training_group_attendance attendance
-  JOIN public.training_group_sessions session
-    ON session.id = attendance.session_id
-  JOIN public.training_groups group_row
-    ON group_row.id = session.group_id
-  WHERE session.id = p_session_id
-    AND session.status <> 'cancelled'
-    AND attendance.status IN ('present', 'late')
+    s.id, a.status, s.start_time, g.name, g.academy_id, g.coach_user_id,
+    a.attended_minutes, s.updated_at
+  FROM public.training_group_attendance a
+  JOIN public.training_group_sessions s ON s.id = a.session_id
+  JOIN public.training_groups g ON g.id = s.group_id
+  WHERE s.id = p_session_id
+    AND s.status = 'completed'
+    AND s.locked = true
+    AND a.status IN ('present','late')
   ON CONFLICT (source_training_group_session_id, user_id)
     WHERE source_training_group_session_id IS NOT NULL
   DO UPDATE SET
     title = EXCLUDED.title,
     session_date = EXCLUDED.session_date,
-    minutes = EXCLUDED.minutes,
+    minutes = CASE
+      WHEN EXCLUDED.source_actual_minutes IS NOT NULL THEN EXCLUDED.minutes
+      ELSE public.training_sessions.minutes
+    END,
     intensity = EXCLUDED.intensity,
     notes = EXCLUDED.notes,
     source_attendance_status = EXCLUDED.source_attendance_status,
@@ -86,50 +170,67 @@ BEGIN
     source_group_name = EXCLUDED.source_group_name,
     source_academy_id = EXCLUDED.source_academy_id,
     source_coach_user_id = EXCLUDED.source_coach_user_id,
+    source_actual_minutes = coalesce(EXCLUDED.source_actual_minutes, public.training_sessions.source_actual_minutes),
+    source_completed_at = EXCLUDED.source_completed_at,
     updated_at = now();
 
   DELETE FROM public.training_sessions generated
   WHERE generated.source_training_group_session_id = p_session_id
     AND NOT EXISTS (
       SELECT 1
-      FROM public.training_group_attendance attendance
-      JOIN public.training_group_sessions session
-        ON session.id = attendance.session_id
-      WHERE attendance.session_id = p_session_id
-        AND attendance.athlete_user_id = generated.user_id
-        AND attendance.status IN ('present', 'late')
-        AND session.status <> 'cancelled'
+      FROM public.training_group_attendance a
+      JOIN public.training_group_sessions s ON s.id = a.session_id
+      WHERE a.session_id = p_session_id
+        AND a.athlete_user_id = generated.user_id
+        AND a.status IN ('present','late')
+        AND s.status = 'completed'
+        AND s.locked = true
     );
 END;
 $function$;
+REVOKE ALL ON FUNCTION private.sync_training_group_session_training_records(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
-CREATE OR REPLACE FUNCTION public.sync_training_group_attendance_to_training_history()
+CREATE OR REPLACE FUNCTION private.sync_training_attendance_trigger()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $function$
 DECLARE
-  v_session_id uuid;
+  v_old_session uuid;
+  v_new_session uuid;
   v_group_id uuid;
-  v_session record;
+  v_row record;
 BEGIN
   IF TG_TABLE_NAME = 'training_group_attendance' THEN
-    v_session_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.session_id ELSE NEW.session_id END;
-    PERFORM private.sync_training_group_session_training_records(v_session_id);
+    IF TG_OP <> 'INSERT' THEN v_old_session := OLD.session_id; END IF;
+    IF TG_OP <> 'DELETE' THEN v_new_session := NEW.session_id; END IF;
+    IF v_old_session IS NOT NULL THEN PERFORM private.sync_training_group_session_training_records(v_old_session); END IF;
+    IF v_new_session IS NOT NULL AND v_new_session IS DISTINCT FROM v_old_session THEN
+      PERFORM private.sync_training_group_session_training_records(v_new_session);
+    ELSIF v_new_session IS NOT NULL THEN
+      PERFORM private.sync_training_group_session_training_records(v_new_session);
+    END IF;
     IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
     RETURN NEW;
   ELSIF TG_TABLE_NAME = 'training_group_sessions' THEN
-    v_session_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END;
-    PERFORM private.sync_training_group_session_training_records(v_session_id);
-    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+    IF TG_OP = 'DELETE' THEN
+      DELETE FROM public.training_sessions WHERE source_training_group_session_id = OLD.id;
+      RETURN OLD;
+    END IF;
+    PERFORM private.sync_training_group_session_training_records(NEW.id);
     RETURN NEW;
   ELSIF TG_TABLE_NAME = 'training_groups' THEN
     v_group_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END;
-    FOR v_session IN
-      SELECT id FROM public.training_group_sessions WHERE group_id = v_group_id
-    LOOP
-      PERFORM private.sync_training_group_session_training_records(v_session.id);
+    -- Group edits affect only not-yet-completed sessions. Completed session
+    -- duration and generated athlete records remain immutable snapshots.
+    IF TG_OP = 'UPDATE' AND NEW.duration_minutes IS DISTINCT FROM OLD.duration_minutes THEN
+      UPDATE public.training_group_sessions
+      SET duration_minutes = NEW.duration_minutes, updated_at = now()
+      WHERE group_id = NEW.id AND status = 'scheduled' AND locked = false;
+    END IF;
+    FOR v_row IN SELECT id FROM public.training_group_sessions WHERE group_id = v_group_id LOOP
+      PERFORM private.sync_training_group_session_training_records(v_row.id);
     END LOOP;
     IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
     RETURN NEW;
@@ -137,45 +238,51 @@ BEGIN
   RETURN NULL;
 END;
 $function$;
+REVOKE ALL ON FUNCTION private.sync_training_attendance_trigger() FROM PUBLIC, anon, authenticated, service_role;
 
-DROP TRIGGER IF EXISTS training_group_attendance_sync_training_history
-  ON public.training_group_attendance;
+DROP TRIGGER IF EXISTS training_group_attendance_audit ON public.training_group_attendance;
+CREATE TRIGGER training_group_attendance_audit
+AFTER INSERT OR UPDATE OR DELETE ON public.training_group_attendance
+FOR EACH ROW EXECUTE FUNCTION private.audit_training_group_attendance_change();
+
+DROP TRIGGER IF EXISTS training_group_attendance_lock_guard ON public.training_group_attendance;
+CREATE TRIGGER training_group_attendance_lock_guard
+BEFORE INSERT OR UPDATE OR DELETE ON public.training_group_attendance
+FOR EACH ROW EXECUTE FUNCTION private.guard_locked_training_group_attendance();
+
+DROP TRIGGER IF EXISTS training_group_session_duration_snapshot ON public.training_group_sessions;
+CREATE TRIGGER training_group_session_duration_snapshot
+BEFORE INSERT ON public.training_group_sessions
+FOR EACH ROW EXECUTE FUNCTION private.snapshot_training_group_session_duration();
+
+DROP TRIGGER IF EXISTS training_group_attendance_sync_training_history ON public.training_group_attendance;
 CREATE TRIGGER training_group_attendance_sync_training_history
 AFTER INSERT OR UPDATE OR DELETE ON public.training_group_attendance
-FOR EACH ROW
-EXECUTE FUNCTION public.sync_training_group_attendance_to_training_history();
+FOR EACH ROW EXECUTE FUNCTION private.sync_training_attendance_trigger();
 
-DROP TRIGGER IF EXISTS training_group_session_sync_training_history
-  ON public.training_group_sessions;
+DROP TRIGGER IF EXISTS training_group_session_sync_training_history ON public.training_group_sessions;
 CREATE TRIGGER training_group_session_sync_training_history
-AFTER UPDATE ON public.training_group_sessions
-FOR EACH ROW
-EXECUTE FUNCTION public.sync_training_group_attendance_to_training_history();
+AFTER INSERT OR UPDATE OR DELETE ON public.training_group_sessions
+FOR EACH ROW EXECUTE FUNCTION private.sync_training_attendance_trigger();
 
-DROP TRIGGER IF EXISTS training_group_sync_training_history
-  ON public.training_groups;
+DROP TRIGGER IF EXISTS training_group_sync_training_history ON public.training_groups;
 CREATE TRIGGER training_group_sync_training_history
-AFTER UPDATE ON public.training_groups
-FOR EACH ROW
-EXECUTE FUNCTION public.sync_training_group_attendance_to_training_history();
+AFTER UPDATE OR DELETE ON public.training_groups
+FOR EACH ROW EXECUTE FUNCTION private.sync_training_attendance_trigger();
 
-REVOKE ALL ON FUNCTION private.sync_training_group_session_training_records(uuid)
-  FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.sync_training_group_attendance_to_training_history()
-  FROM PUBLIC, anon, authenticated;
-
--- Backfill previously marked attendance so the athlete history is consistent
--- immediately after this migration is applied.
+-- Backfill only sessions already explicitly locked and completed. Existing
+-- scheduled sessions are deliberately not treated as completed workouts.
 DO $backfill$
-DECLARE
-  v_session record;
+DECLARE v_session record;
 BEGIN
   FOR v_session IN
-    SELECT DISTINCT session_id
-    FROM public.training_group_attendance
-    WHERE status IN ('present', 'late')
+    SELECT DISTINCT s.id
+    FROM public.training_group_sessions s
+    JOIN public.training_group_attendance a ON a.session_id = s.id
+    WHERE s.status = 'completed' AND s.locked = true
+      AND a.status IN ('present','late')
   LOOP
-    PERFORM private.sync_training_group_session_training_records(v_session.session_id);
+    PERFORM private.sync_training_group_session_training_records(v_session.id);
   END LOOP;
 END;
 $backfill$;
