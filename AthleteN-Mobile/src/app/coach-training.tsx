@@ -82,7 +82,7 @@ export default function CoachTraining(){
   if(selectedSession.session_date>todayIST())return Alert.alert('Session is in the future','Attendance can be finalized after the scheduled training date.');
   setBusy(true);
   const {error}=await supabase.from('training_group_sessions')
-   .update({locked:true,status:'completed',updated_at:new Date().toISOString()})
+   .update({locked:true,status:'completed',completed_at:new Date().toISOString(),updated_at:new Date().toISOString()})
    .eq('id',selectedSession.id).eq('locked',false);
   setBusy(false);
   if(error)Alert.alert('Could not complete session',error.message);
