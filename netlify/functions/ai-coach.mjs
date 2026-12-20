@@ -124,8 +124,8 @@ export default async function handler(request) {
   }
 
   // Block coding/productivity requests at the server boundary. Do this before
-  // authentication, quota reservation, or the OpenAI call so blocked requests
-  // cannot consume AI quota or reach the model.
+  // authentication or the Groq call so blocked requests
+  // cannot reach the model.
   if (isCodingRequest(`${topic}\n${prompt}`)) {
     return json("AthleteN AI focuses on athlete development, training, competition, wellbeing, and sports support. Coding and software-development requests are not available here.", 403);
   }
@@ -157,7 +157,7 @@ export default async function handler(request) {
   const userId = userData.user.id;
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("user_id, plan_id, role, academy_id")
+    .select("user_id")
     .eq("user_id", userId)
     .maybeSingle();
   if (profileError) return json("Unable to verify your AI entitlement.", 503);
@@ -200,10 +200,6 @@ export default async function handler(request) {
   if (!answer) {
     return json("AI Coach returned an unreadable response. Please try again.", 502);
   }
-  const usage = payload?.usage || {};
-  const inputTokens = Number.isFinite(Number(usage.prompt_tokens)) ? Math.max(0, Number(usage.prompt_tokens)) : 0;
-  const outputTokens = Number.isFinite(Number(usage.completion_tokens)) ? Math.max(0, Number(usage.completion_tokens)) : 0;
-  const totalTokens = inputTokens + outputTokens;
   // No subscription or per-user monthly quota during the free-launch phase.
   // Authentication, allowlisted topics, bounded context/history, and Groq's
   // own service limits remain in force. Do not report an invented usage meter.
