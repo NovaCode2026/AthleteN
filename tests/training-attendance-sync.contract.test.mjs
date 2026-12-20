@@ -108,6 +108,7 @@ test('Academy administrators can mark and finalize attendance without a Coach', 
 test('temporary timing changes affect one session and notify all affected users', () => {
   assert.match(migration, /academy_update_training_group_session_timing/);
   assert.match(migration, /academy_restore_training_group_session_timing/);
+  assert.match(migration, /original session timing is already in the past/);
   assert.match(migration, /timing_original_session_date/);
   assert.match(migration, /timing_original_start_time/);
   assert.match(migration, /Only unlocked scheduled sessions can receive a temporary timing change/);
