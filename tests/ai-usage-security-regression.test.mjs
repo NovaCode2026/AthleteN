@@ -27,7 +27,7 @@ test("authenticated clients cannot insert or modify AI usage ledger rows", () =>
 test("AI Coach uses authenticated Groq access without subscription or monthly per-user quotas", () => {
   assert.match(endpoint, /env\("GROQ_API_KEY"\)/);
   assert.match(endpoint, /api\.groq\.com\/openai\/v1\/chat\/completions/);
-  assert.match(endpoint, /supabase\.auth\.getUser\(accessToken\)/);
+  assert.match(endpoint, /supabase\.auth\.getUser\(accessToken\)/);\n  assert.match(endpoint, /rpc\("is_age_approved", \{ p_user_id: userId \}\)/);\n  assert.match(endpoint, /Account approval is required before using AI Coach/);
   assert.match(endpoint, /body\.providerConsent !== true/);
   assert.match(endpoint, /No subscription or per-user monthly quota during the free-launch phase/);
   assert.doesNotMatch(endpoint, /reserve_ai_usage|reserve_reward_ai_usage|activeSubscription|monthlyLimit/);
