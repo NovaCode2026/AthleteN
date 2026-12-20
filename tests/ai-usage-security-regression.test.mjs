@@ -33,3 +33,14 @@ test("cancelling an unused AI reservation refunds one monthly request", () => {
   assert.match(migration, /ai_requests_used = greatest\(ai_requests_used - 1, 0\)/i);
   assert.match(migration, /usage_month = date_trunc\('month', v_created_at AT TIME ZONE 'UTC'\)::date/i);
 });
+
+
+test("all AI clients send explicit Groq consent only after a user confirmation", () => {
+  assert.match(mobileCoach, /providerConsent:true/);
+  assert.match(mobileReports, /providerConsent:true/);
+  assert.match(academy, /providerConsent:true/);
+  assert.match(webCoach, /providerConsent: true/);
+  assert.match(webReports, /providerConsent: true/);
+  assert.match(mobileCoach, /Review and accept how AI Coach uses your records/);
+  assert.match(webCoach, /Review and accept how AI Coach uses your records/);
+});
