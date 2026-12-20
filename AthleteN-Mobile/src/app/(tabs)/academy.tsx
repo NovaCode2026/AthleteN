@@ -333,7 +333,8 @@ export default function Academy(){
   setAiBusy(true);setAiAnswer('');setAiOpen(true);
   const context='Academy: '+(academy?.name||'AthleteN Academy')+'; active athletes: '+athletes+'; active coaches: '+coaches+'; active training groups: '+activeGroups+'; recent and upcoming competitions: '+events.length+'; training logs in the last 90 days: '+trainingLogs.length+'; recorded training hours: '+Math.round(totalTrainingMinutes/60*10)/10+'; academy attendance rate: '+academyAttendanceRate+'%; recorded medals: '+medalRows.length+'; certificates: '+certificateRows.length+'; linked coach-athlete relationships: '+coachLinks.length+'.';
   try{
-   const apiBase=(process.env.EXPO_PUBLIC_ATHLETEN_API_URL||'https://athleten.netlify.app').replace(/\\/$/,'');\n   const response=await fetch(apiBase+'/.netlify/functions/ai-coach',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({topic:'Performance Reports',prompt:context+'\nAcademy admin question: '+q,providerConsent:true})});
+   const apiBase=(process.env.EXPO_PUBLIC_ATHLETEN_API_URL||'https://athleten.netlify.app').replace(/\/$/,'');
+   const response=await fetch(apiBase+'/.netlify/functions/ai-coach',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({topic:'Performance Reports',prompt:context+'\nAcademy admin question: '+q,providerConsent:true})});
    const data=await response.json().catch(()=>({}));
    setAiAnswer(response.ok?String(data.answer||'No response returned.'):String(data.error||'AI Coach is unavailable right now.'));
   }catch(e){ setAiAnswer('AI Coach connection failed. Please try again.'); }
