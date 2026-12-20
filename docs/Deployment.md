@@ -63,7 +63,7 @@ Optional Instagram integration variables already configured on the site include 
 
 AI Coach and AI reports are free for Athlete, Coach and Academy accounts during the user-growth phase. There is no subscription requirement or per-user monthly AI quota. Groq provider rate limits and service availability apply. AthleteN enforces authenticated access, allowlisted topics, bounded prompt/history/context, a timeout and bounded output tokens.
 
-The mobile AI Coach obtains explicit consent before sending permitted record categories to Groq. Weight and injury records are excluded from its context. The current implementation and acceptance details are documented in the [Free Launch Model](./FREE_LAUNCH_MODEL.md).
+Web and mobile AI Coach and report screens obtain explicit consent before sending prompts and permitted account-record context to Groq. Dedicated weight and injury tables are excluded; free-text training or match notes may contain personal details, so users are warned not to include information they do not want sent. The current implementation and acceptance details are documented in the [Free Launch Model](./FREE_LAUNCH_MODEL.md).
 
 ### Verification and AI report entitlements
 
