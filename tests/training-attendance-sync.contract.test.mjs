@@ -26,7 +26,6 @@ test('one completed group session creates at most one canonical athlete training
 
 test('scheduled and cancelled sessions never count as completed training', () => {
   assert.match(migration, /s\.status = 'completed'[\s\S]*?s\.locked = true/);
-  assert.match(migration, /s\.status = 'completed'[\s\S]*?s\.locked = true/);
   assert.match(migration, /DELETE FROM public\.training_sessions generated/);
   assert.match(coachTrainingScreen, /status:'completed'/);
   assert.match(coachTrainingScreen, /Session is in the future/);
@@ -36,7 +35,8 @@ test('session and actual attendance durations are snapshotted', () => {
   assert.match(migration, /ADD COLUMN IF NOT EXISTS duration_minutes integer/);
   assert.match(migration, /ADD COLUMN IF NOT EXISTS attended_minutes integer/);
   assert.match(migration, /source_actual_minutes/);
-  assert.match(migration, /public\.training_sessions\.minutes/);
+  assert.match(migration, /completed_at timestamptz/);
+  assert.match(migration, /coalesce\(s\.completed_at, s\.updated_at\)/);
   assert.match(migration, /status = 'scheduled' AND locked = false/);
   assert.match(migration, /p_duration_minutes/);
   assert.match(coachTrainingScreen, /ACTUAL MINUTES ATTENDED/);
@@ -47,6 +47,7 @@ test('attendance moves update both the previous and new source sessions', () => 
   assert.match(migration, /v_new_session := NEW\.session_id/);
   assert.match(migration, /sync_training_group_session_training_records\(v_old_session\)/);
   assert.match(migration, /sync_training_group_session_training_records\(v_new_session\)/);
+  assert.match(migration, /IF TG_OP <> 'INSERT'[\s\S]*?OLD\.session_id[\s\S]*?IF TG_OP <> 'DELETE'[\s\S]*?NEW\.session_id/);
 });
 
 test('attendance changes are audited and locked records cannot be silently edited', () => {
@@ -54,7 +55,6 @@ test('attendance changes are audited and locked records cannot be silently edite
   assert.match(migration, /audit_training_group_attendance_change/);
   assert.match(migration, /guard_locked_training_group_attendance/);
   assert.match(migration, /Attendance is locked for this session/);
-  assert.match(migration, /IF TG_OP <> 'INSERT'[\\s\\S]*?OLD\\.session_id[\\s\\S]*?IF TG_OP <> 'DELETE'[\\s\\S]*?NEW\\.session_id/);
 });
 
 test('athletes can request a review without editing coach-owned attendance', () => {
