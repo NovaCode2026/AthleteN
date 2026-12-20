@@ -12,3 +12,11 @@ test('mobile auth ignores stale profile responses after account changes or sign-
   assert.match(source, /profileRequestVersion\.current \+= 1/);
   assert.match(source, /await supabase\.auth\.signOut\(\);\s*if \(error\) throw error;/);
 });
+
+test('mobile auth defers profile reads until the Supabase auth callback has returned', () => {
+  const source = fs.readFileSync(new URL('../src/context/AuthContext.tsx', import.meta.url), 'utf8');
+  assert.match(source, /profileLoadTimer\s*=\s*setTimeout\(\(\)\s*=>/);
+  assert.match(source, /authEventVersion\.current !== scheduledAuthEventVersion/);
+  assert.match(source, /if \(profileLoadTimer\) clearTimeout\(profileLoadTimer\)/);
+  assert.doesNotMatch(source, /if \(next\) void loadProfile\(next\.user\.id\)/);
+});
