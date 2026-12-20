@@ -24,8 +24,14 @@ export type FeatureKey =
   | 'ai_match_reports'
   | 'ai_monthly_reports';
 
-// Free-launch policy: no per-user AI allowance or paid feature gates.
-// These legacy plan identifiers remain accepted for existing database records only.
+/**
+ * Free-launch entitlement policy.
+ * Subscription/plan IDs are retained only for backwards compatibility with
+ * existing profile rows. Product access is determined by verified role, not
+ * by a paid plan or a per-user AI allowance.
+ */
+export const FREE_LAUNCH_MODE = true;
+
 export const AI_LIMITS: Record<PlanId, number> = {
   free: Number.MAX_SAFE_INTEGER,
   student: Number.MAX_SAFE_INTEGER,
@@ -36,15 +42,15 @@ export const AI_LIMITS: Record<PlanId, number> = {
 };
 
 export const PLAN_NAMES: Record<PlanId, string> = {
-  free: 'Free',
-  student: 'Free (legacy account)',
-  pro: 'Free (legacy account)',
-  elite: 'Free (legacy account)',
+  free: 'Free launch',
+  student: 'Legacy account',
+  pro: 'Legacy account',
+  elite: 'Legacy account',
   coach: 'Coach workspace',
   academy: 'Academy workspace',
 };
 
-// Pricing is intentionally not exposed during the free-launch phase.
+// Legacy compatibility only. No plan prices are displayed or charged.
 export const PLAN_PRICING: Record<PlanId, {
   monthly: number;
   yearly: number;
@@ -72,19 +78,20 @@ export function hasFeature(
   role?: string | null,
 ): boolean {
   const accountRole = role || 'athlete';
+  const isCoach = accountRole === 'coach';
+  const isAcademy = accountRole === 'academy_admin' || accountRole === 'academy';
 
-  // Account type is still permissioned by the verified role, never by a paid plan.
-  if (feature === 'coach_dashboard') return accountRole === 'coach';
+  // All subscription-tier features are included during free launch.
+  // Privileged workspaces remain restricted to verified product roles.
+  if (feature === 'coach_dashboard') return isCoach;
   if (feature === 'coach_athlete_management' || feature === 'coach_training_monitoring' || feature === 'coach_ai_reports') {
-    return accountRole === 'coach' || accountRole === 'academy_admin' || accountRole === 'academy';
+    return isCoach || isAcademy;
   }
   if (feature === 'academy_management' || feature === 'academy_analytics') {
-    return accountRole === 'academy_admin' || accountRole === 'academy';
+    return isAcademy;
   }
   if (feature === 'attendance' || feature === 'weight_verification') {
-    return accountRole === 'coach' || accountRole === 'academy_admin' || accountRole === 'academy';
+    return isCoach || isAcademy;
   }
-
-  // All remaining athlete and AI features are included for every signed-in role.
   return true;
 }
