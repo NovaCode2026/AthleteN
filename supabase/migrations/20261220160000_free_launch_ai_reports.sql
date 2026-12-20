@@ -19,7 +19,7 @@ CREATE POLICY "AI reports can be created by their owner during free launch"
     (SELECT auth.uid()) = user_id
     AND subject_role IN ('athlete', 'coach', 'academy_admin')
     AND subject_role = (
-      SELECT p.role
+      SELECT CASE WHEN p.role = 'academy' THEN 'academy_admin' ELSE p.role END
       FROM public.profiles p
       WHERE p.user_id = (SELECT auth.uid())
       LIMIT 1
