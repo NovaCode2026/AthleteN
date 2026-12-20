@@ -8,6 +8,9 @@ const webCheckout = readFileSync(new URL("../netlify/functions/create-checkout.m
 const webTrialCheckout = readFileSync(new URL("../netlify/functions/create-trial-checkout.mjs", import.meta.url), "utf8");
 const mobilePlans = readFileSync(new URL("../AthleteN-Mobile/src/app/plans.tsx", import.meta.url), "utf8");
 const roleMigration = readFileSync(new URL("../supabase/migrations/20261220170000_free_launch_coach_academy_access.sql", import.meta.url), "utf8");
+const reportMigration = readFileSync(new URL("../supabase/migrations/20261220160000_free_launch_ai_reports.sql", import.meta.url), "utf8");
+const mobileReports = readFileSync(new URL("../AthleteN-Mobile/src/app/(tabs)/reports.tsx", import.meta.url), "utf8");
+const webReports = readFileSync(new URL("../src/components/reports/IntelligenceReportsPage.tsx", import.meta.url), "utf8");
 
 test("web and mobile access screens present free launch and only Coach or Academy account requests", () => {
   assert.match(webApp, /Everything is free\./);
@@ -21,6 +24,12 @@ test("web and mobile access screens present free launch and only Coach or Academ
   assert.match(roleMigration, /create_academy_workspace/);
   assert.match(roleMigration, /REVOKE ALL ON FUNCTION public\\.switch_my_product_role\\(text\\)[\\s\\S]*?FROM PUBLIC, anon, authenticated/i);
   assert.doesNotMatch(roleMigration, /public\.subscriptions/);
+  assert.match(reportMigration, /AI reports are readable by their owner during free launch/);
+  assert.match(reportMigration, /subject_role IN/);
+  assert.match(mobileReports, /providerConsent:true/);
+  assert.match(webReports, /providerConsent: true/);
+  assert.doesNotMatch(mobileReports, /hasReportPlan|paid plan|plan_id/);
+  assert.doesNotMatch(webReports, /paidPlanForRole|paid plan/);
 });
 
 test("web subscription and trial API endpoints fail closed during Free launch", () => {
