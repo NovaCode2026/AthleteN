@@ -52,6 +52,7 @@ The connected Netlify project has a GROQ_API_KEY variable configured in its envi
 | GROQ_API_KEY | Groq AI Coach and AI report requests | Secret — server only |
 | ATHLETEN_AI_PROVIDER | Optional provider selector; defaults to groq | Server only |
 | GROQ_MODEL | Optional Groq model override; defaults to openai/gpt-oss-20b | Server only |
+| EXPO_PUBLIC_ATHLETEN_API_URL | Optional Expo build-time API base URL; defaults to `https://athleten.netlify.app` | Public mobile app config — URL only |
 | ATHLETEN_SITE_URL | Canonical site URL used in payment provider return URLs | Server only |
 | PAYMENT_PROVIDER | Dormant provider selection for future billing: razorpay, stripe or cashfree | Server only |
 
@@ -61,7 +62,7 @@ Optional Instagram integration variables already configured on the site include 
 
 ## Free-launch AI behavior
 
-AI Coach and AI reports are free for Athlete, Coach and Academy accounts during the user-growth phase. There is no subscription requirement or per-user monthly AI quota. Groq provider rate limits and service availability apply. AthleteN enforces authenticated access, allowlisted topics, bounded prompt/history/context, a timeout and bounded output tokens.
+AI Coach and AI reports are free for eligible Athlete, Coach and Academy accounts during the user-growth phase. There is no subscription requirement or per-user monthly AI quota. Groq provider rate limits and service availability apply. AthleteN enforces authenticated access, age/guardian approval, allowlisted topics, explicit provider consent, bounded prompt/history/context, a timeout and bounded output tokens. The mobile app calls the same Netlify Function at `https://athleten.netlify.app/.netlify/functions/ai-coach`; set `EXPO_PUBLIC_ATHLETEN_API_URL` only when building against a different API host. `GROQ_API_KEY` stays in Netlify server environment and is never bundled into the app.
 
 Web and mobile AI Coach and report screens obtain explicit consent before sending prompts and permitted account-record context to Groq. Dedicated weight and injury tables are excluded; free-text training or match notes may contain personal details, so users are warned not to include information they do not want sent. The current implementation and acceptance details are documented in the [Free Launch Model](./FREE_LAUNCH_MODEL.md).
 
@@ -83,7 +84,8 @@ The historical paid-report policy in 20261103170000 is superseded for the free-l
 
 This candidate migration:
 - Allows authenticated owners to read their own AI reports without a subscription.
-- Allows report inserts only for the signed-in owner and matching account role (Athlete, Coach or Academy Admin).
+- Allows report inserts only for the signed-in owner and matching approved account role (Athlete, Coach or Academy Admin).
+- Preserves age/guardian approval, approved Coach role, active owned Academy workspace, completed setup and verified Academy contact email.
 - Preserves owner-only report history and role matching.
 - Does not remove the Coach-athlete relationship scope or Academy workspace setup requirements used to assemble report data.
 
