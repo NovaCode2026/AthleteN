@@ -19,13 +19,12 @@ test("authenticated clients cannot insert or modify AI usage ledger rows", () =>
   assert.match(migration, /DROP POLICY IF EXISTS ai_usage_update_reservation ON public\.ai_usage_events/i);
 });
 
-test("AI Coach reserves, cancels and meters usage through the server client", () => {
-  assert.match(endpoint, /budgetAdmin\.rpc\("reserve_ai_usage"/);
-  assert.match(endpoint, /cancelSelectedReservation\(budgetAdmin, reservationId, userId, reservationKind\)/);
-  assert.match(endpoint, /cancelRewardReservation/);
-  assert.match(endpoint, /budgetAdmin\.from\("ai_usage_events"\)\.update/);
-  assert.doesNotMatch(endpoint, /supabase\.rpc\("reserve_ai_usage"/);
-  assert.doesNotMatch(endpoint, /supabase\.from\("ai_usage_events"\)\.update/);
+test("AI Coach uses authenticated Groq access without subscription or monthly per-user quotas", () => {
+  assert.match(endpoint, /env\("GROQ_API_KEY"\)/);
+  assert.match(endpoint, /api\.groq\.com\/openai\/v1\/chat\/completions/);
+  assert.match(endpoint, /supabase\.auth\.getUser\(accessToken\)/);
+  assert.match(endpoint, /No subscription or per-user monthly quota during the free-launch phase/);
+  assert.doesNotMatch(endpoint, /reserve_ai_usage|reserve_reward_ai_usage|activeSubscription|monthlyLimit/);
 });
 
 test("cancelling an unused AI reservation refunds one monthly request", () => {
