@@ -23,7 +23,7 @@ test("web and mobile access screens present free launch and only Coach or Academ
   assert.match(roleMigration, /p\.role = 'coach'/);
   assert.match(roleMigration, /create_academy_workspace/);
   assert.match(roleMigration, /REVOKE ALL ON FUNCTION public\\.switch_my_product_role\\(text\\)[\\s\\S]*?FROM PUBLIC, anon, authenticated/i);
-  assert.doesNotMatch(roleMigration, /public\.subscriptions/);
+  assert.doesNotMatch(roleMigration, /public\.subscriptions|Active Coach plan/);
   assert.match(reportMigration, /AI reports are readable by their owner during free launch/);
   assert.match(reportMigration, /subject_role IN/);
   assert.match(mobileReports, /providerConsent:true/);
