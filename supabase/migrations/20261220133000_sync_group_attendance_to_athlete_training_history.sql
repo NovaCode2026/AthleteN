@@ -19,8 +19,8 @@ ALTER TABLE public.training_group_attendance
     CHECK (attended_minutes IS NULL OR attended_minutes BETWEEN 1 AND 1440);
 
 ALTER TABLE public.training_sessions
-  ADD COLUMN IF NOT EXISTS source_training_group_session_id uuid
-    REFERENCES public.training_group_sessions(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS source_training_group_session_id uuid,
+  ADD COLUMN IF NOT EXISTS source_session_deleted_at timestamptz,
   ADD COLUMN IF NOT EXISTS source_attendance_status text
     CHECK (source_attendance_status IS NULL OR source_attendance_status IN ('present','late')),
   ADD COLUMN IF NOT EXISTS source_start_time time,
@@ -192,6 +192,7 @@ BEGIN
 
   DELETE FROM public.training_sessions generated
   WHERE generated.source_training_group_session_id = p_session_id
+    AND EXISTS (SELECT 1 FROM public.training_group_sessions live_session WHERE live_session.id = p_session_id)
     AND NOT EXISTS (
       SELECT 1
       FROM public.training_group_attendance a
@@ -231,7 +232,13 @@ BEGIN
     RETURN NEW;
   ELSIF TG_TABLE_NAME = 'training_group_sessions' THEN
     IF TG_OP = 'DELETE' THEN
-      DELETE FROM public.training_sessions WHERE source_training_group_session_id = OLD.id;
+      -- A Coach may remove a source schedule row later, but completed athlete
+      -- history is a record of work already done and must survive that deletion.
+      UPDATE public.training_sessions
+      SET source_session_deleted_at = now(),
+          notes = concat(coalesce(notes, ''), ' Source group session was later deleted; this historical training entry is retained.'),
+          updated_at = now()
+      WHERE source_training_group_session_id = OLD.id;
       RETURN OLD;
     END IF;
     PERFORM private.sync_training_group_session_training_records(NEW.id);
