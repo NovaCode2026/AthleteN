@@ -873,17 +873,18 @@ BEGIN
     FROM public.training_group_members m
     WHERE m.group_id = NEW.group_id AND m.status = 'active'
     UNION
-    SELECT v_coach WHERE v_coach IS NOT NULL
+    SELECT v_coach WHERE v_coach IS NOT NULL AND TG_OP = 'UPDATE'
     UNION
-    SELECT v_creator WHERE v_creator IS NOT NULL
+    SELECT v_creator WHERE v_creator IS NOT NULL AND TG_OP = 'UPDATE'
     UNION
-    SELECT v_academy_owner WHERE v_academy_owner IS NOT NULL
+    SELECT v_academy_owner WHERE v_academy_owner IS NOT NULL AND TG_OP = 'UPDATE'
     UNION
     SELECT am.user_id
     FROM public.academy_memberships am
     WHERE am.academy_id = v_academy
       AND am.role = 'academy_admin'
       AND am.status = 'active'
+      AND TG_OP = 'UPDATE'
   ) recipients
   WHERE recipients.user_id IS NOT NULL
     AND recipients.user_id IS DISTINCT FROM auth.uid();
