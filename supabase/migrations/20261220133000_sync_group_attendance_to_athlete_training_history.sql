@@ -943,6 +943,11 @@ BEGIN
   IF v_session.timing_original_session_date IS NULL THEN
     RAISE EXCEPTION 'This session has no saved original timing';
   END IF;
+  IF v_session.timing_original_session_date < (now() AT TIME ZONE 'Asia/Kolkata')::date
+     OR (v_session.timing_original_session_date = (now() AT TIME ZONE 'Asia/Kolkata')::date
+         AND v_session.timing_original_start_time <= (now() AT TIME ZONE 'Asia/Kolkata')::time) THEN
+    RAISE EXCEPTION 'The original session timing is already in the past and cannot be restored';
+  END IF;
 
   UPDATE public.training_group_sessions
   SET session_date = timing_original_session_date,
