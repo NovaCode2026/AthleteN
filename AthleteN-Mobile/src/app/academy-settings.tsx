@@ -29,7 +29,7 @@ export default function AcademySettings(){
   <Text style={{color:c.muted,fontSize:9,fontWeight:'900',letterSpacing:1.4,marginTop:5}}>WORKSPACE</Text>
   <Row icon="settings" title="Customize bottom bar" subtitle="Choose and reorder the Academy sections shown in your bottom navigation." onPress={()=>router.push({pathname:'/navigation-settings',params:{mode:'academy'}})}/>
   <Row icon="people" title="Manage people" subtitle="Manage academy athletes and coaches." onPress={()=>router.replace('/academy')}/>
-  <Row icon="chart" title="Academy plan & billing" subtitle="View your current plan, AI allowance and available plan changes." onPress={()=>router.push('/plans')}/>
+  <Row icon="chart" title="Account type & access" subtitle="View your free Academy workspace and account access." onPress={()=>router.push('/plans')}/>
   <Text style={{color:c.muted,fontSize:9,fontWeight:'900',letterSpacing:1.4,marginTop:7}}>ACCOUNT</Text>
   <Row icon="bell" title="Notifications" subtitle="Open your AthleteN notifications." onPress={()=>router.push('/notifications')}/>
   <Row icon="lock" title="Security & account" subtitle="Manage your account through the standard AthleteN account controls." onPress={()=>router.push('/change-password' as any)}/>
