@@ -1,10 +1,9 @@
-import { useCallback,useEffect,useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator,Pressable,ScrollView,Text,TextInput,View,StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { Colors } from '@/constants/theme';
-import { AI_LIMITS,PlanId } from '@/lib/entitlements';
 
 const c=Colors.dark;
 const TOPICS=['Training Coach','Tournament Preparation','Match Analysis','Goal Suggestions','Performance Reports','Motivational Feedback','Recovery Advice'] as const;
@@ -12,38 +11,18 @@ const QUICK_QUESTIONS=['What should I focus on in my next practice?','Help me pr
 
 export default function AICoachScreen(){
  const {session,profile}=useAuth();const router=useRouter();
- const [busy,setBusy]=useState(false);const [loadingUsage,setLoadingUsage]=useState(true);
+ const [busy,setBusy]=useState(false);
  const [topic,setTopic]=useState<(typeof TOPICS)[number]>('Training Coach');
  const [prompt,setPrompt]=useState('');const [turns,setTurns]=useState<{role:'user'|'assistant';content:string}[]>([]);
  const [providerConsent,setProviderConsent]=useState(false);
- const [error,setError]=useState('');const [usage,setUsage]=useState({used:0,limit:AI_LIMITS[(profile?.plan_id||'free') as PlanId]||0});
- const planId=String(profile?.plan_id||'free') as PlanId;
- const planLimit=AI_LIMITS[planId]??0;
- const remaining=Math.max(0,usage.limit-usage.used);
+ const [error,setError]=useState('');
 
- const loadUsage=useCallback(async()=>{
-  if(!session){setUsage({used:0,limit:planLimit});setLoadingUsage(false);return}
-  setLoadingUsage(true);setError('');
-  try{
-   const {data,error:usageError}=await supabase.from('subscription_usage').select('ai_requests_used,ai_requests_limit').eq('user_id',session.user.id).order('usage_month',{ascending:false}).limit(1).maybeSingle();
-   if(usageError)throw usageError;
-   const savedLimit=Number(data?.ai_requests_limit);
-   setUsage({used:Math.max(0,Number(data?.ai_requests_used)||0),limit:planLimit>0&&Number.isFinite(savedLimit)&&savedLimit>0?Math.min(planLimit,savedLimit):planLimit});
-  }catch(e){
-   console.warn('[AthleteN] AI Coach usage could not be loaded',e);
-   setUsage({used:0,limit:planLimit});
-   setError('Your AI usage could not be checked. Refresh before sending a request.');
-  }finally{setLoadingUsage(false)}
- },[session,planLimit]);
- useEffect(()=>{void loadUsage()},[loadUsage]);
 
  async function ask(value?:string){
   const question=(value??prompt).trim();
   if(!question){setError('Enter a question first.');return}
   if(!session){setError('Sign in to use AI Coach.');return}
   if(!providerConsent){setError('Review and accept how AI Coach uses your records before sending a question.');return}
-  // When the plan allowance is exhausted, the server may still authorize a
-  // separately issued reward credit. The server remains the source of truth.
   setBusy(true);setError('');
   try{
    const baseUrl=(process.env.EXPO_PUBLIC_ATHLETEN_API_URL||'https://athleten.netlify.app').replace(/\/$/,'');
@@ -56,8 +35,6 @@ export default function AICoachScreen(){
    if(!response.ok)throw new Error(payload?.error||'AI Coach is unavailable right now. Please try again later.');
    if(typeof payload?.answer!=='string'||!payload.answer.trim())throw new Error('AI Coach returned an empty response. Please try again.');
    setTurns(previous=>[...previous,{role:'user',content:question},{role:'assistant',content:payload.answer.trim()}]);setPrompt('');
-   await loadUsage();
-   if(payload.usageRecorded===false)setError('Your answer arrived, but usage metering did not confirm. Contact support before sending repeated requests.');
   }catch(e){
    setError(e instanceof Error?e.message:'AI Coach could not complete the request.');
   }finally{setBusy(false)}
@@ -69,12 +46,6 @@ export default function AICoachScreen(){
    <Text style={s.title}>Ask. Review. Improve.</Text>
    <Text style={s.sub}>Ask about your saved training, goals, competitions and results. Replies use records from this account; missing details are not guessed. Chat history stays on this screen and is cleared when you leave.</Text>
   </View>
-  <View style={s.usageCard}>
-   <View style={s.usageTop}><View><Text style={s.usageLabel}>MONTHLY AI REQUESTS</Text><Text style={s.usageValue}>{loadingUsage?'Checking…':usage.used+' / '+usage.limit+' used'}</Text></View><Text style={s.remaining}>{loadingUsage?'—':remaining+' left'}</Text></View>
-   <View style={s.track}><View style={[s.fill,{width: `${usage.limit ? Math.min(100, (usage.used / usage.limit) * 100) : 0}%` as `${number}%`}]}/></View>
-   <Text style={s.hint}>Your current plan: {planId.replace('_',' ').toUpperCase()}. If your plan allowance is used or does not include AI requests, valid bonus credits may still be used.</Text>
-  </View>
-  {remaining<=0?<Pressable onPress={()=>router.push('/rewards')} style={s.rewardShortcut} accessibilityRole="button"><View style={{flex:1,gap:3}}><Text style={s.rewardShortcutTitle}>Need more AI messages?</Text><Text style={s.rewardShortcutText}>Open Rewards Centre to view bonus credits and reward limits.</Text></View><Text style={s.rewardShortcutArrow}>›</Text></Pressable>:null}
   <View style={s.card}>
    <Text style={s.section}>CHOOSE A COACHING TOPIC</Text>
    <View style={s.topicWrap}>{TOPICS.map(x=><Pressable key={x} onPress={()=>setTopic(x)} style={[s.topic,topic===x&&s.topicActive]}><Text style={[s.topicText,topic===x&&s.topicTextActive]}>{x}</Text></Pressable>)}</View>
@@ -86,7 +57,7 @@ export default function AICoachScreen(){
     <View style={[s.consentBox,providerConsent&&s.consentBoxChecked]}><Text style={s.consentCheck}>{providerConsent?'✓':''}</Text></View>
     <Text style={s.consentText}>I understand that my question and selected training, competition, match, goal and medal records are sent to Groq, an external AI provider, to create replies. Weight and injury records are excluded.</Text>
    </Pressable>
-   <Pressable onPress={()=>void ask()} disabled={busy||loadingUsage} style={[s.ask,(busy||loadingUsage)&&s.disabled]}>
+   <Pressable onPress={()=>void ask()} disabled={busy} style={[s.ask,busy&&s.disabled]}>
     {busy?<ActivityIndicator color="#fff"/>:<Text style={s.askText}>ASK AI COACH</Text>}
    </Pressable>
    {error?<View style={s.errorBox}><Text style={s.errorText}>{error}</Text></View>:null}
