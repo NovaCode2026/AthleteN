@@ -72,13 +72,12 @@ test("wallet API derives its owner from the authenticated Supabase user", () => 
   assert.doesNotMatch(wallet, /body\.user_id|query\.user_id|searchParams\.get\("user_id"\)/);
 });
 
-test("AI Coach uses subscription quota first, then a separately metered reward credit", () => {
-  assert.match(aiCoach, /budgetAdmin\.rpc\("reserve_ai_usage"/);
-  assert.match(aiCoach, /budgetAdmin\.rpc\("reserve_reward_ai_usage"/);
-  assert.match(aiCoach, /cancelSelectedReservation\(budgetAdmin, reservationId, userId, reservationKind\)/);
-  assert.match(aiCoach, /cancel_reward_ai_usage/);
-  assert.match(aiCoach, /planId !== "free" && !activeSubscription/);
-  assert.match(aiCoach, /api_cost_minor:0/);
+test("AI Coach is free during launch with no subscription or per-user monthly quota", () => {
+  assert.match(aiCoach, /No subscription or per-user monthly quota during the free-launch phase/);
+  assert.match(aiCoach, /GROQ_API_KEY/);
+  assert.match(aiCoach, /getUser\(accessToken\)/);
+  assert.match(aiCoach, /history\.length > 12/);
+  assert.doesNotMatch(aiCoach, /reserve_ai_usage|reserve_reward_ai_usage|activeSubscription|monthlyLimit/);
 });
 
 test("bonus AI reservations are server-only, expire with their source credits, and can be safely refunded", () => {
