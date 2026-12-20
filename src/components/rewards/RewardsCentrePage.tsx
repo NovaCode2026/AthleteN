@@ -111,28 +111,28 @@ export default function RewardsCentrePage() {
   return <div className="rewards-centre">
     <section className="rewards-hero card panel">
       <div><p className="eyebrow">ATHLETEN BENEFITS</p><h2>Rewards Centre</h2>
-        <p>Track verified bonus AI messages and achievement recognition in one place. Rewards never replace your subscription entitlements.</p>
+        <p>AI Coach is free during launch, so bonus message credits are not required. Existing reward history and achievement recognition remain available.</p>
       </div>
-      <div className="rewards-balance"><span>AVAILABLE BONUS MESSAGES</span>
-        <strong>{busy ? "…" : wallet?.balance ?? "—"}</strong><small>Separate from your plan allowance</small>
+      <div className="rewards-balance"><span>LEGACY BONUS CREDITS</span>
+        <strong>{busy ? "…" : wallet?.balance ?? "—"}</strong><small>Not required during free launch</small>
       </div>
       <button className="btn" type="button" onClick={() => void load()} disabled={busy}><RefreshCw size={15}/> Refresh</button>
     </section>
     <section className="rewards-stats">
-      <Stat label="Rewarded ads today" value={wallet ? wallet.dailyAdsUsed + " / " + wallet.dailyAdsLimit : "—"} detail="Maximum verified rewards per UTC day"/>
-      <Stat label="Ad-earned messages" value={wallet ? wallet.monthlyAdCreditsEarned + " / " + wallet.monthlyAdCreditsLimit : "—"} detail="Monthly earning limit"/>
-      <Stat label="Current bonus balance" value={wallet?.balance ?? "—"} detail="Unused credits expire at month end"/>
+      <Stat label="Rewarded ads today" value={wallet ? wallet.dailyAdsUsed + " / " + wallet.dailyAdsLimit : "—"} detail="Historical limit; earning paused"/>
+      <Stat label="Ad-earned messages" value={wallet ? wallet.monthlyAdCreditsEarned + " / " + wallet.monthlyAdCreditsLimit : "—"} detail="Historical limit; earning paused"/>
+      <Stat label="Current bonus balance" value={wallet?.balance ?? "—"} detail="Legacy credit expiry remains in the ledger"/>
     </section>
     <section className="rewards-safety card panel"><ShieldCheck size={21}/><div>
-      <strong>Rewarded ads are not live yet</strong>
-      <p>Consent, age-appropriate ad requests, provider approval and physical-device testing remain release gates. Ads will stay unavailable until these checks pass. Choosing not to watch an ad never restricts existing AthleteN access.</p>
+      <strong>Rewarded ads are paused during free launch</strong>
+      <p>AI Coach is free for every account during launch. Existing reward history is preserved; bonus credits are not needed. Rewarded ads remain unavailable until a separately reviewed future release.</p>
     </div></section>
     <section className="card panel rewards-rules">
-      <div className="rewards-section-heading"><div><p className="eyebrow">OPTIONAL REWARD</p><h3>Bonus AI messages</h3></div><span className="rewards-reward-value">+2</span></div>
-      <p>One successfully completed and server-verified rewarded ad is designed to grant two bonus AI messages.</p>
+      <div className="rewards-section-heading"><div><p className="eyebrow">LEGACY REWARD SETTINGS · PAUSED</p><h3>Bonus AI credits</h3></div><span className="rewards-reward-value">+2</span></div>
+      <p>The previous rewarded-ad design is retained for reference only and is inactive during free launch.</p>
       <div className="rewards-limits">
         <div><strong>3 ads per day</strong><span>Server-enforced daily limit</span></div>
-        <div><strong>30 messages per month</strong><span>Maximum ad-earned credits</span></div>
+        <div><strong>30 messages per month</strong><span>Historical limit; earning paused</span></div>
         <div><strong>Month-end expiry</strong><span>Unused ad credits do not roll over</span></div>
       </div>
       <p className="rewards-muted">No ad will play automatically. Web displays your wallet only; Android rewarded inventory will not be embedded on this page.</p>
@@ -147,7 +147,7 @@ export default function RewardsCentrePage() {
           <div><strong>{badge.badge_label}</strong><small>{definition.description || "AthleteN achievement"} · {formatDateDmy(badge.awarded_at)}</small></div>
           {badge.permanent ? <em>PERMANENT</em> : null}
         </article>;
-      })}</div> : <p className="rewards-muted">Badges earned through your AthleteN journey will appear here. Recognition badges are separate from redeemable AI credits.</p>}
+      })}</div> : <p className="rewards-muted">Badges earned through your AthleteN journey will appear here. Recognition badges remain available; AI credits are not needed during free launch.</p>}
       <a className="btn" href="/badges">View all achievements</a>
     </section>
     <section className="card panel rewards-history">
