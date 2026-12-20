@@ -167,7 +167,13 @@ export default function RewardsScreen() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!__DEV__) {
+      router.replace('/explore');
+      return;
+    }
+    void load();
+  }, [load, router]);
 
   const dateLabel = (value: string | null) => value
     ? formatDateDmy(value)
