@@ -252,18 +252,23 @@ export default function Academy(){
  }
  async function openAcademyAttendance(s:Session){
   setAttendanceBusy(true);
-  const [memberResult,attendanceResult]=await Promise.all([
-   supabase.from('training_group_members').select('athlete_user_id').eq('group_id',s.group_id).eq('status','active'),
-   supabase.from('training_group_attendance').select('athlete_user_id,status').eq('session_id',s.id)
-  ]);
-  setAttendanceBusy(false);
-  if(memberResult.error||attendanceResult.error){alert(memberResult.error?.message||attendanceResult.error?.message||'Could not load session attendance.');return;}
-  const roster=(memberResult.data||[]).map((row:any)=>members.find((m:any)=>m.user_id===row.athlete_user_id)||{user_id:row.athlete_user_id,role:'athlete'});
-  const statusMap:Record<string,string>={};
-  for(const row of attendanceResult.data||[])statusMap[row.athlete_user_id]=row.status;
-  setAttendanceAthletes(roster);
-  setAttendanceStatus(statusMap);
-  setAttendanceSession(s);
+  try{
+   const [memberResult,attendanceResult]=await Promise.all([
+    supabase.from('training_group_members').select('athlete_user_id').eq('group_id',s.group_id).eq('status','active'),
+    supabase.from('training_group_attendance').select('athlete_user_id,status').eq('session_id',s.id)
+   ]);
+   if(memberResult.error||attendanceResult.error)throw memberResult.error||attendanceResult.error;
+   const roster=(memberResult.data||[]).map((row:any)=>members.find((m:any)=>m.user_id===row.athlete_user_id)||{user_id:row.athlete_user_id,role:'athlete'});
+   const statusMap:Record<string,string>={};
+   for(const row of attendanceResult.data||[])statusMap[row.athlete_user_id]=row.status;
+   setAttendanceAthletes(roster);
+   setAttendanceStatus(statusMap);
+   setAttendanceSession(s);
+  }catch(error){
+   alert(error instanceof Error?error.message:'Could not load session attendance. Refresh and try again.');
+  }finally{
+   setAttendanceBusy(false);
+  }
  }
  async function setAcademyAttendanceStatus(athleteId:string,status:'present'|'late'|'absent'|'excused'){
   const selected=attendanceSession;
@@ -579,8 +584,15 @@ export default function Academy(){
    {attendanceSession?<Card style={{gap:9}}>
     <Text style={{color:c.text,fontSize:14,fontWeight:'900'}}>{attendanceSession.title}</Text>
     <Text style={{color:c.muted,fontSize:9}}>{formatDateDmy(attendanceSession.session_date)} · {attendanceSession.start_time?.slice(0,5)||'Time not set'} · {attendanceAthletes.length} active athletes</Text>
-    <Text style={{color:attendanceSession.status==='completed'?c.success:c.accentBright,fontSize:8,fontWeight:'900'}}>{attendanceSession.status==='completed'?'COMPLETED · RECORDS SYNCED':attendanceSession.session_date>getIndiaDateIso()?'UPCOMING · ATTENDANCE NOT OPEN':'ACADEMY ATTENDANCE CONTROL'}</Text>
+    <Text style={{color:attendanceSession.status==='completed'?c.success:attendanceSession.locked?c.warning:c.accentBright,fontSize:8,fontWeight:'900'}}>{attendanceSession.status==='completed'?'COMPLETED · RECORDS SYNCED':attendanceSession.status==='cancelled'?'CANCELLED · READ-ONLY':attendanceSession.locked?'LOCKED · ATTENDANCE READ-ONLY':attendanceSession.session_date>getIndiaDateIso()?'UPCOMING · ATTENDANCE NOT OPEN':'ACADEMY ATTENDANCE CONTROL'}</Text>
     {attendanceSession.session_date>getIndiaDateIso()?<Text style={{color:c.warning,fontSize:9}}>This session is in the future. You can view the roster, but attendance opens on the scheduled date.</Text>:null}
+    {attendanceSession.locked&&attendanceSession.status!=='completed'?<Text style={{color:c.warning,fontSize:9}}>Attendance has been locked for this session. Existing marks are read-only.</Text>:null}
+    <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>
+     {(['present','late','absent','excused','unmarked'] as const).map(value=>{
+      const count=attendanceAthletes.filter((athlete:any)=>(attendanceStatus[athlete.user_id]||'unmarked')===value).length;
+      return <View key={value} style={{paddingHorizontal:8,paddingVertical:6,borderRadius:8,borderWidth:1,borderColor:c.border,backgroundColor:c.surface}}><Text style={{color:c.muted,fontSize:8,fontWeight:'900'}}>{value.toUpperCase()} · {count}</Text></View>;
+     })}
+    </View>
     {attendanceAthletes.length?attendanceAthletes.map((athlete:any)=>{
      const status=attendanceStatus[athlete.user_id]||'unmarked';
      return <View key={athlete.user_id} style={{padding:10,borderRadius:11,borderWidth:1,borderColor:c.border,gap:7}}>
