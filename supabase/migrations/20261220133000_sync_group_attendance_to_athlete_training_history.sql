@@ -192,6 +192,9 @@ BEGIN
 
   DELETE FROM public.training_sessions generated
   WHERE generated.source_training_group_session_id = p_session_id
+    -- Once a workout was completed, preserve that historical record even if
+    -- the source schedule is later cancelled or its attendance is corrected.
+    AND generated.source_completed_at IS NULL
     AND EXISTS (SELECT 1 FROM public.training_group_sessions live_session WHERE live_session.id = p_session_id)
     AND NOT EXISTS (
       SELECT 1
