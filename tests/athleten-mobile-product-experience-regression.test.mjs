@@ -20,27 +20,22 @@ test("Athlete Intelligence is a saved-record analytics destination, separate fro
 
   assert.match(coach, /\.netlify\/functions\/ai-coach/);
   assert.match(coach, /Authorization:'Bearer '\+session\.access_token/);
-  assert.match(coach, /usage\.limit/);
+  assert.match(coach, /free-launch phase/);
+  assert.doesNotMatch(coach, /usage\.limit|Monthly AI limit/);
   assert.doesNotMatch(coach, /function ask\(text:string\)/);
 });
 
-test("mobile plans show all current and legacy prices, usage and product feature details", () => {
+test("mobile account access screen offers free AthleteN access and professional account requests", () => {
   const plans = read("../AthleteN-Mobile/src/app/plans.tsx");
   const entitlements = read("../AthleteN-Mobile/src/lib/entitlements.ts");
-
-  for (const plan of ["free", "student", "pro", "elite", "coach", "academy"]) {
-    assert.ok(plans.includes("PLAN_PRICING." + plan), "Plan price missing from mobile catalogue: " + plan);
-  }
-  for (const plan of ["free", "student", "pro", "elite", "coach", "academy"]) {
-    assert.ok(entitlements.includes(plan + ":"), "AI entitlement missing for plan: " + plan);
-  }
-  assert.match(plans, /legacy:true/);
-  assert.match(plans, /LEGACY · NO NEW SALES/);
-  assert.match(plans, /₹\{p\.monthly\.toLocaleString\('en-IN'\)\}\/month/);
-  assert.match(plans, /₹\{p\.yearly\.toLocaleString\('en-IN'\)\}\/year/);
-  assert.match(plans, /Two included Coach seats/);
-  assert.match(plans, /1,000 shared AI Coach requests per month/);
-  assert.match(plans, /750 AI Coach requests per month/);
+  assert.match(plans, /Everything is free/);
+  assert.match(plans, /\/support\?role=coach/);
+  assert.match(plans, /\/support\?role=academy_admin/);
+  assert.match(plans, /No paid plans, subscriptions or AI monthly allowances/);
+  assert.doesNotMatch(plans, /PLAN_PRICING|create-checkout|monthlyPrice|yearlyPrice/);
+  assert.match(entitlements, /Number\.MAX_SAFE_INTEGER/);
+  assert.match(entitlements, /accountRole === 'coach'/);
+  assert.match(entitlements, /accountRole === 'academy_admin'/);
 });
 
 test("Coach and Academy role onboarding is admin-reviewed and Academy setup enforces role in the mobile UI", () => {
@@ -49,9 +44,10 @@ test("Coach and Academy role onboarding is admin-reviewed and Academy setup enfo
   const roleDraft = read("../supabase/security/role_and_finance_authorization_hardening.sql");
   const policies = read("../supabase/policies.sql");
 
-  assert.match(plans, /REQUEST A COACH \/ ACADEMY ROLE REVIEW/);
-  assert.match(plans, /AthleteN Admin must verify and assign the Coach role/);
-  assert.match(plans, /request an Academy Admin role through Support Center/);
+  assert.match(plans, /\/support\?role=coach/);
+  assert.match(plans, /\/support\?role=academy_admin/);
+  assert.match(plans, /AthleteN Admin reviews each request/);
+  assert.match(plans, /does not immediately grant Coach or Academy permissions/);
   assert.match(academy, /const hasAcademyRole = profile\?\.role === 'academy_admin' \|\| profile\?\.role === 'academy'/);
   assert.match(academy, /An approved Academy Admin role is required/);
   assert.match(roleDraft, /REVIEW DRAFT ONLY — NOT A DEPLOYABLE MIGRATION/);
