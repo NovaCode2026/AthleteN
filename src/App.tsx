@@ -1,4 +1,4 @@
-import { formatDateDmy, formatDateTimeDmy, getIndiaDateIso } from "./utils/format-date.mjs";
+import { formatDateTimeDmy, getIndiaDateIso } from "./utils/format-date.mjs";
 import DateField from "./components/DateField";
 import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -7,7 +7,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { isSupabaseConfigured, supabase, supabaseConfig } from "./lib/supabase";
 import { createSignedFileUrl, deletePrivateFile, deleteRow, insertRow, listRows, updateRow, uploadPrivateFile, upsertRow, type Resource } from "./services/database";
-import { plans, getPlan, paidCheckoutEnabled } from "./config/plans";
+import { getPlan } from "./config/plans";
 import { calculateReadiness } from "./utils/readiness";
 import type { PlanId, ChecklistItem, CloudData, DocumentRecord, FeedbackItem, Goal, Medal as MedalRecord, AiUsageEvent, Profile, RoadmapItem, RoadmapVote, Subscription, SubscriptionUsage, TournamentScan, TrainingSession, Tournament, UsageSummary, VerificationRequest, WeightLog, KyorugiBout, PoomsaePerformance, TaekwondoTrainingLog } from "./types";
 import AthleteCommandCenter from "./components/dashboard/AthleteCommandCenter";
@@ -238,223 +238,46 @@ function useCloudData(userId: string | undefined, setToast: (toast: ToastState) 
 function FeaturePage({ title, actions, children }: { title: string; actions?: React.ReactNode; children: React.ReactNode }) { return <><div className="page-head"><div><p className="eyebrow">AthleteN V2</p><h2>{title}</h2></div>{actions}</div>{children}</>; }
 function documentStatus(expiresAt?: string) { if (!expiresAt) return { label: "Valid", tone: "success" }; const today = new Date(); const expiry = new Date(`${expiresAt}T00:00:00`); const days = Math.ceil((expiry.getTime() - today.getTime()) / 86400000); if (days < 0) return { label: "Expired", tone: "error" }; if (days <= 30) return { label: "Expiring soon", tone: "warning" }; return { label: "Valid", tone: "success" }; }
 function Dashboard({ data, usage, openForm }: { data: CloudData; usage: UsageSummary; openForm: (resource: Resource) => void }) { const role=data.profile.role; const planId=data.profile.plan_id; if(role==="coach"||planId==="coach") return <CoachDashboard profile={data.profile} userId={data.profile.user_id} setToast={()=>undefined}/>; if(role==="academy_admin"||planId==="academy") return <AcademyDashboard profile={data.profile} userId={data.profile.user_id} setToast={()=>undefined}/>; return <AthleteCommandCenter data={data} usage={usage} onCreate={openForm}/>; }
-function PlansPage({ profile, userId, onToast }: { profile: Profile; userId: string; onSaved: () => Promise<void>; onToast: (toast: ToastState) => void }) {
-  const [studentStatus, setStudentStatus] = useState<string>("not_submitted");
-  const [studentLoading, setStudentLoading] = useState(false);
-  const [busyPlan, setBusyPlan] = useState<string | null>(null);
-  const [billingPeriod, setBillingPeriod] = useState<"monthly" | "yearly">("yearly");
-  const SUBSCRIPTION_CANCELLATION_ENABLED = false; // Enable only after production migration verification.
-  const [activeSubscriptions, setActiveSubscriptions] = useState<Array<{
-    id: string; plan_id: string; provider?: string | null; status: string;
-    current_period_end?: string | null; cancel_at_period_end?: boolean;
-  }>>([]);
-  const [cancelBusy, setCancelBusy] = useState<string | null>(null);
+function PlansPage({ profile, onToast }: { profile: Profile; userId: string; onSaved: () => Promise<void>; onToast: (toast: ToastState) => void }) {
   const role = String(profile.role || "athlete");
-  const currentPlan = String(profile.plan_id || "free");
-  useEffect(() => {
-    if (role !== "athlete" || !userId || !supabase) return;
-    let alive = true;
-    const refreshStatus = async () => {
-      setStudentLoading(true);
-      const { data, error } = await supabase.from("student_verifications").select("status,reviewed_at,created_at")
-        .eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-      if (!alive) return;
-      if (error) onToast({ type: "error", message: "Student verification status could not be loaded." });
-      else setStudentStatus(String(data?.status || "not_submitted"));
-      setStudentLoading(false);
-    };
-    void refreshStatus();
-    const channel = supabase.channel("plan-student-verification-" + userId)
-      .on("postgres_changes", { event: "*", schema: "public", table: "student_verifications", filter: "user_id=eq." + userId }, () => { void refreshStatus(); })
-      .subscribe();
-    return () => { alive = false; void supabase.removeChannel(channel); };
-  }, [role, userId]);
-  useEffect(() => {
-    if (!supabase || !userId) return;
-    let alive = true;
-    const loadSubscriptions = async () => {
-      const { data, error } = await supabase.from("subscriptions")
-        .select("id,plan_id,provider,status,current_period_end")
-        .eq("user_id", userId)
-        .in("status", ["active", "trialing", "past_due"])
-        .order("created_at", { ascending: false });
-      if (!alive) return;
-      if (error) {
-        onToast({ type: "warning", message: "Subscription information could not be loaded." });
-        return;
-      }
-      setActiveSubscriptions(data || []);
-    };
-    void loadSubscriptions();
-    const channel = supabase.channel("plan-subscriptions-" + userId)
-      .on("postgres_changes", { event: "*", schema: "public", table: "subscriptions", filter: "user_id=eq." + userId }, () => {
-        void loadSubscriptions();
-      })
-      .subscribe();
-    return () => { alive = false; void supabase.removeChannel(channel); };
-  }, [userId]);
-
-  async function scheduleCancellation(subscriptionId: string) {
-    if (!supabase || !userId) return;
-    if (!window.confirm("Schedule cancellation at the end of the current billing period? Your paid access remains active until that date.")) return;
-    setCancelBusy(subscriptionId);
-    try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      const token = sessionData.session?.access_token;
-      if (sessionError || !token) throw new Error("Your session expired. Sign in again.");
-      const response = await fetch("/.netlify/functions/cancel-subscription", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-        body: JSON.stringify({ subscriptionId })
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Cancellation could not be scheduled.");
-      if (payload.syncPending) {
-        onToast({ type: "warning", message: payload.message || "The provider accepted the cancellation. AthleteN is waiting for its webhook to synchronize the status." });
-      } else {
-        onToast({ type: "success", message: payload.message || "Cancellation scheduled at the end of your billing period." });
-      }
-      const { data, error } = await supabase.from("subscriptions")
-        .select("id,plan_id,provider,status,current_period_end")
-        .eq("user_id", userId)
-        .in("status", ["active", "trialing", "past_due"])
-        .order("created_at", { ascending: false });
-      if (!error) setActiveSubscriptions(data || []);
-    } catch (error) {
-      onToast({ type: "error", message: error instanceof Error ? error.message : "Cancellation could not be scheduled." });
-    } finally {
-      setCancelBusy(null);
-    }
-  }
-
-  function openPage(path: string) {
-    window.history.pushState(null, "", path);
+  const roleLabel = role === "academy_admin" || role === "academy" ? "Academy" : role === "coach" ? "Coach" : "Athlete";
+  function requestRole(nextRole: "coach" | "academy_admin") {
+    window.history.pushState(null, "", "/support?role=" + nextRole);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }
-  async function startCheckout(planId: string) {
-    if (!paidCheckoutEnabled) { onToast({ type: "warning", message: "Paid checkout and the seven-day no-charge trial are not enabled yet. The Free plan remains available." }); return; }
-    if (planId === "student") { onToast({ type: "warning", message: "Student is a legacy plan and is not available for new purchases." }); return; }
-    if (!supabase || !userId) { onToast({ type: "error", message: "Sign in before requesting a subscription." }); return; }
-    if (planId === "student" && studentStatus !== "approved") { openPage("/verification"); return; }
-    const requiredRole = ["pro", "elite"].includes(planId) ? "athlete" : planId === "coach" ? "coach" : "academy_admin";
-    if (role !== requiredRole) {
-      onToast({ type: "warning", message: planId === "coach"
-        ? "Coach plan requires an existing verified Coach account. Sign in with your Coach account or contact AthleteN Admin for account verification."
-        : planId === "academy"
-          ? "Academy plan requires an existing verified Academy Admin account. Complete Academy account verification first."
-          : "This plan is available only to Athlete accounts." });
-      return;
-    }
-    setBusyPlan(planId);
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const token = sessionData.session?.access_token;
-      if (!token) throw new Error("Your session expired. Sign in again.");
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError || !authData.user) throw new Error("Your sign-in could not be verified. Sign in again.");
-      if (planId === "coach" && !authData.user.email_confirmed_at) {
-        throw new Error("Verify your AthleteN account email first. Your existing Coach role is checked again by the server.");
-      }
-      if (planId === "academy") {
-        let academyQuery = supabase.from("academies")
-          .select("id,status,setup_completed,contact_email_verified_at")
-          .eq("owner_user_id", userId)
-          .eq("status", "active")
-          .eq("setup_completed", true)
-          .not("contact_email_verified_at", "is", null);
-        if (profile.academy_id) academyQuery = academyQuery.eq("id", profile.academy_id);
-        const { data: academy, error: academyError } = await academyQuery.limit(1).maybeSingle();
-        if (academyError) throw new Error("Academy verification could not be checked. Please try again.");
-        if (!authData.user.email_confirmed_at || !academy) {
-          throw new Error("Complete the existing Academy setup and verify its contact email before continuing to payment.");
-        }
-      }
-      const response = await fetch("/.netlify/functions/create-checkout", {
-        method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-        body: JSON.stringify({ planId, billingPeriod })
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Checkout could not be started.");
-      if (payload.checkoutUrl) window.location.assign(payload.checkoutUrl);
-      else throw new Error("The recurring subscription provider did not return a checkout link.");
-    } catch (error) {
-      onToast({ type: "error", message: error instanceof Error ? error.message : "Checkout could not be started." });
-    } finally { setBusyPlan(null); }
-  }
-  const visiblePlans = currentPlan === "student" ? [...plans, getPlan("student")] : plans;
-  const statusLabel = studentStatus === "approved" ? "Approved" : studentStatus === "pending" ? "Pending admin approval" : studentStatus === "rejected" ? "Rejected · resubmit proof" : "Verification required";
-  return <FeaturePage title="Plans and billing">
+  return <FeaturePage title="AthleteN access">
     <section className="card panel billing-note">
-      <CreditCard />
+      <Sparkles />
       <div>
-        <p className="eyebrow">Your membership</p>
-        <h3>{getPlan(currentPlan).name} plan</h3>
-        <p>Choose the plan for your account type. Coach and Academy workspaces continue to require the existing verified account roles. Historical Student subscriptions remain supported but are no longer sold.</p>
+        <p className="eyebrow">FREE LAUNCH</p>
+        <h3>Everything is free.</h3>
+        <p>All AthleteN features, analytics, reports and AI Coach are included during the user-growth phase. AI availability is subject to Groq service limits and temporary outages.</p>
       </div>
-      <span className="status-chip success">{currentPlan === "free" ? "Free plan" : "Current plan"}</span>
+      <span className="status-chip success">₹0</span>
     </section>
-    <section className="card panel" aria-label="Active subscriptions">
-      <h3>Active subscriptions</h3>
-      {activeSubscriptions.length === 0
-        ? <p>No active paid subscriptions are recorded for this account.</p>
-        : <div className="grid">
-          {activeSubscriptions.map((subscription) => {
-            const providerManaged = ["stripe", "razorpay"].includes(String(subscription.provider || ""));
-            const periodEnd = subscription.current_period_end
-              ? formatDateDmy(subscription.current_period_end)
-              : "Not available";
-            return <article className="card panel" key={subscription.id}>
-              <div className="plan-card-head">
-                <strong>{getPlan(subscription.plan_id).name}</strong>
-                <span className="status-chip">{subscription.status}</span>
-              </div>
-              <p>Provider: {subscription.provider || "manual"}</p>
-              <p>Access through: {periodEnd}</p>
-              {SUBSCRIPTION_CANCELLATION_ENABLED && subscription.cancel_at_period_end
-                ? <p className="notice" role="status">Cancellation is scheduled. Your access remains available through the current period.</p>
-                : SUBSCRIPTION_CANCELLATION_ENABLED && providerManaged && subscription.current_period_end
-                  ? <button className="btn danger" type="button" disabled={cancelBusy === subscription.id} onClick={() => void scheduleCancellation(subscription.id)}>
-                    {cancelBusy === subscription.id ? "Scheduling…" : "Cancel at period end"}
-                  </button>
-                  : <p className="notice">Self-service cancellation is unavailable for this subscription. Contact AthleteN support.</p>}
-            </article>;
-          })}
-        </div>}
+    <section className="card panel">
+      <p className="eyebrow">YOUR ACCOUNT TYPE</p>
+      <h3>{roleLabel} workspace</h3>
+      <p>Your workspace permissions are based on your verified account role. Athlete is the default account type. There are no paid plans, subscriptions or monthly AI allowances during this phase.</p>
     </section>
-    <section className="card panel" aria-label="Billing period">
-      <p className="eyebrow">Billing period</p>
-      <div className="inline-actions" role="group" aria-label="Choose monthly or yearly billing">
-        <button className={billingPeriod === "monthly" ? "btn primary" : "btn"} type="button" aria-pressed={billingPeriod === "monthly"} onClick={() => setBillingPeriod("monthly")}>Monthly</button>
-        <button className={billingPeriod === "yearly" ? "btn primary" : "btn"} type="button" aria-pressed={billingPeriod === "yearly"} onClick={() => setBillingPeriod("yearly")}>Yearly</button>
+    <section className="card panel">
+      <p className="eyebrow">PROFESSIONAL ACCOUNT TYPES</p>
+      <h3>Coach and Academy</h3>
+      <p>Coaches and academy operators can request a dedicated workspace. AthleteN Admin reviews each request before assigning privileged roles, protecting athlete records from unauthorised access.</p>
+      <div className="grid two">
+        <article className="card panel">
+          <h3>Coach account</h3>
+          <p>Manage connected athletes, training, attendance and coaching reports.</p>
+          <button className="btn primary" type="button" onClick={() => requestRole("coach")}>{role === "coach" ? "Manage Coach request" : "Request Coach account"}</button>
+        </article>
+        <article className="card panel">
+          <h3>Academy account</h3>
+          <p>Manage an academy workspace, its athletes, coaches and operations.</p>
+          <button className="btn primary" type="button" onClick={() => requestRole("academy_admin")}>{role === "academy_admin" ? "Manage Academy request" : "Request Academy account"}</button>
+        </article>
       </div>
-      <p className="notice">Yearly plans are billed once per year. Paid checkout is still disabled while release gates are open.</p>
+      <p className="notice">Submitting a request does not immediately grant Coach or Academy permissions. Academy accounts must also complete Academy Setup and contact-email verification.</p>
     </section>
-    <section className="plan-grid" aria-label="AthleteN plans">
-      {visiblePlans.map((plan) => {
-        const isFree = plan.id === "free";
-        const isCurrent = currentPlan === plan.id;
-        const studentNeedsApproval = plan.id === "student" && studentStatus !== "approved";
-        return <div key={plan.id} style={{ display: "contents" }}><article className={`card plan-card ${isCurrent ? "active" : ""}`}>
-          <div className="plan-card-head">
-            <span className="pill">{plan.audience}</span>
-            {isCurrent && <span className="status-chip success">Current plan</span>}
-          </div>
-          <h3>{plan.name}</h3>
-          <div className="plan-price"><strong>{plan.monthlyPrice == null || plan.yearlyPrice == null
-            ? plan.price
-            : `₹${(billingPeriod === "yearly" ? plan.yearlyPrice : plan.monthlyPrice).toLocaleString("en-IN")}/${billingPeriod === "yearly" ? "year" : "month"}`}</strong></div>
-          <p className="plan-ai">{plan.aiLimit.toLocaleString("en-IN")} AI Coach requests per month</p>
-          <ul>{plan.features.map((feature) => <li key={feature}>{feature}</li>)}</ul>
-          {plan.id === "student" && <p className="notice" role="status">{studentLoading ? "Checking verification…" : statusLabel}</p>}
-          {isFree ? <button className="btn primary" type="button" disabled>Free plan included</button> :
-            <button className="btn primary" type="button" disabled={isCurrent || !!busyPlan || isFree || plan.id === "student" || !paidCheckoutEnabled}
-              onClick={() => void startCheckout(plan.id)}>
-              {isCurrent ? "Current plan" : plan.id === "student" ? "Legacy plan · no new purchases" : !paidCheckoutEnabled ? "Paid launch pending" : plan.id === "coach" ? "Verify Coach & continue" : plan.id === "academy" ? "Verify Academy & continue" : "Continue to checkout"}
-            </button>}
-        </article>{isFree && <section className="card panel plan-card"><p className="eyebrow">FREE PLAN LIMITS</p><h3>What Free is missing</h3><div className="grid two"><div><h4>AI Match Reports</h4><p>Structured review of supplied match result, score and observations.</p></div><div><h4>AI Monthly Reports</h4><p>Monthly summaries for Athletes, Coaches and Academies using their permitted AthleteN records.</p></div></div><p className="notice">Included with paid plans only.</p></section>}</div>;
-      })}
-    </section>
-    <section className="card panel"><h3>Launch and billing status</h3><p>The Free plan is available. Paid checkout remains disabled until monthly and yearly billing, provider plan IDs, webhook reconciliation, refunds and financial cost controls pass end-to-end tests.</p><p className="notice">The planned seven-day no-charge trial is not active. The legacy ₹9 trial endpoint remains server-gated.</p></section>
   </FeaturePage>;
 }
 function VerificationPage({ rows, openForm, profile }: { rows: VerificationRequest[]; openForm: (resource: Resource) => void; profile: Profile }) {
