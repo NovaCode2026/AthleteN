@@ -215,6 +215,70 @@ export default function Academy(){
   if(error){alert(error.message);return;}
   await load();
  }
+
+ function beginTemporaryTimingChange(s:Session){
+  if(s.status!=='scheduled'||s.locked)return alert('Only unlocked scheduled sessions can be changed.');
+  setTimingSession(s);
+  setTemporarySessionDate(s.session_date);
+  setTemporarySessionTime(String(s.start_time||'').slice(0,5));
+  setTemporarySessionReason('');
+ }
+ async function saveTemporaryTimingChange(){
+  if(!timingSession)return;
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(temporarySessionDate))return alert('Choose a valid session date.');
+  if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(temporarySessionTime))return alert('Enter a valid time in 24-hour format, such as 17:30.');
+  setBusy(true);
+  const {error}=await supabase.rpc('academy_update_training_group_session_timing',{
+   p_session_id:timingSession.id,
+   p_session_date:temporarySessionDate,
+   p_start_time:temporarySessionTime+':00',
+   p_reason:temporarySessionReason.trim()||null
+  });
+  setBusy(false);
+  if(error){alert(error.message);return;}
+  setTimingSession(null);
+  await load();
+  alert('Temporary timing saved. A notification has been queued for the affected athletes and Academy/Coach staff. The weekly group schedule is unchanged.');
+ }
+ async function openAcademyAttendance(s:Session){
+  setAttendanceBusy(true);
+  const [memberResult,attendanceResult]=await Promise.all([
+   supabase.from('training_group_members').select('athlete_user_id').eq('group_id',s.group_id).eq('status','active'),
+   supabase.from('training_group_attendance').select('athlete_user_id,status').eq('session_id',s.id)
+  ]);
+  setAttendanceBusy(false);
+  if(memberResult.error||attendanceResult.error){alert(memberResult.error?.message||attendanceResult.error?.message||'Could not load session attendance.');return;}
+  const roster=(memberResult.data||[]).map((row:any)=>members.find((m:any)=>m.user_id===row.athlete_user_id)||{user_id:row.athlete_user_id,role:'athlete'});
+  const statusMap:Record<string,string>={};
+  for(const row of attendanceResult.data||[])statusMap[row.athlete_user_id]=row.status;
+  setAttendanceAthletes(roster);
+  setAttendanceStatus(statusMap);
+  setAttendanceSession(s);
+ }
+ async function setAcademyAttendanceStatus(athleteId:string,status:'present'|'late'|'absent'|'excused'){
+  if(!attendanceSession||attendanceSession.locked||attendanceSession.status==='completed'||attendanceSession.status==='cancelled')return;
+  setAttendanceBusy(true);
+  const {error}=await supabase.from('training_group_attendance').upsert({
+   session_id:attendanceSession.id,athlete_user_id:athleteId,status,updated_at:new Date().toISOString()
+  },{onConflict:'session_id,athlete_user_id'});
+  setAttendanceBusy(false);
+  if(error){alert(error.message);return;}
+  setAttendanceStatus(v=>({...v,[athleteId]:status}));
+  await load();
+ }
+ async function completeAcademyAttendance(){
+  if(!attendanceSession)return;
+  if(attendanceSession.session_date>getIndiaDateIso())return alert('A future session cannot be completed.');
+  if(!attendanceAthletes.every((athlete:any)=>['present','late','absent','excused'].includes(attendanceStatus[athlete.user_id])))
+   return alert('Mark every active athlete present, late, absent or excused before completing the session.');
+  setAttendanceBusy(true);
+  const {error}=await supabase.rpc('academy_complete_training_group_session',{p_session_id:attendanceSession.id});
+  setAttendanceBusy(false);
+  if(error){alert(error.message);return;}
+  setAttendanceSession(null);
+  await load();
+  alert('Session completed. Present and late athletes have been synced to Training History.');
+ }
  async function reviewAcademyApproval(requestId:string,status:'approved'|'rejected'){
   const request=academyApprovals.find((x:any)=>x.id===requestId);
   if(!request||request.coach_user_id!==session?.user?.id){alert('Only the assigned Coach can review this request.');return;}
