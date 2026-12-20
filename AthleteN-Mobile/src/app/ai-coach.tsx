@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ActivityIndicator,Pressable,ScrollView,Text,TextInput,View,StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
-import { supabase } from '@/lib/supabase';
 import { Colors } from '@/constants/theme';
 
 const c=Colors.dark;
