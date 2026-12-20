@@ -160,7 +160,7 @@ export default async function handler(request) {
     .select("user_id")
     .eq("user_id", userId)
     .maybeSingle();
-  if (profileError) return json("Unable to verify your AI entitlement.", 503);
+  if (profileError) return json("Unable to verify your account.", 503);
   if (!profile) return json("Complete onboarding before using AI Coach.", 403);
 
   let athleteContext;
@@ -203,5 +203,5 @@ export default async function handler(request) {
   // No subscription or per-user monthly quota during the free-launch phase.
   // Authentication, allowlisted topics, bounded context/history, and Groq's
   // own service limits remain in force. Do not report an invented usage meter.
-  return Response.json({ answer, usageRecorded: true, costMetered: false });
+  return Response.json({ answer, costMetered: false });
 }
