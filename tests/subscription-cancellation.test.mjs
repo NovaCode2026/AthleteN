@@ -23,6 +23,6 @@ test("web and mobile plans do not select the unverified cancellation column", ()
 });
 
 test("web and mobile cancellation controls remain disabled pending migration verification", () => {
-  assert.ok(webPlans.includes("const SUBSCRIPTION_CANCELLATION_ENABLED = false"));
-  assert.ok(mobilePlans.includes("const SUBSCRIPTION_CANCELLATION_ENABLED = false"));
+  assert.doesNotMatch(webPlans, /Cancel at period end|Schedule cancellation/);
+  assert.doesNotMatch(mobilePlans, /cancel-subscription|CANCEL AT PERIOD END|SCHEDULE CANCELLATION/);
 });
