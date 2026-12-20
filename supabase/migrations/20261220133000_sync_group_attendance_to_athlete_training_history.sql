@@ -11,6 +11,9 @@ SET duration_minutes = g.duration_minutes
 FROM public.training_groups g
 WHERE g.id = s.group_id AND s.duration_minutes IS NULL;
 
+ALTER TABLE public.training_group_sessions
+  ADD COLUMN IF NOT EXISTS completed_at timestamptz;
+
 ALTER TABLE public.training_group_attendance
   ADD COLUMN IF NOT EXISTS attended_minutes integer
     CHECK (attended_minutes IS NULL OR attended_minutes BETWEEN 1 AND 1440);
@@ -159,7 +162,7 @@ BEGIN
       CASE WHEN s.start_time IS NOT NULL THEN ' Scheduled start: ' || to_char(s.start_time, 'HH24:MI') || '.' ELSE '' END
     ),
     s.id, a.status, s.start_time, g.name, g.academy_id, g.coach_user_id,
-    a.attended_minutes, s.updated_at
+    a.attended_minutes, coalesce(s.completed_at, s.updated_at)
   FROM public.training_group_attendance a
   JOIN public.training_group_sessions s ON s.id = a.session_id
   JOIN public.training_groups g ON g.id = s.group_id
