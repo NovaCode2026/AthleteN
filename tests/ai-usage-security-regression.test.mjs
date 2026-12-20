@@ -4,6 +4,11 @@ import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../supabase/migrations/20261116043000_server_only_ai_usage_metering.sql", import.meta.url), "utf8");
 const endpoint = readFileSync(new URL("../netlify/functions/ai-coach.mjs", import.meta.url), "utf8");
+const mobileCoach = readFileSync(new URL("../AthleteN-Mobile/src/app/ai-coach.tsx", import.meta.url), "utf8");
+const mobileReports = readFileSync(new URL("../AthleteN-Mobile/src/app/(tabs)/reports.tsx", import.meta.url), "utf8");
+const academy = readFileSync(new URL("../AthleteN-Mobile/src/app/(tabs)/academy.tsx", import.meta.url), "utf8");
+const webCoach = readFileSync(new URL("../src/components/ai/AiCoachReliable.tsx", import.meta.url), "utf8");
+const webReports = readFileSync(new URL("../src/components/reports/IntelligenceReportsPage.tsx", import.meta.url), "utf8");
 
 test("AI quota reservation and cancellation are server-role-only", () => {
   assert.match(migration, /SECURITY DEFINER[\s\S]*IF coalesce\(auth\.role\(\), ''\) <> 'service_role'/i);
