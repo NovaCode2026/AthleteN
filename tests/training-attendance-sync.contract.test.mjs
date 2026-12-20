@@ -140,9 +140,12 @@ test('attendance writes serialize with session completion and empty rosters cann
   assert.match(academyScreen, /attendanceAthletes\.length>0/);
 });
 
-test('future Academy sessions are view-only until the scheduled date', () => {
+test('future and locked Academy attendance screens are explicitly read-only', () => {
   assert.match(academyScreen, /UPCOMING · ATTENDANCE NOT OPEN/);
-  assert.match(academyScreen, /attendanceSession\.session_date>getIndiaDateIso\\(\\)/);
-  assert.match(academyScreen, /attendanceSession\.session_date<=getIndiaDateIso\\(\\)/);
+  assert.match(academyScreen, /LOCKED · ATTENDANCE READ-ONLY/);
+  assert.match(academyScreen, /CANCELLED · READ-ONLY/);
+  assert.match(academyScreen, /attendanceSession\.session_date>getIndiaDateIso\(\)/);
+  assert.match(academyScreen, /attendanceSession\.session_date<=getIndiaDateIso\(\)/);
   assert.match(academyScreen, /attendance opens on the scheduled date/);
+  assert.match(academyScreen, /value\.toUpperCase\(\)\+' · '\+count/);
 });
