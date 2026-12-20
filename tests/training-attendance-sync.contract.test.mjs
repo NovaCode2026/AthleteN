@@ -54,6 +54,7 @@ test('attendance changes are audited and locked records cannot be silently edite
   assert.match(migration, /audit_training_group_attendance_change/);
   assert.match(migration, /guard_locked_training_group_attendance/);
   assert.match(migration, /Attendance is locked for this session/);
+  assert.match(migration, /IF TG_OP <> 'INSERT'[\\s\\S]*?OLD\\.session_id[\\s\\S]*?IF TG_OP <> 'DELETE'[\\s\\S]*?NEW\\.session_id/);
 });
 
 test('athletes can request a review without editing coach-owned attendance', () => {
@@ -62,6 +63,8 @@ test('athletes can request a review without editing coach-owned attendance', () 
   assert.match(migration, /athlete_user_id = \(SELECT auth\.uid\(\)\)/);
   assert.match(trainingScreen, /training_attendance_disputes/);
   assert.match(trainingScreen, /REPORT AN ATTENDANCE ISSUE/);
+  assert.match(coachTrainingScreen, /ATHLETE ATTENDANCE REVIEW REQUESTS/);
+  assert.match(coachTrainingScreen, /reviewAttendanceDispute/);
 });
 
 test('training history identifies synced records, includes them in workload, and protects them from manual deletion', () => {
