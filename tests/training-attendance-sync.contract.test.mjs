@@ -133,6 +133,8 @@ test('temporary timing changes affect one session and notify all affected users'
 test('attendance writes serialize with session completion and empty rosters cannot be finalized', () => {
   assert.match(edgeCaseMigration, /ORDER BY s\.id\s+FOR UPDATE/);
   assert.match(edgeCaseMigration, /Attendance is locked for this session/);
+  assert.ok(edgeCaseMigration.includes("Attendance cannot be recorded before the training date"));
+  assert.ok(edgeCaseMigration.includes("NEW.locked IS TRUE AND OLD.locked IS DISTINCT FROM TRUE"));
   assert.match(edgeCaseMigration, /v_active_count = 0/);
   assert.match(edgeCaseMigration, /A training session needs at least one active athlete/);
   assert.match(edgeCaseMigration, /Mark attendance for every active athlete/);
