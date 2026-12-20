@@ -249,10 +249,10 @@ export default function RewardsScreen() {
         ) : null}
 
         <View style={s.ruleCard}>
-          <Text style={s.section}>HOW REWARDS WILL WORK</Text>
-          <View style={s.ruleRow}><Text style={s.ruleNumber}>+2</Text><View style={{ flex: 1 }}><Text style={s.ruleTitle}>AI messages per verified ad</Text><Text style={s.meta}>Only a completed and server-verified ad can issue credits.</Text></View></View>
-          <View style={s.ruleRow}><Text style={s.ruleNumber}>3</Text><View style={{ flex: 1 }}><Text style={s.ruleTitle}>Maximum rewarded ads per day</Text><Text style={s.meta}>The daily limit is enforced by the server.</Text></View></View>
-          <View style={s.ruleRow}><Text style={s.ruleNumber}>30</Text><View style={{ flex: 1 }}><Text style={s.ruleTitle}>Maximum bonus messages per month</Text><Text style={s.meta}>Unused ad-earned credits expire at month end and do not roll over.</Text></View></View>
+          <Text style={s.section}>LEGACY REWARD RULES · PAUSED</Text>
+          <View style={s.ruleRow}><Text style={s.ruleNumber}>+2</Text><View style={{ flex: 1 }}><Text style={s.ruleTitle}>AI messages per verified ad</Text><Text style={s.meta}>Rewarded ads are paused during free launch.</Text></View></View>
+          <View style={s.ruleRow}><Text style={s.ruleNumber}>3</Text><View style={{ flex: 1 }}><Text style={s.ruleTitle}>Maximum rewarded ads per day</Text><Text style={s.meta}>Historical limit; no new credits are being earned.</Text></View></View>
+          <View style={s.ruleRow}><Text style={s.ruleNumber}>30</Text><View style={{ flex: 1 }}><Text style={s.ruleTitle}>Maximum bonus messages per month</Text><Text style={s.meta}>Legacy credit expiry remains in the ledger.</Text></View></View>
         </View>
 
         <View style={s.historyHeader}>
