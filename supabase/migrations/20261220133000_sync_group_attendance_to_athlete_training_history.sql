@@ -840,6 +840,13 @@ BEGIN
       || ' · ' || to_char(NEW.session_date, 'DD Mon')
       || CASE WHEN NEW.start_time IS NOT NULL THEN ' at ' || to_char(NEW.start_time, 'HH12:MI AM') ELSE '' END
       || '.';
+  ELSIF v_timing_changed AND OLD.timing_original_session_date IS NOT NULL
+        AND NEW.timing_original_session_date IS NULL THEN
+    v_title := 'Original training time restored';
+    v_body := coalesce(nullif(btrim(v_group_name), ''), 'Your training group')
+      || ': ' || to_char(NEW.session_date, 'DD Mon')
+      || CASE WHEN NEW.start_time IS NOT NULL THEN ' at ' || to_char(NEW.start_time, 'HH12:MI AM') ELSE '' END
+      || '. The original session timing has been restored.';
   ELSIF v_timing_changed THEN
     v_title := 'Temporary training time changed';
     v_body := coalesce(nullif(btrim(v_group_name), ''), 'Your training group')
