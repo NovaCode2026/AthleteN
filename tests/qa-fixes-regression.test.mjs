@@ -93,8 +93,10 @@ test("Android dashboard keeps subscription information in Plans instead of a dup
   const home = read("AthleteN-Mobile/src/app/home.tsx");
   const plans = read("AthleteN-Mobile/src/app/plans.tsx");
   assert.doesNotMatch(home, /PlanSection/);
-  assert.match(plans, /CURRENT PLAN/);
-  assert.match(plans, /flexWrap:'wrap'/);
+  assert.match(plans, /YOUR ACCOUNT TYPE/);
+  assert.match(plans, /Everything is free/);
+  assert.match(plans, /Coach account/);
+  assert.match(plans, /Academy account/);
   assert.match(plans, /PLAN_PRICING/);
 });
 
