@@ -73,7 +73,7 @@ export default function Coach() {
   const [upcomingSessions, setUpcomingSessions] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [coachAccess, setCoachAccess] = useState<any>({ loading: true, paid: false, academyName: null, seat: null, membership: null, planStatus: null });
+  const [coachAccess, setCoachAccess] = useState<any>({ loading: true, verifiedRole: false, academyName: null, seat: null, membership: null, planStatus: null });
 
   const load = useCallback(async () => {
     if (!profile?.user_id) return;
@@ -94,9 +94,9 @@ export default function Coach() {
       academyName = academyResult.data?.name || null;
       seat = academyResult.data ? seatResult.data : null;
     }
-    const paid = profile.role === 'coach';
-    setCoachAccess({ loading: false, paid, academyName, seat, membership, planStatus: null, academyId: membership?.academy_id || null });
-    const hasWorkspace = paid || !!seat;
+    const verifiedRole = profile.role === 'coach';
+    setCoachAccess({ loading: false, verifiedRole, academyName, seat, membership, planStatus: null, academyId: membership?.academy_id || null });
+    const hasWorkspace = verifiedRole || !!seat;
     if (!hasWorkspace) {
       setAthletes([]); setUpcomingSessions([]); setTrainingPoints([]); setApprovals(0); setEvents(0);
       setWins(0); setLosses(0); setDraws(0); setAvatar(null);
@@ -181,7 +181,7 @@ export default function Coach() {
   const totalTraining = useMemo(() => trainingPoints.reduce((sum, p) => sum + p.sessions, 0), [trainingPoints]);
   const totalAttended = useMemo(() => trainingPoints.reduce((sum, p) => sum + p.attended, 0), [trainingPoints]);
   // The UI gate mirrors server-side RLS; database authorization remains authoritative.
-  const hasCoachWorkspace = !!coachAccess.paid || !!coachAccess.seat;
+  const hasCoachWorkspace = !!coachAccess.verifiedRole || !!coachAccess.seat;
   const winRate = totalMatches ? Math.round((wins / totalMatches) * 100) : 0;
 
   if (coachAccess.loading) {
@@ -226,7 +226,7 @@ export default function Coach() {
       <PlanSection />
       </View>
 
-      <Card><Text style={{ color: c.text, fontSize: 14, fontWeight: '900' }}>Coach access</Text><View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 9 }}><Text style={{ color: c.muted, fontSize: 10 }}>Workspace access</Text><Text style={{ color: c.success, fontSize: 10, fontWeight: '900' }}>{coachAccess.paid ? 'Verified Coach account · free' : 'Academy connection'}</Text></View>{coachAccess.academyName ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 }}><Text style={{ color: c.muted, fontSize: 10 }}>Academy</Text><Text style={{ color: c.text, fontSize: 10, fontWeight: '800' }}>{coachAccess.academyName}</Text></View> : null}{coachAccess.seat ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 }}><Text style={{ color: c.muted, fontSize: 10 }}>Sponsored seat</Text><Text style={{ color: c.success, fontSize: 10, fontWeight: '800' }}>Active · {coachAccess.seat.seat_type}</Text></View> : null}</Card>
+      <Card><Text style={{ color: c.text, fontSize: 14, fontWeight: '900' }}>Coach access</Text><View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 9 }}><Text style={{ color: c.muted, fontSize: 10 }}>Workspace access</Text><Text style={{ color: c.success, fontSize: 10, fontWeight: '900' }}>{coachAccess.verifiedRole ? 'Verified Coach account · free' : 'Academy connection'}</Text></View>{coachAccess.academyName ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 }}><Text style={{ color: c.muted, fontSize: 10 }}>Academy</Text><Text style={{ color: c.text, fontSize: 10, fontWeight: '800' }}>{coachAccess.academyName}</Text></View> : null}{coachAccess.seat ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 }}><Text style={{ color: c.muted, fontSize: 10 }}>Sponsored seat</Text><Text style={{ color: c.success, fontSize: 10, fontWeight: '800' }}>Active · {coachAccess.seat.seat_type}</Text></View> : null}</Card>
 
       <View style={{gap:10}}>
         <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
