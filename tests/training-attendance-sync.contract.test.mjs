@@ -6,6 +6,10 @@ const migration = readFileSync(
   new URL('../supabase/migrations/20261220133000_sync_group_attendance_to_athlete_training_history.sql', import.meta.url),
   'utf8'
 );
+const edgeCaseMigration = readFileSync(
+  new URL('../supabase/migrations/20261220151500_harden_training_attendance_edge_cases.sql', import.meta.url),
+  'utf8'
+);
 const trainingScreen = readFileSync(
   new URL('../AthleteN-Mobile/src/app/training.tsx', import.meta.url),
   'utf8'
@@ -123,4 +127,22 @@ test('temporary timing changes affect one session and notify all affected users'
   assert.match(academyScreen, /RESTORE ORIGINAL TIMING/);
   assert.match(academyScreen, /restoreTemporaryTimingChange/);
   assert.match(academyScreen, /weekly group schedule is unchanged/);
+});
+
+
+test('attendance writes serialize with session completion and empty rosters cannot be finalized', () => {
+  assert.match(edgeCaseMigration, /ORDER BY s\\.id FOR UPDATE/);
+  assert.match(edgeCaseMigration, /Attendance is locked for this session/);
+  assert.match(edgeCaseMigration, /v_active_count = 0/);
+  assert.match(edgeCaseMigration, /A training session needs at least one active athlete/);
+  assert.match(edgeCaseMigration, /Mark attendance for every active athlete/);
+  assert.match(academyScreen, /Add at least one active athlete to this training group/);
+  assert.match(academyScreen, /attendanceAthletes\\.length>0/);
+});
+
+test('future Academy sessions are view-only until the scheduled date', () => {
+  assert.match(academyScreen, /UPCOMING · ATTENDANCE NOT OPEN/);
+  assert.match(academyScreen, /attendanceSession\\.session_date>getIndiaDateIso\\(\\)/);
+  assert.match(academyScreen, /attendanceSession\\.session_date<=getIndiaDateIso\\(\\)/);
+  assert.match(academyScreen, /attendance opens on the scheduled date/);
 });
