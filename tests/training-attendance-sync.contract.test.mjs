@@ -14,6 +14,10 @@ const coachTrainingScreen = readFileSync(
   new URL('../AthleteN-Mobile/src/app/coach-training.tsx', import.meta.url),
   'utf8'
 );
+const academyScreen = readFileSync(
+  new URL('../AthleteN-Mobile/src/app/(tabs)/academy.tsx', import.meta.url),
+  'utf8'
+);
 
 test('one completed group session creates at most one canonical athlete training record', () => {
   assert.match(migration, /source_training_group_session_id uuid/);
@@ -80,4 +84,36 @@ test('training history identifies synced records, includes them in workload, and
   assert.match(trainingScreen, /Attendance-linked record/);
   assert.match(trainingScreen, /!item\.source_training_group_session_id/);
   assert.match(trainingScreen, /items\.filter\(x=>String\(x\.session_date\)/);
+});
+
+test('Academy training groups work without a Coach or Coach subscription', () => {
+  assert.match(migration, /Coach assignment is explicitly optional/);
+  assert.match(migration, /IF p_coach_user_id IS NOT NULL THEN/);
+  assert.match(migration, /Keep any separately established Coach relationship unchanged/);
+  assert.match(academyScreen, /Academy-led · no Coach assigned/);
+  assert.match(academyScreen, /without assigning a Coach/);
+  assert.match(academyScreen, /COACH · OPTIONAL/);
+});
+
+test('Academy administrators can mark and finalize attendance without a Coach', () => {
+  assert.match(migration, /academy_complete_training_group_session/);
+  assert.match(migration, /Academy administrator permission required/);
+  assert.match(academyScreen, /Academy administrators can mark attendance and complete sessions directly/);
+  assert.match(academyScreen, /setAcademyAttendanceStatus/);
+  assert.match(academyScreen, /COMPLETE SESSION & SYNC TRAINING HISTORY/);
+});
+
+test('temporary timing changes affect one session and notify all affected users', () => {
+  assert.match(migration, /academy_update_training_group_session_timing/);
+  assert.match(migration, /timing_original_session_date/);
+  assert.match(migration, /timing_original_start_time/);
+  assert.match(migration, /Only unlocked scheduled sessions can receive a temporary timing change/);
+  assert.match(migration, /Temporary training time changed/);
+  assert.match(migration, /This change applies to this session only/);
+  assert.match(migration, /SELECT m\.athlete_user_id AS user_id/);
+  assert.match(migration, /SELECT v_coach WHERE v_coach IS NOT NULL/);
+  assert.match(migration, /SELECT v_academy_owner WHERE v_academy_owner IS NOT NULL/);
+  assert.match(academyScreen, /CHANGE THIS SESSION ONLY/);
+  assert.match(academyScreen, /SAVE & NOTIFY USERS/);
+  assert.match(academyScreen, /weekly group schedule is unchanged/);
 });
