@@ -119,6 +119,7 @@ export default function RewardsScreen() {
     let adPresentationStarted = false;
     try {
       if (adsTestMode) {
+        // Test mode: do not contact the production rewards API, wallet or reward-session endpoint.
         adPresentationStarted = true;
         const outcome = await presentRewardedAd();
         setAdNotice(outcome === 'earned' ? 'Google test ad completed. No production reward session was created and no AI credits were added.' : 'Google test ad closed before completion. No reward session or credits were created.');
