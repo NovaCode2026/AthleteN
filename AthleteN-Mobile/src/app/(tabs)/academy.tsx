@@ -577,7 +577,7 @@ export default function Academy(){
        <Text style={{color:c.text,fontSize:10,fontWeight:'900'}}>{s.title}</Text>
        <Text style={{color:c.muted,fontSize:8,marginTop:3}}>{formatDateDmy(s.session_date)} · {s.start_time?.slice(0,5)||'Time not set'} · {group?.coach_user_id?'Coach assigned':'Academy-led'}</Text>
       </View>
-      <Text style={{color:s.status==='completed'?c.success:s.session_date>getIndiaDateIso()?c.warning:c.accentBright,fontSize:8,fontWeight:'900'}}>{s.status==='completed'?'COMPLETED':s.session_date>getIndiaDateIso()?'UPCOMING':'MANAGE ›'}</Text>
+      <Text style={{color:s.status==='completed'?c.success:s.status==='cancelled'?c.danger:s.locked?c.warning:s.session_date>getIndiaDateIso()?c.warning:c.accentBright,fontSize:8,fontWeight:'900'}}>{s.status==='completed'?'COMPLETED':s.status==='cancelled'?'CANCELLED':s.locked?'LOCKED':s.session_date>getIndiaDateIso()?'UPCOMING':'MANAGE ›'}</Text>
      </Pressable>;
     }):<Text style={{color:c.muted,fontSize:10}}>No training sessions are available yet.</Text>}
    </Card>
