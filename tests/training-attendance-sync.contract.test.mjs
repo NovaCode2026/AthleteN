@@ -165,7 +165,7 @@ test('future and locked Academy attendance screens are explicitly read-only', ()
   assert.match(academyScreen, /UPCOMING · ATTENDANCE NOT OPEN/);
   assert.match(academyScreen, /LOCKED · ATTENDANCE READ-ONLY/);
   assert.match(academyScreen, /CANCELLED · READ-ONLY/);
-  assert.match(academyScreen, /'CANCELLED':'LOCKED'/);
+  assert.ok(academyScreen.includes("s.status==='cancelled'?'CANCELLED':s.locked?'LOCKED'"));
   assert.match(academyScreen, /attendanceSession\.session_date>getIndiaDateIso\(\)/);
   assert.match(academyScreen, /attendanceSession\.session_date<=getIndiaDateIso\(\)/);
   assert.match(academyScreen, /attendance opens on the scheduled date/);
