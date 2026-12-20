@@ -64,6 +64,7 @@ test('attendance changes are audited and locked records cannot be silently edite
   assert.match(migration, /Attendance is locked for this session/);
   assert.match(migration, /source_session_deleted_at timestamptz/);
   assert.match(migration, /historical training entry is retained/);
+  assert.match(migration, /generated\\.source_completed_at IS NULL/);
 });
 
 test('athletes can request a review without editing coach-owned attendance', () => {
@@ -105,6 +106,7 @@ test('Academy administrators can mark and finalize attendance without a Coach', 
 
 test('temporary timing changes affect one session and notify all affected users', () => {
   assert.match(migration, /academy_update_training_group_session_timing/);
+  assert.match(migration, /academy_restore_training_group_session_timing/);
   assert.match(migration, /timing_original_session_date/);
   assert.match(migration, /timing_original_start_time/);
   assert.match(migration, /Only unlocked scheduled sessions can receive a temporary timing change/);
@@ -115,5 +117,7 @@ test('temporary timing changes affect one session and notify all affected users'
   assert.match(migration, /SELECT v_academy_owner WHERE v_academy_owner IS NOT NULL/);
   assert.match(academyScreen, /CHANGE THIS SESSION ONLY/);
   assert.match(academyScreen, /SAVE & NOTIFY USERS/);
+  assert.match(academyScreen, /RESTORE ORIGINAL TIMING/);
+  assert.match(academyScreen, /restoreTemporaryTimingChange/);
   assert.match(academyScreen, /weekly group schedule is unchanged/);
 });
