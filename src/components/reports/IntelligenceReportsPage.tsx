@@ -22,7 +22,8 @@ const previousMonth = () => {
 export default function IntelligenceReportsPage({ setToast, profile }: { setToast: Toast; profile: Profile }) {
   const auth = useAuth();
   const uid = auth.user?.id;
-  const role = String(profile.role || "athlete");
+  const roleValue = String(profile.role || "athlete");
+  const role = roleValue === "academy" ? "academy_admin" : roleValue;
   const eligible = reportRoleAllowed(role);
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [loading, setLoading] = useState(true);
