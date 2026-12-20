@@ -43,7 +43,7 @@ export default function AICoachScreen(){
   <View>
    <Text style={s.kicker}>ATHLETEN AI COACH · CONVERSATION</Text>
    <Text style={s.title}>Ask. Review. Improve.</Text>
-   <Text style={s.sub}>Ask about your saved training, goals, competitions and results. Replies use records from this account; missing details are not guessed. Chat history stays on this screen and is cleared when you leave.</Text>
+   <Text style={s.sub}>Ask about your saved training, goals, competitions and results. Replies use records from this account; missing details are not guessed. AI Coach is free during the free-launch phase, subject to Groq service limits. Chat history stays on this screen and is cleared when you leave.</Text>
   </View>
   <View style={s.card}>
    <Text style={s.section}>CHOOSE A COACHING TOPIC</Text>
