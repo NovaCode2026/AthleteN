@@ -339,3 +339,55 @@ CREATE POLICY training_attendance_disputes_update
 ON public.training_attendance_disputes FOR UPDATE TO authenticated
 USING (private.can_manage_training_group_attendance(session_id, athlete_user_id))
 WITH CHECK (private.can_manage_training_group_attendance(session_id, athlete_user_id));
+
+
+-- Preserve custom durations for one-off Coach sessions as well as recurring
+-- group sessions. The snapshot trigger fills recurring sessions from the group.
+CREATE OR REPLACE FUNCTION public.create_coach_extra_training(
+  p_group_id uuid,
+  p_session_date date,
+  p_start_time time,
+  p_duration_minutes integer,
+  p_training_type text,
+  p_title text,
+  p_focus text DEFAULT NULL,
+  p_venue text DEFAULT NULL,
+  p_notes text DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_user uuid := auth.uid();
+  v_id uuid;
+BEGIN
+  IF v_user IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+  IF p_group_id IS NULL OR p_session_date IS NULL OR p_start_time IS NULL THEN
+    RAISE EXCEPTION 'Group, date and start time are required';
+  END IF;
+  IF p_duration_minutes IS NULL OR p_duration_minutes NOT BETWEEN 15 AND 360 THEN
+    RAISE EXCEPTION 'Session duration must be between 15 and 360 minutes';
+  END IF;
+  IF p_title IS NULL OR length(btrim(p_title)) NOT BETWEEN 1 AND 120 THEN
+    RAISE EXCEPTION 'Session title must be between 1 and 120 characters';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.training_groups
+    WHERE id = p_group_id AND coach_user_id = v_user
+  ) THEN RAISE EXCEPTION 'Coach access required'; END IF;
+
+  INSERT INTO public.training_group_sessions(
+    group_id, session_date, start_time, title, status, training_type,
+    venue, notes, duration_minutes
+  ) VALUES (
+    p_group_id, p_session_date, p_start_time, btrim(p_title), 'scheduled',
+    coalesce(nullif(btrim(p_training_type), ''), 'other'),
+    nullif(btrim(p_venue), ''), nullif(btrim(p_notes), ''), p_duration_minutes
+  ) RETURNING id INTO v_id;
+  RETURN v_id;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.create_coach_extra_training(uuid,date,time,integer,text,text,text,text,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_coach_extra_training(uuid,date,time,integer,text,text,text,text,text) TO authenticated;
