@@ -21,7 +21,7 @@ BEGIN
   -- Lock old/new sessions in deterministic order so concurrent row moves do
   -- not deadlock by acquiring the same pair in opposite order.
   FOR v_session IN
-    SELECT s.id, s.locked, s.status
+    SELECT s.id, s.locked, s.status, s.session_date
     FROM public.training_group_sessions s
     WHERE s.id = ANY(v_session_ids)
     ORDER BY s.id
@@ -30,6 +30,9 @@ BEGIN
     IF coalesce(v_session.locked, false)
        OR v_session.status IN ('cancelled', 'completed') THEN
       RAISE EXCEPTION 'Attendance is locked for this session';
+    END IF;
+    IF v_session.session_date > (now() AT TIME ZONE 'Asia/Kolkata')::date THEN
+      RAISE EXCEPTION 'Attendance cannot be recorded before the training date';
     END IF;
   END LOOP;
 
@@ -52,7 +55,7 @@ DECLARE
   v_active_count integer;
   v_missing_count integer;
 BEGIN
-  IF NEW.status = 'completed' AND OLD.status IS DISTINCT FROM 'completed' THEN
+  IF NEW.status = 'completed' AND (OLD.status IS DISTINCT FROM 'completed' OR (NEW.locked IS TRUE AND OLD.locked IS DISTINCT FROM TRUE)) THEN
     IF NEW.locked IS DISTINCT FROM true THEN
       RAISE EXCEPTION 'Lock attendance before completing the session';
     END IF;
