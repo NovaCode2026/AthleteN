@@ -78,7 +78,7 @@ test("AI Coach uses subscription quota first, then a separately metered reward c
   assert.match(aiCoach, /cancelSelectedReservation\(budgetAdmin, reservationId, userId, reservationKind\)/);
   assert.match(aiCoach, /cancel_reward_ai_usage/);
   assert.match(aiCoach, /planId !== "free" && !activeSubscription/);
-  assert.match(aiCoach, /reserve_athleten_ai_budget/);
+  assert.match(aiCoach, /api_cost_minor:0/);
 });
 
 test("bonus AI reservations are server-only, expire with their source credits, and can be safely refunded", () => {
