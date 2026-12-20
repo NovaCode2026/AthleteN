@@ -5,11 +5,12 @@ import { readFileSync } from 'node:fs';
 const plans = readFileSync('AthleteN-Mobile/src/app/plans.tsx', 'utf8');
 const support = readFileSync('AthleteN-Mobile/src/app/support.tsx', 'utf8');
 
-test('Coach and Academy plans offer a private role-review request before checkout', () => {
+test('free launch offers Coach and Academy account-role requests with admin review', () => {
   assert.match(plans, /\/support\?role=coach/);
   assert.match(plans, /\/support\?role=academy_admin/);
-  assert.match(plans, /REQUEST ROLE REVIEW/);
-  assert.match(plans, /approval.*separate.*billing/i);
+  assert.match(plans, /AthleteN Admin reviews each request/);
+  assert.match(plans, /does not immediately grant Coach or Academy permissions/);
+  assert.doesNotMatch(plans, /create-checkout|monthlyPrice|yearlyPrice/);
 });
 
 test('role-review tickets are prefilled and forced private', () => {
@@ -19,8 +20,6 @@ test('role-review tickets are prefilled and forced private', () => {
   assert.match(support, /p_visibility:roleRequest\?'private':visibility/);
 });
 
-test('checkout remains disabled and subscription activation is not client-triggered', () => {
-  assert.match(plans, /const PAID_CHECKOUT_ENABLED = false/);
-  assert.match(plans, /create-checkout/);
-  assert.doesNotMatch(plans, /switch_my_product_role/);
+test('role assignment cannot be performed by the client', () => {
+  assert.doesNotMatch(plans, /switch_my_product_role|setProfile\(\{[^}]*role/);
 });
