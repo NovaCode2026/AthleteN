@@ -1,70 +1,82 @@
--- Free-launch access for saved AI reports.
--- Reports remain private to their owner. Coach and Academy access still depends
--- on the verified profile role; Academy owners must have a verified active setup.
--- No paid plan or active subscription is required.
+-- Free-launch access for AI match and monthly reports.
+-- Reports remain private to their owner and bound to the owner's approved role.
+-- Subscription and per-user monthly AI quotas are intentionally not consulted.
+DROP POLICY IF EXISTS "AI reports require active paid entitlement to read"
+  ON public.ai_intelligence_reports;
+DROP POLICY IF EXISTS "AI reports require active matching paid entitlement"
+  ON public.ai_intelligence_reports;
+DROP POLICY IF EXISTS "AI reports are readable by their owner during free launch"
+  ON public.ai_intelligence_reports;
+DROP POLICY IF EXISTS "AI reports can be created by their owner during free launch"
+  ON public.ai_intelligence_reports;
 
-drop policy if exists "AI reports are readable by their owner" on public.ai_intelligence_reports;
-drop policy if exists "AI reports require active paid entitlement to read" on public.ai_intelligence_reports;
-drop policy if exists "AI reports require active matching paid entitlement" on public.ai_intelligence_reports;
-drop policy if exists "AI reports are readable by their owner during free launch" on public.ai_intelligence_reports;
-drop policy if exists "AI reports can be created by their owner during free launch" on public.ai_intelligence_reports;
-
-create policy "AI reports are readable by their owner during free launch"
-  on public.ai_intelligence_reports
-  for select
-  to authenticated
-  using (
-    (select auth.uid()) = user_id
-    and exists (
-      select 1 from public.profiles p
-      where p.user_id = (select auth.uid())
-        and p.role in ('athlete', 'coach', 'academy_admin')
-        and (
-          p.role <> 'academy_admin'
-          or (
-            p.academy_id is not null
-            and exists (
-              select 1 from public.academies a
-              where a.id = p.academy_id
-                and a.owner_user_id = p.user_id
-                and a.status = 'active'
-                and a.setup_completed = true
-                and a.contact_email_verified_at is not null
+CREATE POLICY "AI reports are readable by their owner during free launch"
+  ON public.ai_intelligence_reports
+  FOR SELECT
+  TO authenticated
+  USING (
+    (SELECT auth.uid()) = user_id
+    AND EXISTS (
+      SELECT 1
+      FROM public.profiles p
+      WHERE p.user_id = (SELECT auth.uid())
+        AND subject_role = CASE
+          WHEN p.role = 'academy' THEN 'academy_admin'
+          ELSE p.role
+        END
+        AND p.role IN ('athlete', 'coach', 'academy_admin', 'academy')
+        AND public.is_age_approved(p.user_id)
+        AND (
+          p.role NOT IN ('academy_admin', 'academy')
+          OR (
+            p.academy_id IS NOT NULL
+            AND EXISTS (
+              SELECT 1
+              FROM public.academies a
+              WHERE a.id = p.academy_id
+                AND a.owner_user_id = p.user_id
+                AND a.status = 'active'
+                AND a.setup_completed = true
+                AND a.contact_email_verified_at IS NOT NULL
             )
           )
         )
     )
   );
 
-create policy "AI reports can be created by their owner during free launch"
-  on public.ai_intelligence_reports
-  for insert
-  to authenticated
-  with check (
-    (select auth.uid()) = user_id
-    and subject_role = (
-      select case when p.role = 'academy' then 'academy_admin' else p.role end
-      from public.profiles p
-      where p.user_id = (select auth.uid())
-      limit 1
-    )
-    and exists (
-      select 1 from public.profiles p
-      where p.user_id = (select auth.uid())
-        and p.role in ('athlete', 'coach', 'academy_admin')
-        and (
-          p.role <> 'academy_admin'
-          or (
-            p.academy_id is not null
-            and exists (
-              select 1 from public.academies a
-              where a.id = p.academy_id
-                and a.owner_user_id = p.user_id
-                and a.status = 'active'
-                and a.setup_completed = true
-                and a.contact_email_verified_at is not null
+CREATE POLICY "AI reports can be created by their owner during free launch"
+  ON public.ai_intelligence_reports
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    (SELECT auth.uid()) = user_id
+    AND subject_role IN ('athlete', 'coach', 'academy_admin')
+    AND EXISTS (
+      SELECT 1
+      FROM public.profiles p
+      WHERE p.user_id = (SELECT auth.uid())
+        AND subject_role = CASE
+          WHEN p.role = 'academy' THEN 'academy_admin'
+          ELSE p.role
+        END
+        AND p.role IN ('athlete', 'coach', 'academy_admin', 'academy')
+        AND public.is_age_approved(p.user_id)
+        AND (
+          p.role NOT IN ('academy_admin', 'academy')
+          OR (
+            p.academy_id IS NOT NULL
+            AND EXISTS (
+              SELECT 1
+              FROM public.academies a
+              WHERE a.id = p.academy_id
+                AND a.owner_user_id = p.user_id
+                AND a.status = 'active'
+                AND a.setup_completed = true
+                AND a.contact_email_verified_at IS NOT NULL
             )
           )
         )
     )
   );
+
+-- The original owner-only DELETE policy is intentionally preserved.
