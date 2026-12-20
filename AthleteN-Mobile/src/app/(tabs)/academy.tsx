@@ -541,7 +541,7 @@ export default function Academy(){
 
   {tab==='Attendance'?<View style={{gap:10}}>
    <Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>Academy Attendance</Text>
-   <Text style={{color:c.muted,fontSize:10,lineHeight:16}}>Academy administrators can mark attendance and complete sessions directly, even when no Coach is assigned. Coach access is optional.</Text>
+   <Text style={{color:c.muted,fontSize:10,lineHeight:16}}>Academy administrators can mark attendance and complete sessions directly, even when no Coach is assigned. Coaches can still record attendance in their assigned training groups. Coach access is optional.</Text>
    <View style={{flexDirection:'row',gap:8}}>
     <Stat icon="calendar" label="Attendance rate" value={academyAttendanceRate+'%'} sub="Present + late / marked"/>
     <Stat icon="people" label="Marked records" value={markedAttendance.length} sub="All visible sessions"/>
