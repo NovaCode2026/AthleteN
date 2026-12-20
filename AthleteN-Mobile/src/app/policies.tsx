@@ -1,11 +1,15 @@
 import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import { useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Alert } from 'react-native';
+import { useAuth } from '@/context/AuthContext';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/theme';
 
 const c = Colors.dark;
-const POLICY_VERSION = '2026-10-12';
+const POLICY_VERSION = '2026-12-20';
+const AI_CONSENT_VERSION = '2026-12-20';
 
 const privacySections = [
   ['What we collect', 'Depending on the features you use, AthleteN may collect account information, athlete profile information, training and performance information, messages and reports, connected-service information, transaction status, and technical/security information.'],
@@ -36,10 +40,14 @@ const termSections = [
 ];
 
 export default function PoliciesScreen() {
+  const { session } = useAuth();
+  const [aiConsentAccepted, setAiConsentAccepted] = useState(false);
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<'privacy' | 'terms'>(params.tab === 'terms' ? 'terms' : 'privacy');
   const sections = tab === 'privacy' ? privacySections : termSections;
+
+  useState(() => { void (async () => { if (session?.user.id) { const value = await AsyncStorage.getItem('athleten-ai-provider-consent:' + session.user.id); setAiConsentAccepted(value === AI_CONSENT_VERSION); } })(); });
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -78,6 +86,21 @@ export default function PoliciesScreen() {
           </View>
         ))}
 
+        {tab === 'terms' ? (
+          <View style={styles.aiConsent}>
+            <Text style={styles.heading}>AI Coach — third-party data processing consent</Text>
+            <Text style={styles.body}>When you use AI Coach, your chat messages and selected AthleteN training, competition, match, goal and medal records are sent to Groq, an external AI provider, to generate replies. Weight records and dedicated injury logs are excluded. Free-text notes may contain personal information. Groq processes the submitted information under its own service terms and privacy practices. AI Coach will not send a request until you explicitly accept this separate consent. You can withdraw consent by contacting novacode.create@gmail.com; AI Coach will then stop sending data until you accept again. This consent is separate from general acceptance of the Terms.</Text>
+            <Text style={styles.consentStatus}>{aiConsentAccepted ? 'AI data-sharing consent accepted for this policy version.' : 'AI data-sharing consent has not been accepted.'}</Text>
+            <Pressable style={styles.consentButton} onPress={() => {
+              if (!session?.user.id) { Alert.alert('Sign in required', 'Sign in to save your AI Coach consent.'); return; }
+              Alert.alert('Confirm AI data sharing', 'I understand that my messages and the listed AthleteN records will be sent to Groq to generate AI Coach replies.', [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'I agree', onPress: () => { void AsyncStorage.setItem('athleten-ai-provider-consent:' + session.user.id, AI_CONSENT_VERSION).then(() => setAiConsentAccepted(true)); } }
+              ]);
+            }}><Text style={styles.consentButtonText}>{aiConsentAccepted ? 'RECONFIRM AI CONSENT' : 'AGREE TO AI DATA PROCESSING'}</Text></Pressable>
+          </View>
+        ) : null}
+
         <View style={styles.contact}>
           <Text style={styles.contactTitle}>Questions or privacy requests?</Text>
           <Text style={styles.body}>Email novacode.create@gmail.com</Text>
@@ -110,6 +133,7 @@ const styles = StyleSheet.create({
   section:{paddingVertical:14,borderBottomWidth:1,borderBottomColor:c.border},
   heading:{color:c.text,fontSize:14,fontWeight:'900',marginBottom:6},
   body:{color:c.muted,fontSize:12,lineHeight:19},
+  aiConsent:{marginTop:18,padding:17,borderRadius:16,backgroundColor:c.surface,borderWidth:1,borderColor:c.accentDeep,gap:10},consentStatus:{color:c.accentBright,fontSize:11,fontWeight:'800'},consentButton:{backgroundColor:c.accent,paddingVertical:13,paddingHorizontal:14,borderRadius:12,alignItems:'center'},consentButtonText:{color:'#fff',fontSize:10,fontWeight:'900',letterSpacing:.7},
   contact:{marginTop:20,padding:17,borderRadius:16,backgroundColor:c.surface,borderWidth:1,borderColor:c.borderStrong},
   contactTitle:{color:c.text,fontSize:13,fontWeight:'900',marginBottom:5},
   footer:{color:c.muted,fontSize:10,lineHeight:16,marginTop:20},
