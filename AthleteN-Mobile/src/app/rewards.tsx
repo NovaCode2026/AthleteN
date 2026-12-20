@@ -130,7 +130,7 @@ export default function RewardsScreen() {
       const response = await fetch(base + '/.netlify/functions/create-reward-ad-session', {
         method: 'POST',
         headers: {
-          Authorization: 'Bearer ' + session.access_token,
+          Authorization: 'Bearer ' + (session?.access_token ?? ''),
           'Content-Type': 'application/json'
         },
         body: '{}'
