@@ -81,6 +81,7 @@ export default function CoachTraining(){
   if(!selectedSession)return;
   if(selectedSession.status==='cancelled')return Alert.alert('Session cancelled','Cancelled sessions cannot be completed.');
   if(selectedSession.session_date>todayIST())return Alert.alert('Session is in the future','Attendance can be finalized after the scheduled training date.');
+  if(!selectedAthletes.every(id=>['present','late','absent','excused'].includes(attendance[id])))return Alert.alert('Attendance incomplete','Mark every active athlete present, late, absent or excused before completing the session.');
   setBusy(true);
   const {error}=await supabase.from('training_group_sessions')
    .update({locked:true,status:'completed',completed_at:new Date().toISOString(),updated_at:new Date().toISOString()})
