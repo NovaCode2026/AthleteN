@@ -7,6 +7,7 @@ const webApp = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
 const webCheckout = readFileSync(new URL("../netlify/functions/create-checkout.mjs", import.meta.url), "utf8");
 const webTrialCheckout = readFileSync(new URL("../netlify/functions/create-trial-checkout.mjs", import.meta.url), "utf8");
 const mobilePlans = readFileSync(new URL("../AthleteN-Mobile/src/app/plans.tsx", import.meta.url), "utf8");
+const roleMigration = readFileSync(new URL("../supabase/migrations/20261220170000_free_launch_coach_academy_access.sql", import.meta.url), "utf8");
 
 test("web and mobile access screens present free launch and only Coach or Academy account requests", () => {
   assert.match(webApp, /Everything is free\./);
@@ -16,6 +17,9 @@ test("web and mobile access screens present free launch and only Coach or Academ
   assert.match(mobilePlans, /\/support\?role=coach/);
   assert.match(mobilePlans, /\/support\?role=academy_admin/);
   assert.doesNotMatch(mobilePlans, /create-checkout|monthlyPrice|yearlyPrice|PAID_CHECKOUT_ENABLED/);
+  assert.match(roleMigration, /p\.role = 'coach'/);
+  assert.match(roleMigration, /create_academy_workspace/);
+  assert.doesNotMatch(roleMigration, /public\.subscriptions/);
 });
 
 test("web subscription and trial API endpoints fail closed during Free launch", () => {
