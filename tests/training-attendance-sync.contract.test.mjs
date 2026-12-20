@@ -10,27 +10,65 @@ const trainingScreen = readFileSync(
   new URL('../AthleteN-Mobile/src/app/training.tsx', import.meta.url),
   'utf8'
 );
+const coachTrainingScreen = readFileSync(
+  new URL('../AthleteN-Mobile/src/app/coach-training.tsx', import.meta.url),
+  'utf8'
+);
 
-test('coach and academy attendance creates one canonical athlete training record', () => {
+test('one completed group session creates at most one canonical athlete training record', () => {
   assert.match(migration, /source_training_group_session_id uuid/);
   assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS training_sessions_group_session_athlete_uidx/);
-  assert.match(migration, /attendance\.status IN \('present', 'late'\)/);
-  assert.match(migration, /greatest\(1, coalesce\(group_row\.duration_minutes, 1\)\)/);
+  assert.match(migration, /a\.status IN \('present','late'\)/);
+  assert.match(migration, /s\.status = 'completed'/);
+  assert.match(migration, /s\.locked = true/);
   assert.match(migration, /ON CONFLICT \(source_training_group_session_id, user_id\)/);
 });
 
-test('attendance changes and session schedule edits keep generated records in sync', () => {
-  assert.match(migration, /AFTER INSERT OR UPDATE OR DELETE ON public\.training_group_attendance/);
-  assert.match(migration, /AFTER UPDATE ON public\.training_group_sessions/);
-  assert.match(migration, /AFTER UPDATE ON public\.training_groups/);
+test('scheduled and cancelled sessions never count as completed training', () => {
+  assert.match(migration, /s\.status = 'completed'[\s\S]*?s\.locked = true/);
+  assert.match(migration, /s\.status = 'completed'[\s\S]*?s\.locked = true/);
   assert.match(migration, /DELETE FROM public\.training_sessions generated/);
-  assert.match(migration, /session\.status <> 'cancelled'/);
+  assert.match(coachTrainingScreen, /status:'completed'/);
+  assert.match(coachTrainingScreen, /Session is in the future/);
 });
 
-test('athlete training history identifies synced records and protects them from manual deletion', () => {
+test('session and actual attendance durations are snapshotted', () => {
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS duration_minutes integer/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS attended_minutes integer/);
+  assert.match(migration, /source_actual_minutes/);
+  assert.match(migration, /public\.training_sessions\.minutes/);
+  assert.match(migration, /status = 'scheduled' AND locked = false/);
+  assert.match(migration, /p_duration_minutes/);
+  assert.match(coachTrainingScreen, /ACTUAL MINUTES ATTENDED/);
+});
+
+test('attendance moves update both the previous and new source sessions', () => {
+  assert.match(migration, /v_old_session := OLD\.session_id/);
+  assert.match(migration, /v_new_session := NEW\.session_id/);
+  assert.match(migration, /sync_training_group_session_training_records\(v_old_session\)/);
+  assert.match(migration, /sync_training_group_session_training_records\(v_new_session\)/);
+});
+
+test('attendance changes are audited and locked records cannot be silently edited', () => {
+  assert.match(migration, /training_group_attendance_audit/);
+  assert.match(migration, /audit_training_group_attendance_change/);
+  assert.match(migration, /guard_locked_training_group_attendance/);
+  assert.match(migration, /Attendance is locked for this session/);
+});
+
+test('athletes can request a review without editing coach-owned attendance', () => {
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.training_attendance_disputes/);
+  assert.match(migration, /training_attendance_disputes_insert/);
+  assert.match(migration, /athlete_user_id = \(SELECT auth\.uid\(\)\)/);
+  assert.match(trainingScreen, /training_attendance_disputes/);
+  assert.match(trainingScreen, /REPORT AN ATTENDANCE ISSUE/);
+});
+
+test('training history identifies synced records, includes them in workload, and protects them from manual deletion', () => {
   assert.match(trainingScreen, /source_training_group_session_id/);
   assert.match(trainingScreen, /source_group_name/);
   assert.match(trainingScreen, /source_start_time/);
   assert.match(trainingScreen, /Attendance-linked record/);
   assert.match(trainingScreen, /!item\.source_training_group_session_id/);
+  assert.match(trainingScreen, /items\.filter\(x=>String\(x\.session_date\)/);
 });
