@@ -137,6 +137,8 @@ test('attendance writes serialize with session completion and empty rosters cann
   assert.ok(edgeCaseMigration.includes("NEW.locked IS TRUE AND OLD.locked IS DISTINCT FROM TRUE"));
   assert.match(edgeCaseMigration, /v_active_count = 0/);
   assert.match(edgeCaseMigration, /A training session needs at least one active athlete/);
+  assert.match(edgeCaseMigration, /Completed sessions cannot be reopened, unlocked or edited/);
+  assert.match(edgeCaseMigration, /BEFORE UPDATE ON public\.training_group_sessions/);
   assert.match(edgeCaseMigration, /Mark attendance for every active athlete/);
   assert.match(academyScreen, /Add at least one active athlete to this training group/);
   assert.match(academyScreen, /attendanceAthletes\.length>0/);
@@ -163,6 +165,7 @@ test('future and locked Academy attendance screens are explicitly read-only', ()
   assert.match(academyScreen, /UPCOMING · ATTENDANCE NOT OPEN/);
   assert.match(academyScreen, /LOCKED · ATTENDANCE READ-ONLY/);
   assert.match(academyScreen, /CANCELLED · READ-ONLY/);
+  assert.match(academyScreen, /'CANCELLED':'LOCKED'/);
   assert.match(academyScreen, /attendanceSession\.session_date>getIndiaDateIso\(\)/);
   assert.match(academyScreen, /attendanceSession\.session_date<=getIndiaDateIso\(\)/);
   assert.match(academyScreen, /attendance opens on the scheduled date/);
