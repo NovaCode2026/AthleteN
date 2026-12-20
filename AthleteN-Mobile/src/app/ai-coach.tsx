@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View, StyleSheet } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/context/AuthContext';
+import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 
@@ -11,6 +12,7 @@ type Conversation = { id: string };
 
 export default function AICoachScreen() {
   const { session } = useAuth();
+  const router = useRouter();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [prompt, setPrompt] = useState('');
@@ -27,7 +29,7 @@ export default function AICoachScreen() {
       setLoading(true);
       try {
         const consentValue = await AsyncStorage.getItem('athleten-ai-provider-consent:' + session.user.id);
-        if (active) setConsent(consentValue === 'accepted');
+        if (active) setConsent(consentValue === '2026-12-20');
         const { data: chats, error: chatError } = await supabase.from('ai_chat_conversations')
           .select('id').eq('user_id', session.user.id).order('updated_at', { ascending: false }).limit(1);
         if (chatError) throw chatError;
@@ -55,22 +57,12 @@ export default function AICoachScreen() {
     const question = prompt.trim();
     if (!question || busy || !session?.user.id) return;
     if (!consent) {
-      Alert.alert(
-        'AI provider data sharing',
-        'Your message and selected AthleteN training, competition, match, goal and medal records will be sent to Groq to generate replies. Weight and dedicated injury logs are excluded. Free-text notes may contain personal details. Do you consent?',
-        [
-          { text: 'Not now', style: 'cancel' },
-          { text: 'Agree and continue', onPress: () => {
-            setConsent(true);
-            void AsyncStorage.setItem('athleten-ai-provider-consent:' + session.user.id, 'accepted');
-            setTimeout(() => void sendQuestion(question), 0);
-          } }
-        ]
-      );
+      router.push('/policies?tab=terms');
+      setError('Review the AI Coach data-processing section in Terms & Conditions and give separate consent before using AI Coach.');
       return;
     }
     await sendQuestion(question);
-  }, [prompt, busy, session?.user.id, consent, conversation, turns]);
+  }, [prompt, busy, session?.user.id, consent, conversation, turns, router]);
 
   async function ensureConversation() {
     if (conversation) return conversation;
@@ -158,7 +150,7 @@ export default function AICoachScreen() {
           {busy ? <ActivityIndicator color="#fff" size="small"/> : <Text style={s.sendText}>↑</Text>}
         </Pressable>
       </View>
-      <Text style={s.privacy}>Messages are saved to your AthleteN account. Provider consent is requested before the first AI request. Do not share information you do not want sent to Groq.</Text>
+      <Text style={s.privacy}>Messages are saved to your AthleteN account. AI data-sharing consent is managed in Terms & Conditions. Do not share information you do not want sent to Groq.</Text>
     </KeyboardAvoidingView>
   );
 }
