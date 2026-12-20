@@ -16,7 +16,7 @@ import { DateField } from '@/components/date-field';
 
 type Tab='Dashboard'|'People'|'Coaches'|'Training'|'Attendance'|'Events'|'Calendar'|'Intelligence'|'Achievements'|'Approvals'|'Communication'|'Documents'|'Finance';
 type Member={user_id:string;role:string;status:string;full_name?:string|null;belt?:string|null;discipline?:string|null;username?:string|null;weight_kg?:number|null;competition_weight_category?:string|null;[key:string]:any};
-type Session={id:string;group_id:string;session_date:string;start_time:string;title:string;status:string;locked?:boolean;duration_minutes?:number|null;timing_change_reason?:string|null;timing_changed_at?:string|null;venue?:string|null};
+type Session={id:string;group_id:string;session_date:string;start_time:string;title:string;status:string;locked?:boolean;duration_minutes?:number|null;timing_change_reason?:string|null;timing_changed_at?:string|null;timing_original_session_date?:string|null;timing_original_start_time?:string|null;venue?:string|null};
 type Event={id:string;user_id?:string;name:string;starts_at:string;location?:string|null;status?:string|null;result?:string|null;coach_user_id?:string|null;discipline?:string|null;verification_status?:string|null};
 
 const academyIconMap:any={athletes:'people',coaches:'coach',training:'training',events:'event',people:'people',finance:'finance',calendar:'calendar',ai:'ai',settings:'settings',code:'searchCircle',refresh:'refresh',chevron:'arrow',documents:'file-document-outline',message:'message',bell:'bell',shield:'shield',medal:'medal'};
@@ -138,7 +138,7 @@ export default function Academy(){
 
   const groupIds=(groupResult.data||[]).map((x:any)=>x.id);
   if(groupIds.length){
-   const sessionResult=await supabase.from('training_group_sessions').select('id,group_id,session_date,start_time,title,status,venue,training_type,notes,locked,duration_minutes,timing_change_reason,timing_changed_at').in('group_id',groupIds).gte('session_date',cutoff).order('session_date',{ascending:false}).limit(400);
+   const sessionResult=await supabase.from('training_group_sessions').select('id,group_id,session_date,start_time,title,status,venue,training_type,notes,locked,duration_minutes,timing_change_reason,timing_changed_at,timing_original_session_date,timing_original_start_time').in('group_id',groupIds).gte('session_date',cutoff).order('session_date',{ascending:false}).limit(400);
    const allSessions=sessionResult.data||[];
    const attendanceResult=allSessions.length?await supabase.from('training_group_attendance').select('session_id,athlete_user_id,status,marked_at,note').in('session_id',allSessions.map((x:any)=>x.id)):({data:[],error:null} as any);
    const sessionById=new Map(allSessions.map((x:any)=>[x.id,x]));
@@ -486,7 +486,7 @@ export default function Academy(){
      <Text style={{color:c.text,fontWeight:'900'}}>{s.title}</Text>
      <Text style={{color:c.muted,fontSize:9}}>{group?.name||'Academy training'} · {formatDateDmy(s.session_date)} · {s.start_time?.slice(0,5)||'Time not set'}</Text>
      <Text style={{color:c.accentBright,fontSize:8,fontWeight:'900'}}>{group?.coach_user_id?('COACH: '+coachName(group.coach_user_id)):'ACADEMY-LED · NO COACH REQUIRED'}</Text>
-     {s.timing_changed_at?<Text style={{color:c.warning,fontSize:8}}>Temporary timing override{ s.timing_change_reason?' · '+s.timing_change_reason:''}</Text>:null}
+     {s.timing_changed_at?<Text style={{color:c.warning,fontSize:8}}>Temporary override · originally {s.timing_original_session_date?formatDateDmy(s.timing_original_session_date):'scheduled'}{s.timing_original_start_time?' at '+String(s.timing_original_start_time).slice(0,5):''}{s.timing_change_reason?' · '+s.timing_change_reason:''}</Text>:null}
      {s.status==='scheduled'&&!s.locked?<Button title={editing?'EDITING THIS SESSION':'CHANGE THIS SESSION ONLY'} secondary onPress={()=>editing?setTimingSession(null):beginTemporaryTimingChange(s)}/>:<Text style={{color:c.muted,fontSize:8,fontWeight:'900'}}>{String(s.status||'scheduled').toUpperCase()} · TIMING LOCKED</Text>}
      {editing?<View style={{gap:8,marginTop:3}}>
       <Text style={{color:c.accentBright,fontSize:8,fontWeight:'900'}}>TEMPORARY OVERRIDE · WEEKLY SCHEDULE STAYS THE SAME</Text>
