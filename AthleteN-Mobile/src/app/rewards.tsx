@@ -293,7 +293,7 @@ export default function RewardsScreen() {
             <Text style={[s.historyAmount, event.amount < 0 && { color: c.muted }]}>{event.amount > 0 ? '+' : ''}{event.amount}</Text>
           </View>
         )) : null}
-        </>
+        </> : null}
       </ScrollView>
     </SafeAreaView>
   );
