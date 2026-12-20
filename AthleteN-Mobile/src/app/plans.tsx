@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 
@@ -40,6 +40,11 @@ export default function PlansScreen() {
       <Text style={s.noteTitle}>Account verification</Text>
       <Text style={s.body}>A request does not immediately grant Coach or Academy permissions. Admin review protects athlete records and prevents unauthorised access. Academy accounts must also complete Academy Setup and contact-email verification.</Text>
     </View>
+    <View style={s.note}>
+      <Text style={s.noteTitle}>Account deletion</Text>
+      <Text style={s.body}>Account and data deletion is handled through a verified request, not an instant delete button.</Text>
+      <Pressable onPress={() => void Linking.openURL('https://athleten.netlify.app/data-deletion.html')}><Text style={s.link}>OPEN DATA DELETION INSTRUCTIONS</Text></Pressable>
+    </View>
     <Pressable style={s.back} onPress={() => router.back()}><Text style={s.backText}>GO BACK</Text></Pressable>
   </ScrollView>;
 }
@@ -60,6 +65,7 @@ const s = StyleSheet.create({
   arrow:{color:c.accentBright,fontSize:26,fontWeight:'900'},
   note:{backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:15,padding:14,gap:5},
   noteTitle:{color:c.text,fontSize:12,fontWeight:'900'},
+  link:{color:c.accentBright,fontSize:9,fontWeight:'900',letterSpacing:0.6},
   back:{borderWidth:1,borderColor:c.border,borderRadius:12,padding:13,alignItems:'center'},
   backText:{color:c.text,fontSize:9,fontWeight:'900',letterSpacing:1},
 });
