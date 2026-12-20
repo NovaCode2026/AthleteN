@@ -74,6 +74,7 @@ export default function Academy(){
  const [refreshing,setRefreshing]=useState(false);
  const [aiQuestion,setAiQuestion]=useState('');
  const [aiAnswer,setAiAnswer]=useState('');
+  const [aiConsent,setAiConsent]=useState(false);
  const [aiBusy,setAiBusy]=useState(false);
  const [aiOpen,setAiOpen]=useState(false);
 
@@ -236,6 +237,7 @@ export default function Academy(){
  }
  async function askAI(prompt?:string){
   const q=(prompt||aiQuestion).trim();if(!q||!session)return;
+  if(!aiConsent){setAiOpen(true);setAiAnswer('Review and accept the Academy AI data-sharing notice before sending a question.');return;}
   setAiBusy(true);setAiAnswer('');setAiOpen(true);
   const context='Academy: '+(academy?.name||'AthleteN Academy')+'; active athletes: '+athletes+'; active coaches: '+coaches+'; active training groups: '+activeGroups+'; recent and upcoming competitions: '+events.length+'; training logs in the last 90 days: '+trainingLogs.length+'; recorded training hours: '+Math.round(totalTrainingMinutes/60*10)/10+'; academy attendance rate: '+academyAttendanceRate+'%; recorded medals: '+medalRows.length+'; certificates: '+certificateRows.length+'; linked coach-athlete relationships: '+coachLinks.length+'.';
   try{
@@ -270,6 +272,7 @@ export default function Academy(){
   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><View><Text style={{color:c.accentBright,fontSize:8,fontWeight:'900',letterSpacing:1.2}}>ATHLETEN AI</Text><Text style={{color:c.text,fontSize:20,fontWeight:'900',marginTop:3}}>Academy AI</Text></View><Pressable onPress={()=>setAiOpen(false)} style={{width:36,height:36,borderRadius:12,backgroundColor:c.surface,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.muted,fontSize:20}}>×</Text></Pressable></View>
 
   <Text style={{color:c.muted,fontSize:10,lineHeight:16}}>Ask about athletes, coaches, training, attendance, competitions, or academy operations.</Text>
+  <Pressable accessibilityRole="checkbox" accessibilityState={{checked:aiConsent}} onPress={()=>setAiConsent(value=>!value)} style={{flexDirection:'row',alignItems:'flex-start',gap:8,backgroundColor:c.background,borderRadius:11,padding:10}}><View style={{width:17,height:17,borderRadius:4,borderWidth:1,borderColor:aiConsent?c.accent:c.border,backgroundColor:aiConsent?c.accent:'transparent',alignItems:'center',justifyContent:'center'}}><Text style={{color:'#fff',fontSize:11,fontWeight:'900'}}>{aiConsent?'✓':''}</Text></View><Text style={{flex:1,color:c.muted,fontSize:9,lineHeight:14}}>I understand that my question and Academy summary metrics are sent to Groq, an external AI provider. Athlete names, weight and injury records are not included.</Text></Pressable>
   <View style={{flexDirection:'row',gap:7}}>{['Academy status?','Attendance trend?','Competition prep?'].map(x=><Pressable key={x} onPress={()=>void askAI(x)} style={{flex:1,backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:11,padding:9}}><Text style={{color:c.text,fontSize:8,fontWeight:'800'}}>{x}</Text></Pressable>)}</View>
   <View style={{backgroundColor:c.background,borderWidth:1,borderColor:c.border,borderRadius:13,flexDirection:'row',alignItems:'center'}}><TextInput value={aiQuestion} onChangeText={setAiQuestion} onSubmitEditing={()=>void askAI()} placeholder="Ask AthleteN AI…" placeholderTextColor={c.muted} style={{flex:1,color:c.text,paddingHorizontal:12,paddingVertical:12,fontSize:11}}/><Pressable onPress={()=>void askAI()} disabled={aiBusy} style={{width:45,height:42,marginRight:4,borderRadius:10,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'}}>{aiBusy?<ActivityIndicator color="#fff"/>:<Icon name="chevron" size={18} color="#fff"/>}</Pressable></View>
   {aiAnswer?<View style={{backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:13,padding:12}}><Text style={{color:c.accentBright,fontSize:8,fontWeight:'900',letterSpacing:1}}>ATHLETEN AI</Text><Text style={{color:c.text,fontSize:10,lineHeight:17,marginTop:5}}>{aiAnswer}</Text></View>:null}
