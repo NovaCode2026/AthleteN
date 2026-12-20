@@ -214,7 +214,7 @@ export default function RewardsScreen() {
           <View style={s.noticeIcon}><Icon name="shield" size={18} color={c.accentBright} /></View>
           <View style={{ flex: 1 }}>
             <Text style={s.noticeTitle}>Rewarded ads are paused during free launch</Text>
-            <Text style={s.noticeText}>AI Coach is free for every account during launch, so bonus AI credits are not needed. Existing reward history is preserved. Rewarded ads remain unavailable until a separately reviewed future release; your AthleteN access is not affected.</Text>
+            <Text style={s.noticeText}>AI Coach is free for every account during launch, so bonus AI credits are not needed. Existing reward history is preserved. Rewarded ads remain unavailable until a separately reviewed future release. Your existing AthleteN access is not affected.</Text>
           </View>
         </View>
 
