@@ -55,9 +55,14 @@ export default function LeaderboardScreen() {
       const response = await fetch(API_BASE + '/.netlify/functions/daily-leaderboard', {
         headers: { Authorization: 'Bearer ' + session.access_token }
       });
-      const payload = await response.json().catch(() => ({})) as Payload;
-      if (!response.ok) throw new Error(payload.error || 'Leaderboard is temporarily unavailable.');
-      setData(payload);
+      const payload = await response.json().catch(() => null) as Partial<Payload> | null;
+      if (!response.ok) throw new Error(payload?.error || 'Leaderboard is temporarily unavailable.');
+      if (!payload || !Array.isArray(payload.categories) || !Array.isArray(payload.leaderboard) ||
+          !payload.categories.every(item => item && typeof item.key === 'string' && typeof item.label === 'string' && typeof item.description === 'string') ||
+          !payload.leaderboard.every(item => item && typeof item.displayName === 'string' && Number.isFinite(item.totalPoints) && item.categories && typeof item.categories === 'object')) {
+        throw new Error('Leaderboard returned an unexpected response. Please try again.');
+      }
+      setData({ ...payload, categories: payload.categories, leaderboard: payload.leaderboard } as Payload);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Leaderboard is temporarily unavailable.');
     } finally {
@@ -118,9 +123,9 @@ export default function LeaderboardScreen() {
     });
   }, [data, filter]);
 
-  const resetLabel = data?.resetsAt
-    ? new Date(data.resetsAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true })
-    : '12:00 AM';
+  // The API resets at midnight IST. Avoid locale/time zone formatting during render,
+  // which can throw on devices with incomplete Intl support.
+  const resetLabel = '12:00 AM';
 
   return (
     <SafeAreaView style={s.screen} edges={['top', 'bottom']}>

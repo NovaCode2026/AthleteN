@@ -57,8 +57,8 @@ test('Profile and competition content clear the Android status bar and tournamen
   const compete = read('../src/app/compete.tsx');
   assert.match(profile, /useSafeAreaInsets/);
   assert.match(profile, /paddingTop:Math\.max\(insets\.top,16\)/);
-  assert.match(compete, /useSafeAreaInsets/);
-  assert.match(compete, /paddingTop:Math\.max\(insets\.top,16\)/);
+  assert.match(compete, /<SafeAreaView[^>]*edges=\{\['top'\]\}/);
+  assert.match(compete, /<\/ScrollView><\/SafeAreaView>/);
   assert.match(compete, /<DateField label="DATE" value=\{date\} onChange=\{setDate\} placeholder="Select tournament date"\/><Field label="LOCATION"/);
 });
 

@@ -1,5 +1,5 @@
 import { formatDateDmy } from "../lib/format-date.mjs";
-import { useNavigationScrollToTop } from '@/components/mobile-ui';
+import { CompactPageTitle, useNavigationScrollToTop } from '@/components/mobile-ui';
 import { DateField } from '@/components/date-field';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -8,12 +8,12 @@ import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { PerformanceBars } from '@/components/performance-chart';
 import { Icon } from '@/components/mobile-ui';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const c = Colors.dark;
 
 export default function CompeteScreen() {
- const insets=useSafeAreaInsets();
+
  const scrollRef=useNavigationScrollToTop();
  const { session, profile, syncVersion } = useAuth();
  const [tournaments,setTournaments]=useState<any[]>([]); const [selected,setSelected]=useState<string|null>(null); const [matches,setMatches]=useState<any[]>([]); const [medals,setMedals]=useState<any[]>([]); const [checklist,setChecklist]=useState<any[]>([]);
@@ -35,20 +35,20 @@ export default function CompeteScreen() {
  async function addMedal(){if(!session||!medalEvent.trim()||!medalType.trim()){setMessage('Event and medal type are required.');return}setBusy(true);const {error}=await supabase.from('medals').insert({user_id:session.user.id,event_name:medalEvent.trim(),medal_type:medalType.trim(),awarded_at:medalDate.trim()||null,category:profile?.discipline||null});setBusy(false);if(error)setMessage(error.message);else{setMedalEvent('');setMedalType('');setMedalDate('');setMessage('Medal saved.');await load()}}
  async function addChecklist(){if(!session||!item.trim()){setMessage('Checklist item is required.');return}setBusy(true);const {error}=await supabase.from('competition_checklists').insert({user_id:session.user.id,item:item.trim(),category:'equipment',completed:false});setBusy(false);if(error)setMessage(error.message);else{setItem('');await load()}}
  async function toggleCheck(x:any){const {error}=await supabase.from('competition_checklists').update({completed:!x.completed}).eq('id',x.id).eq('user_id',session?.user.id);if(error)setMessage(error.message);else await load()}
- function remove(table:string,id:string,label:string){Alert.alert('Are you sure?',`Delete ${label}? This cannot be undone.`,[{text:'Cancel',style:'cancel'},{text:'Delete',style:'destructive',onPress:async()=>{setBusy(true);const {error}=await supabase.from(table).delete().eq('id',id).eq('user_id',session?.user.id);setBusy(false);if(error)setMessage(error.message);else await load()}}])}
+ function remove(table:string,id:string,label:string){Alert.alert('Are you sure?',`Delete ${label}? This cannot be undone.`,[{text:'Cancel',style:'cancel'},{text:'Delete',style:'destructive',onPress:async()=>{setBusy(true);const {error}=await supabase.from(table).delete().eq('id',id).eq('user_id',session?.user.id);setBusy(false);if(error)setMessage(error.message);else{if(table==='tournaments'&&selected===id){setSelected(null);setMatches([])}setMessage('Deleted.');await load()}}}])}
 
- return <ScrollView ref={scrollRef} style={s.screen} contentContainerStyle={[s.content,{paddingTop:Math.max(insets.top,16)}]} showsVerticalScrollIndicator={false}>
-  <View><Text style={s.kicker}>ATHLETEN PERFORMANCE</Text><Text style={s.title}>Compete</Text><Text style={s.sub}>Events, matches, medals and your competition checklist.</Text></View>
+ return <SafeAreaView style={s.screen} edges={['top']}><ScrollView ref={scrollRef} style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+  <CompactPageTitle eyebrow="ATHLETEN PERFORMANCE" title="Compete" subtitle="Events, matches, medals and your competition checklist."/>
   <View style={s.summary}><View><Text style={s.summaryKicker}>ATHLETE</Text><Text style={s.summaryTitle}>{profile?.discipline||'Taekwondo'} competitor</Text></View><Icon name="event" size={30} color={c.accentBright}/></View>
   <Section title="ADD TOURNAMENT"><Field label="TOURNAMENT NAME *" value={name} onChangeText={setName} placeholder="State / National Championship"/><DateField label="DATE" value={date} onChange={setDate} placeholder="Select tournament date"/><Field label="LOCATION" value={location} onChangeText={setLocation} placeholder="Venue"/><Button title="SAVE TOURNAMENT" onPress={addTournament} busy={busy}/></Section>
   <SectionHeader title="TOURNAMENTS" count={tournaments.length}/>
   <PerformanceBars title="Medal record" subtitle="Saved competition results" data={medalChart} unit="" accent={c.accentBright}/>
-  {!tournaments.length?<Empty text="No tournaments saved yet."/>:tournaments.map(t=><Pressable key={t.id} onPress={()=>setSelected(t.id)} style={[s.event,t.id===selected&&s.eventActive]}><View style={s.eventTop}><View style={s.eventIcon}><Icon name="event" size={17} color={c.accentBright}/></View><View style={s.eventCopy}><Text style={s.eventTitle}>{t.name}</Text><Text style={s.meta}>{t.starts_at?formatDateDmy(t.starts_at):'Date not set'}{t.location?' • '+t.location:''}</Text></View><Icon name="arrow" size={16} color={c.muted}/></View><Text style={s.status}>{(t.status||'planned').toUpperCase()}</Text></Pressable>)}
+  {!tournaments.length?<Empty text="No tournaments saved yet."/>:tournaments.map(t=><Pressable key={t.id} onPress={()=>setSelected(t.id)} style={[s.event,t.id===selected&&s.eventActive]}><View style={s.eventTop}><View style={s.eventIcon}><Icon name="event" size={17} color={c.accentBright}/></View><View style={s.eventCopy}><Text style={s.eventTitle}>{t.name}</Text><Text style={s.meta}>{t.starts_at?formatDateDmy(t.starts_at):'Date not set'}{t.location?' • '+t.location:''}</Text></View><Icon name="arrow" size={16} color={c.muted}/></View><Text style={s.status}>{(t.status||'planned').toUpperCase()}</Text><Pressable accessibilityRole="button" accessibilityLabel={'Delete tournament '+t.name} onPress={(event)=>{event.stopPropagation();remove('tournaments',t.id,'tournament “'+t.name+'” and its associated matches and checklist items')}}><Text style={s.delete}>DELETE TOURNAMENT</Text></Pressable></Pressable>)}
   {selected&&<Section title="MATCHES"><Field label="OPPONENT *" value={opponent} onChangeText={setOpponent} placeholder="Opponent name"/><View style={s.row}><View style={s.half}><Field label="ROUND" value={round} onChangeText={setRound} placeholder="Final"/></View><View style={s.half}><Field label="SCORE" value={score} onChangeText={setScore} placeholder="12-8"/></View></View><Field label="RESULT" value={result} onChangeText={setResult} placeholder="Win / Loss / Pending"/><Button title="SAVE MATCH" onPress={addMatch} busy={busy}/>{matches.map(m=><View style={s.inner} key={m.id}><View style={s.eventTop}><Text style={s.eventTitle}>{m.opponent_name}</Text><Text style={s.link}>{m.result||'Pending'}</Text></View><Text style={s.meta}>{m.round_name||'Round not set'}{m.score?' • '+m.score:''}</Text><Pressable onPress={()=>remove('matches',m.id,`match vs ${m.opponent_name}`)}><Text style={s.delete}>DELETE</Text></Pressable></View>)}{!matches.length&&<Text style={s.meta}>No matches recorded for this tournament.</Text>}</Section>}
   <Section title="MEDALS"><Field label="EVENT *" value={medalEvent} onChangeText={setMedalEvent} placeholder="Event name"/><Field label="MEDAL TYPE *" value={medalType} onChangeText={setMedalType} placeholder="Gold / Silver / Bronze"/><DateField label="AWARDED DATE" value={medalDate} onChange={setMedalDate} placeholder="Select awarded date"/><Button title="SAVE MEDAL" onPress={addMedal} busy={busy}/>{medals.map(m=><View style={s.inner} key={m.id}><View style={s.eventTop}><Text style={s.eventTitle}>{m.event_name}</Text><Text style={s.link}>{m.medal_type}</Text></View><Text style={s.meta}>{m.awarded_at?formatDateDmy(m.awarded_at):'Date not set'}{m.category?' • '+m.category:''}</Text><Pressable onPress={()=>remove('medals',m.id,`the ${m.medal_type} medal for ${m.event_name}`)}><Text style={s.delete}>DELETE</Text></Pressable></View>)}</Section>
   <Section title="COMPETITION CHECKLIST"><Field label="NEW ITEM *" value={item} onChangeText={setItem} placeholder="Passport / dobok / protector"/><Button title="ADD CHECKLIST ITEM" onPress={addChecklist} busy={busy}/>{checklist.map(x=><View style={s.checkRow} key={x.id}><Pressable onPress={()=>toggleCheck(x)} style={[s.check,x.completed&&s.checkDone]}><Icon name={x.completed?'check':'empty'} size={15} color={x.completed?'#fff':c.muted}/></Pressable><Text style={[s.checkLabel,x.completed&&s.done]}>{x.item}</Text><Pressable onPress={()=>remove('competition_checklists',x.id,`checklist item “${x.item}”`)}><Icon name="delete" size={14} color={c.danger}/></Pressable></View>)}</Section>
   {message?<Text style={s.message}>{message}</Text>:null}
- </ScrollView>
+ </ScrollView></SafeAreaView>
 }
 
 function Section({title,children}:{title:string;children:React.ReactNode}){return <View style={s.sectionBlock}><Text style={s.section}>{title}</Text><View style={s.card}>{children}</View></View>}

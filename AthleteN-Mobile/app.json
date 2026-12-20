@@ -2,7 +2,7 @@
   "expo": {
     "name": "AthleteN",
     "slug": "athleten",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "athleten",
@@ -14,7 +14,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.novacode.athleten",
-      "versionCode": 6
+      "versionCode": 7
     },
     "web": {
       "output": "static",

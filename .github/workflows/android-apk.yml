@@ -83,6 +83,31 @@ jobs:
                   file.write_text(updated)
           print(f"Converted {len(converted)} WebP assets to PNG")
           PY
+      - name: Configure Firebase for Android
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "Firebase configuration is unavailable for this build."
+          else
+            python3 - <<'PY'
+          import base64, json, os
+          from pathlib import Path
+          raw = os.environ['GOOGLE_SERVICES_JSON']
+          try:
+              data = json.loads(raw)
+          except json.JSONDecodeError:
+              data = json.loads(base64.b64decode(raw, validate=True))
+          packages = [client.get('client_info', {}).get('android_client_info', {}).get('package_name') for client in data.get('client', [])]
+          if 'com.novacode.athleten' not in packages:
+              raise SystemExit('Firebase configuration does not match the AthleteN Android package.')
+          path = Path(os.environ['RUNNER_TEMP']) / 'athleten-google-services.json'
+          path.write_text(json.dumps(data))
+          path.chmod(0o600)
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              env.write(f'GOOGLE_SERVICES_FILE={path}\n')
+          PY
+          fi
       - name: Generate native Android project
         run: npx expo prebuild --platform android --clean --no-install
       - name: Build standalone release APK with bounded Gradle memory and workers
