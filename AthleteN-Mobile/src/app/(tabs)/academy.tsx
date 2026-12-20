@@ -266,6 +266,7 @@ export default function Academy(){
  }
  async function setAcademyAttendanceStatus(athleteId:string,status:'present'|'late'|'absent'|'excused'){
   if(!attendanceSession||attendanceSession.locked||attendanceSession.status==='completed'||attendanceSession.status==='cancelled')return;
+  if(attendanceSession.session_date>getIndiaDateIso())return alert('Attendance can be recorded on or after the training date.');
   setAttendanceBusy(true);
   const {error}=await supabase.from('training_group_attendance').upsert({
    session_id:attendanceSession.id,athlete_user_id:athleteId,status,updated_at:new Date().toISOString()
