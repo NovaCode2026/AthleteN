@@ -9,7 +9,6 @@ import { Icon as AppIcon } from '@/components/mobile-ui';
 import { Screen, Card, Button, Field, c, RefreshButton } from '@/components/mobile-ui';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { getAiLimit } from '@/lib/entitlements';
 import PlanSection from '@/components/plan-section';
 import { ACADEMY_NAV_KEY, ACADEMY_NAV_DEFAULT, ACADEMY_NAV_AVAILABLE } from '@/lib/academy-navigation';
 import { DateField } from '@/components/date-field';
@@ -77,8 +76,7 @@ export default function Academy(){
  const [aiAnswer,setAiAnswer]=useState('');
  const [aiBusy,setAiBusy]=useState(false);
  const [aiOpen,setAiOpen]=useState(false);
- const [aiUsed,setAiUsed]=useState(0);
- const [aiLimit,setAiLimit]=useState(1000);
+
  const [dataError,setDataError]=useState('');
 
  const load=async()=>{
@@ -87,18 +85,16 @@ export default function Academy(){
   const start=addDaysToDateIso(today, -6) || today;
 
   setDataError('');
-  const [a,m,cc,usage]=await Promise.all([
+  const [a,m,cc]=await Promise.all([
    supabase.from('academies').select('id,name,city,state,country,status').eq('id',profile.academy_id).maybeSingle(),
    supabase.from('academy_memberships').select('*').eq('academy_id',profile.academy_id).order('created_at',{ascending:false}),
    supabase.rpc('get_my_connection_code'),
-   supabase.from('subscription_usage').select('ai_requests_used,ai_requests_limit').eq('user_id',session?.user?.id||'').eq('usage_month',`${today.slice(0,7)}-01`).maybeSingle()
+
   ]);
   if(a.error||m.error){setDataError(a.error?.message||m.error?.message||'Could not load academy data.');}
   setAcademy(a.data);
   setSavedCode(cc.data?.code||'');
-  const fallbackLimit=getAiLimit((profile as any)?.plan_id || (profile as any)?.plan || 'academy');
-  setAiUsed(Number(usage.data?.ai_requests_used||0));
-  setAiLimit(Number(usage.data?.ai_requests_limit||fallbackLimit));
+
   const base=(m.data||[]) as any[];
   const ids=base.map(x=>x.user_id);
   if(ids.length){
@@ -240,17 +236,13 @@ export default function Academy(){
  }
  async function askAI(prompt?:string){
   const q=(prompt||aiQuestion).trim();if(!q||!session)return;
-  if(aiUsed>=aiLimit){setAiAnswer('You have reached this month’s Academy AI limit. Your allowance resets at the start of next month.');setAiOpen(true);return;}
-  setAiBusy(true);setAiAnswer('');
-  const {data:reservation,error:reserveError}=await supabase.rpc('reserve_ai_usage',{p_user_id:session.user.id,p_plan_id:(profile as any)?.plan_id || (profile as any)?.plan || 'academy',p_topic:'Academy AI',p_monthly_limit:aiLimit});
-  if(reserveError||!reservation){setAiBusy(false);setAiAnswer('AI limit reached or your Academy AI entitlement is not active.');setAiOpen(true);return;}
-  setAiUsed(v=>v+1);setAiOpen(true);
+  setAiBusy(true);setAiAnswer('');setAiOpen(true);
   const context='Academy: '+(academy?.name||'AthleteN Academy')+'; active athletes: '+athletes+'; active coaches: '+coaches+'; active training groups: '+activeGroups+'; recent and upcoming competitions: '+events.length+'; training logs in the last 90 days: '+trainingLogs.length+'; recorded training hours: '+Math.round(totalTrainingMinutes/60*10)/10+'; academy attendance rate: '+academyAttendanceRate+'%; recorded medals: '+medalRows.length+'; certificates: '+certificateRows.length+'; linked coach-athlete relationships: '+coachLinks.length+'.';
   try{
    const response=await fetch('https://athleten.netlify.app/.netlify/functions/ai-coach',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({topic:'Performance Reports',prompt:context+'\nAcademy admin question: '+q})});
    const data=await response.json().catch(()=>({}));
    setAiAnswer(response.ok?String(data.answer||'No response returned.'):String(data.error||'AI Coach is unavailable right now.'));
-  }catch(e){ await supabase.rpc('cancel_ai_usage',{p_usage_id:reservation,p_user_id:session.user.id}); setAiUsed(v=>Math.max(0,v-1)); setAiAnswer('AI Coach connection failed. Your AI message was returned. Please try again.'); }
+  }catch(e){ setAiAnswer('AI Coach connection failed. Please try again.'); }
   setAiBusy(false);setAiQuestion('');
  }
 
@@ -273,13 +265,13 @@ export default function Academy(){
  const financeIncome=financeTx.filter((x:any)=>x.type==='income').reduce((n:number,x:any)=>n+Number(x.amount||0),0);
  const financeExpense=financeTx.filter((x:any)=>x.type==='expense').reduce((n:number,x:any)=>n+Number(x.amount||0),0);
  const financeBalance=financeIncome-financeExpense;
- const remaining=Math.max(0,aiLimit-aiUsed);
+
  const aiPanel=<View style={{gap:11}}>
   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><View><Text style={{color:c.accentBright,fontSize:8,fontWeight:'900',letterSpacing:1.2}}>ATHLETEN AI</Text><Text style={{color:c.text,fontSize:20,fontWeight:'900',marginTop:3}}>Academy AI</Text></View><Pressable onPress={()=>setAiOpen(false)} style={{width:36,height:36,borderRadius:12,backgroundColor:c.surface,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.muted,fontSize:20}}>×</Text></Pressable></View>
-  <View style={{backgroundColor:c.accentSoft,borderWidth:1,borderColor:c.accentDeep,borderRadius:14,padding:12}}><Text style={{color:c.accentBright,fontSize:10,fontWeight:'900'}}>{remaining.toLocaleString('en-IN')} / {aiLimit.toLocaleString('en-IN')} AI messages remaining</Text><View style={{height:6,borderRadius:4,backgroundColor:c.background,marginTop:8,overflow:'hidden'}}><View style={{height:6,width:((aiLimit?Math.min(100,(aiUsed/aiLimit)*100):100)+'%') as any,backgroundColor:c.accent}}/></View><Text style={{color:c.muted,fontSize:8,marginTop:6}}>Usage is enforced by the server for your Academy plan.</Text></View>
+
   <Text style={{color:c.muted,fontSize:10,lineHeight:16}}>Ask about athletes, coaches, training, attendance, competitions, or academy operations.</Text>
   <View style={{flexDirection:'row',gap:7}}>{['Academy status?','Attendance trend?','Competition prep?'].map(x=><Pressable key={x} onPress={()=>void askAI(x)} style={{flex:1,backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:11,padding:9}}><Text style={{color:c.text,fontSize:8,fontWeight:'800'}}>{x}</Text></Pressable>)}</View>
-  <View style={{backgroundColor:c.background,borderWidth:1,borderColor:c.border,borderRadius:13,flexDirection:'row',alignItems:'center'}}><TextInput value={aiQuestion} onChangeText={setAiQuestion} onSubmitEditing={()=>void askAI()} placeholder="Ask AthleteN AI…" placeholderTextColor={c.muted} style={{flex:1,color:c.text,paddingHorizontal:12,paddingVertical:12,fontSize:11}}/><Pressable onPress={()=>void askAI()} disabled={aiBusy||remaining<=0} style={{width:45,height:42,marginRight:4,borderRadius:10,backgroundColor:remaining>0?c.accent:c.border,alignItems:'center',justifyContent:'center'}}>{aiBusy?<ActivityIndicator color="#fff"/>:<Icon name="chevron" size={18} color="#fff"/>}</Pressable></View>
+  <View style={{backgroundColor:c.background,borderWidth:1,borderColor:c.border,borderRadius:13,flexDirection:'row',alignItems:'center'}}><TextInput value={aiQuestion} onChangeText={setAiQuestion} onSubmitEditing={()=>void askAI()} placeholder="Ask AthleteN AI…" placeholderTextColor={c.muted} style={{flex:1,color:c.text,paddingHorizontal:12,paddingVertical:12,fontSize:11}}/><Pressable onPress={()=>void askAI()} disabled={aiBusy} style={{width:45,height:42,marginRight:4,borderRadius:10,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'}}>{aiBusy?<ActivityIndicator color="#fff"/>:<Icon name="chevron" size={18} color="#fff"/>}</Pressable></View>
   {aiAnswer?<View style={{backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:13,padding:12}}><Text style={{color:c.accentBright,fontSize:8,fontWeight:'900',letterSpacing:1}}>ATHLETEN AI</Text><Text style={{color:c.text,fontSize:10,lineHeight:17,marginTop:5}}>{aiAnswer}</Text></View>:null}
  </View>;
  const bottomBar=<View style={{position:'absolute',left:10,right:10,bottom:10,backgroundColor:'#0B1019',borderWidth:1,borderColor:c.borderStrong,borderRadius:22,padding:7,shadowOpacity:.35,shadowRadius:14,elevation:12}}><View style={{flexDirection:'row',alignItems:'center',gap:5}}>{navOrder.map(id=>{const meta=ACADEMY_NAV_AVAILABLE.find(x=>x.id===id)!;const active=id===tab;return <Pressable key={id} onPress={()=>id==='AI'?setAiOpen(true):setTab(id as Tab)} style={{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:8,borderRadius:15,backgroundColor:active?c.accent:'transparent'}}><Icon name={meta.icon} size={17} color={active?'#fff':c.muted}/><Text style={{color:active?'#fff':c.muted,fontSize:7,fontWeight:'900',marginTop:3}}>{meta.label}</Text></Pressable>})}</View></View>;
@@ -529,7 +521,7 @@ export default function Academy(){
    <Card><Text style={{color:c.text,fontSize:11,fontWeight:'900'}}>Announcements and guardian updates</Text><Text style={{color:c.muted,fontSize:9,lineHeight:15,marginTop:5}}>Use group conversations for now. A separate broadcast/announcement feature and parent/guardian delivery flow are not enabled in this release, to avoid sending messages without the right consent and notification controls.</Text></Card>
   </View>:null}
 
-  {tab!=='Dashboard'?<View style={{marginTop:2,marginBottom:2}}><Card style={{padding:14,borderColor:c.accentDeep,backgroundColor:'#071523'}}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><View style={{width:38,height:38,borderRadius:12,backgroundColor:c.accentSoft,alignItems:'center',justifyContent:'center'}}><Icon name="ai" size={20}/></View><View style={{flex:1}}><Text style={{color:c.text,fontSize:13,fontWeight:'900'}}>AthleteN AI</Text><Text style={{color:c.muted,fontSize:8,marginTop:2}}>{remaining.toLocaleString('en-IN')} / {aiLimit.toLocaleString('en-IN')} messages remaining</Text></View><Pressable onPress={()=>setAiOpen(true)} style={{backgroundColor:c.accent,borderRadius:11,paddingHorizontal:12,paddingVertical:9}}><Text style={{color:'#fff',fontSize:8,fontWeight:'900'}}>ASK AI</Text></Pressable></View></Card></View>:null}
+  {tab!=='Dashboard'?<View style={{marginTop:2,marginBottom:2}}><Card style={{padding:14,borderColor:c.accentDeep,backgroundColor:'#071523'}}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><View style={{width:38,height:38,borderRadius:12,backgroundColor:c.accentSoft,alignItems:'center',justifyContent:'center'}}><Icon name="ai" size={20}/></View><View style={{flex:1}}><Text style={{color:c.text,fontSize:13,fontWeight:'900'}}>AthleteN AI</Text><Text style={{color:c.muted,fontSize:8,marginTop:2}}>AI included during free launch</Text></View><Pressable onPress={()=>setAiOpen(true)} style={{backgroundColor:c.accent,borderRadius:11,paddingHorizontal:12,paddingVertical:9}}><Text style={{color:'#fff',fontSize:8,fontWeight:'900'}}>ASK AI</Text></Pressable></View></Card></View>:null}
 
   {tab==='Finance'?<View style={{gap:10}}><Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>Finance</Text><Text style={{color:c.muted,fontSize:10}}>Academy income and expenses. Record membership or training-fee receipts manually; this ledger is not a payment gateway.</Text>{financeAccount?<><Card accent><Text style={{color:c.muted,fontSize:8,fontWeight:'900'}}>ACADEMY FINANCE ACCOUNT</Text><Text style={{color:c.text,fontSize:18,fontWeight:'900',marginTop:3}}>{financeAccount.name}</Text><Text style={{color:c.accentBright,fontSize:9,fontWeight:'900',marginTop:3}}>INR · {financeTx.length} recent transactions</Text><View style={{flexDirection:'row',gap:7,marginTop:12}}><View style={{flex:1,backgroundColor:c.background,borderRadius:10,padding:9}}><Text style={{color:c.muted,fontSize:7}}>INCOME</Text><Text style={{color:c.success,fontSize:12,fontWeight:'900',marginTop:4}}>₹{financeIncome.toLocaleString('en-IN')}</Text></View><View style={{flex:1,backgroundColor:c.background,borderRadius:10,padding:9}}><Text style={{color:c.muted,fontSize:7}}>EXPENSES</Text><Text style={{color:'#ff8f9f',fontSize:12,fontWeight:'900',marginTop:4}}>₹{financeExpense.toLocaleString('en-IN')}</Text></View><View style={{flex:1,backgroundColor:c.background,borderRadius:10,padding:9}}><Text style={{color:c.muted,fontSize:7}}>NET</Text><Text style={{color:c.text,fontSize:12,fontWeight:'900',marginTop:4}}>₹{financeBalance.toLocaleString('en-IN')}</Text></View></View></Card><Card><Text style={{color:c.text,fontSize:14,fontWeight:'900'}}>Add transaction</Text><View style={{flexDirection:'row',gap:7}}><Pressable onPress={()=>setFinanceType('income')} style={{flex:1,padding:10,borderRadius:11,backgroundColor:financeType==='income'?c.accent:c.surface,borderWidth:1,borderColor:c.border}}><Text style={{color:financeType==='income'?'#fff':c.muted,textAlign:'center',fontSize:9,fontWeight:'900'}}>INCOME</Text></Pressable><Pressable onPress={()=>setFinanceType('expense')} style={{flex:1,padding:10,borderRadius:11,backgroundColor:financeType==='expense'?'#8b3a45':c.surface,borderWidth:1,borderColor:c.border}}><Text style={{color:financeType==='expense'?'#fff':c.muted,textAlign:'center',fontSize:9,fontWeight:'900'}}>EXPENSE</Text></Pressable></View><Field label="AMOUNT (INR)" value={financeAmount} onChangeText={setFinanceAmount} keyboardType="decimal-pad" placeholder="0"/><Field label="CATEGORY" value={financeCategory} onChangeText={setFinanceCategory} placeholder="Training fees"/><Field label="DESCRIPTION" value={financeDescription} onChangeText={setFinanceDescription} placeholder="Monthly academy fee"/><Button title="ADD TRANSACTION" onPress={()=>void addFinanceTransaction()} busy={busy}/></Card>{financeTx.map(tx=><Card key={tx.id} style={{padding:12}}><View style={{flexDirection:'row',alignItems:'center'}}><View style={{flex:1}}><Text style={{color:c.text,fontWeight:'900',fontSize:11}}>{tx.category}</Text><Text style={{color:c.muted,fontSize:8,marginTop:3}}>{tx.description||'No description'} · {formatDateDmy(tx.transaction_date)}</Text></View><Text style={{color:tx.type==='income'?c.accentBright:'#ff8f9f',fontSize:13,fontWeight:'900'}}>{tx.type==='income'?'+':'-'} ₹{Number(tx.amount).toLocaleString('en-IN')}</Text></View></Card>)}</>:<Card><Text style={{color:c.text,fontWeight:'900'}}>Create academy finance account</Text><Text style={{color:c.muted,fontSize:10,marginTop:4}}>This creates the real finance ledger for this academy.</Text><Button title="CREATE FINANCE ACCOUNT" onPress={()=>void createFinanceAccount()} busy={busy}/></Card>}</View>:null}
   <View style={{marginTop:18,gap:10}}>
