@@ -16,7 +16,7 @@ import { DateField } from '@/components/date-field';
 
 type Tab='Dashboard'|'People'|'Coaches'|'Training'|'Attendance'|'Events'|'Calendar'|'Intelligence'|'Achievements'|'Approvals'|'Communication'|'Documents'|'Finance';
 type Member={user_id:string;role:string;status:string;full_name?:string|null;belt?:string|null;discipline?:string|null;username?:string|null;weight_kg?:number|null;competition_weight_category?:string|null;[key:string]:any};
-type Session={id:string;session_date:string;start_time:string;title:string};
+type Session={id:string;group_id:string;session_date:string;start_time:string;title:string;status:string;locked?:boolean;duration_minutes?:number|null;timing_change_reason?:string|null;timing_changed_at?:string|null;venue?:string|null};
 type Event={id:string;user_id?:string;name:string;starts_at:string;location?:string|null;status?:string|null;result?:string|null;coach_user_id?:string|null;discipline?:string|null;verification_status?:string|null};
 
 const academyIconMap:any={athletes:'people',coaches:'coach',training:'training',events:'event',people:'people',finance:'finance',calendar:'calendar',ai:'ai',settings:'settings',code:'searchCircle',refresh:'refresh',chevron:'arrow',documents:'file-document-outline',message:'message',bell:'bell',shield:'shield',medal:'medal'};
@@ -53,7 +53,7 @@ export default function Academy(){
  const [navOrder,setNavOrder]=useState<string[]>([...ACADEMY_NAV_DEFAULT]);
  const [academy,setAcademy]=useState<any>(null);
  const [members,setMembers]=useState<Member[]>([]); const [expandedMember,setExpandedMember]=useState<string|null>(null);
- const [sessions,setSessions]=useState<Session[]>([]); const [activeGroupCount,setActiveGroupCount]=useState(0);
+ const [sessions,setSessions]=useState<Session[]>([]); const [academySessionRows,setAcademySessionRows]=useState<Session[]>([]); const [activeGroupCount,setActiveGroupCount]=useState(0);
  const [groupRows,setGroupRows]=useState<any[]>([]);
  const [attendanceRows,setAttendanceRows]=useState<any[]>([]);
  const [events,setEvents]=useState<Event[]>([]);
@@ -70,7 +70,7 @@ export default function Academy(){
  const [code,setCode]=useState('');
  const [eventName,setEventName]=useState(''); const [eventDate,setEventDate]=useState(''); const [eventLocation,setEventLocation]=useState(''); const [eventAthlete,setEventAthlete]=useState(''); const [eventCoach,setEventCoach]=useState('');
  const [financeAccount,setFinanceAccount]=useState<any>(null); const [financeTx,setFinanceTx]=useState<any[]>([]);
- const [groupName,setGroupName]=useState(''); const [groupFocus,setGroupFocus]=useState(''); const [groupCoach,setGroupCoach]=useState(''); const [groupCoachPickerOpen,setGroupCoachPickerOpen]=useState(false); const [groupCoachSearch,setGroupCoachSearch]=useState(''); const [groupAthleteIds,setGroupAthleteIds]=useState<string[]>([]); const [groupAthletePickerOpen,setGroupAthletePickerOpen]=useState(false); const [groupAthleteSearch,setGroupAthleteSearch]=useState(''); const [groupDays,setGroupDays]=useState<string[]>(['mon','wed','fri']); const [groupHour,setGroupHour]=useState('05'); const [groupMinute,setGroupMinute]=useState('00'); const [groupPeriod,setGroupPeriod]=useState<'AM'|'PM'>('PM'); const [groupTimePicker,setGroupTimePicker]=useState<null|'hour'|'minute'>(null); const [groupDuration,setGroupDuration]=useState('90'); const [financeType,setFinanceType]=useState<'income'|'expense'>('income'); const [financeAmount,setFinanceAmount]=useState(''); const [financeCategory,setFinanceCategory]=useState('Training fees'); const [financeDescription,setFinanceDescription]=useState('');
+ const [groupName,setGroupName]=useState(''); const [groupFocus,setGroupFocus]=useState(''); const [groupCoach,setGroupCoach]=useState(''); const [groupCoachPickerOpen,setGroupCoachPickerOpen]=useState(false); const [groupCoachSearch,setGroupCoachSearch]=useState(''); const [groupAthleteIds,setGroupAthleteIds]=useState<string[]>([]); const [groupAthletePickerOpen,setGroupAthletePickerOpen]=useState(false); const [groupAthleteSearch,setGroupAthleteSearch]=useState(''); const [groupDays,setGroupDays]=useState<string[]>(['mon','wed','fri']); const [groupHour,setGroupHour]=useState('05'); const [groupMinute,setGroupMinute]=useState('00'); const [groupPeriod,setGroupPeriod]=useState<'AM'|'PM'>('PM'); const [groupTimePicker,setGroupTimePicker]=useState<null|'hour'|'minute'>(null); const [groupDuration,setGroupDuration]=useState('90'); const [timingSession,setTimingSession]=useState<Session|null>(null); const [temporarySessionDate,setTemporarySessionDate]=useState(''); const [temporarySessionTime,setTemporarySessionTime]=useState(''); const [temporarySessionReason,setTemporarySessionReason]=useState(''); const [attendanceSession,setAttendanceSession]=useState<Session|null>(null); const [attendanceAthletes,setAttendanceAthletes]=useState<any[]>([]); const [attendanceStatus,setAttendanceStatus]=useState<Record<string,string>>({}); const [attendanceBusy,setAttendanceBusy]=useState(false); const [financeType,setFinanceType]=useState<'income'|'expense'>('income'); const [financeAmount,setFinanceAmount]=useState(''); const [financeCategory,setFinanceCategory]=useState('Training fees'); const [financeDescription,setFinanceDescription]=useState('');
  const [busy,setBusy]=useState(false);
  const [refreshing,setRefreshing]=useState(false);
  const [aiQuestion,setAiQuestion]=useState('');
@@ -138,17 +138,17 @@ export default function Academy(){
 
   const groupIds=(groupResult.data||[]).map((x:any)=>x.id);
   if(groupIds.length){
-   const sessionResult=await supabase.from('training_group_sessions').select('id,group_id,session_date,start_time,title,status,venue,training_type,notes').in('group_id',groupIds).gte('session_date',cutoff).order('session_date',{ascending:false}).limit(400);
+   const sessionResult=await supabase.from('training_group_sessions').select('id,group_id,session_date,start_time,title,status,venue,training_type,notes,locked,duration_minutes,timing_change_reason,timing_changed_at').in('group_id',groupIds).gte('session_date',cutoff).order('session_date',{ascending:false}).limit(400);
    const allSessions=sessionResult.data||[];
    const attendanceResult=allSessions.length?await supabase.from('training_group_attendance').select('session_id,athlete_user_id,status,marked_at,note').in('session_id',allSessions.map((x:any)=>x.id)):({data:[],error:null} as any);
    const sessionById=new Map(allSessions.map((x:any)=>[x.id,x]));
    setAttendanceRows((attendanceResult.data||[]).map((row:any)=>({...row,group_id:sessionById.get(row.session_id)?.group_id,session_date:sessionById.get(row.session_id)?.session_date,session_title:sessionById.get(row.session_id)?.title})));
-   setSessions(allSessions.filter((x:any)=>x.session_date>=today&&x.status!=='cancelled').sort((x:any,y:any)=>String(x.session_date).localeCompare(String(y.session_date))).slice(0,40) as Session[]);
+   setAcademySessionRows(allSessions.filter((x:any)=>x.status!=='cancelled') as Session[]);\n   setSessions(allSessions.filter((x:any)=>x.session_date>=today&&x.status!=='cancelled').sort((x:any,y:any)=>String(x.session_date).localeCompare(String(y.session_date))).slice(0,40) as Session[]);
    const lastSeven=allSessions.filter((x:any)=>x.session_date>=start&&x.session_date<=today);
    const marks=attendanceResult.data||[];
    setAttendance(Array.from({length:7},(_,i)=>{const day=addDaysToDateIso(today, i-6) || today;const sessionIds=new Set(lastSeven.filter((x:any)=>x.session_date===day).map((x:any)=>x.id));return marks.filter((x:any)=>sessionIds.has(x.session_id)&&['present','late'].includes(x.status)).length}));
   }else{
-   setSessions([]);setActiveGroupCount(0);setGroupRows([]);setAttendanceRows([]);setAttendance(Array(7).fill(0));
+   setSessions([]);setAcademySessionRows([]);setActiveGroupCount(0);setGroupRows([]);setAttendanceRows([]);setAttendance(Array(7).fill(0));
   }
  };
 
