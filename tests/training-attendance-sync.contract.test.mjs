@@ -29,6 +29,9 @@ test('scheduled and cancelled sessions never count as completed training', () =>
   assert.match(migration, /DELETE FROM public\.training_sessions generated/);
   assert.match(coachTrainingScreen, /status:'completed'/);
   assert.match(coachTrainingScreen, /Session is in the future/);
+  assert.match(coachTrainingScreen, /Mark every active athlete/);
+  assert.match(migration, /validate_training_group_session_completion/);
+  assert.match(migration, /Mark attendance for every active athlete/);
 });
 
 test('session and actual attendance durations are snapshotted', () => {
@@ -60,6 +63,7 @@ test('attendance changes are audited and locked records cannot be silently edite
 test('athletes can request a review without editing coach-owned attendance', () => {
   assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.training_attendance_disputes/);
   assert.match(migration, /training_attendance_disputes_insert/);
+  assert.match(migration, /training_attendance_disputes_one_open_per_athlete_session_uidx/);
   assert.match(migration, /athlete_user_id = \(SELECT auth\.uid\(\)\)/);
   assert.match(trainingScreen, /training_attendance_disputes/);
   assert.match(trainingScreen, /REPORT AN ATTENDANCE ISSUE/);
