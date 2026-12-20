@@ -493,6 +493,7 @@ DECLARE
   v_i integer;
   v_day_num integer;
   v_athlete uuid;
+  v_first_session uuid;
 BEGIN
   IF v_uid IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
   IF NOT public.is_age_approved(v_uid) THEN
@@ -609,6 +610,9 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- Recurring group creation pre-creates many dated rows. Suppress their
+  -- per-session insert alerts and send one group-level notification below.
+  PERFORM set_config('app.athleten_suppress_session_notifications', 'on', true);
   FOREACH v_day IN ARRAY coalesce(p_recurrence_days, '{}'::text[]) LOOP
     v_day_num := CASE lower(btrim(v_day))
       WHEN 'sun' THEN 0 WHEN 'mon' THEN 1 WHEN 'tue' THEN 2
@@ -627,6 +631,48 @@ BEGIN
       END IF;
     END LOOP;
   END LOOP;
+  PERFORM set_config('app.athleten_suppress_session_notifications', 'off', true);
+
+  SELECT s.id INTO v_first_session
+  FROM public.training_group_sessions s
+  WHERE s.group_id = v_group
+  ORDER BY s.session_date, s.start_time, s.id
+  LIMIT 1;
+
+  -- One notification per recipient is enough; do not push an alert for every
+  -- individual row in the recurring eight-week schedule.
+  INSERT INTO public.notifications(
+    user_id, title, body, notification_type, action_route, training_group_session_id
+  )
+  SELECT DISTINCT recipients.user_id,
+    'New training group',
+    'Your Academy training group "' || btrim(p_name) || '" is ready. Regular sessions: '
+      || array_to_string(p_recurrence_days, ', ')
+      || ' at ' || to_char(p_start_time, 'HH12:MI AM') || '.',
+    'training',
+    CASE WHEN v_first_session IS NOT NULL
+      THEN '/notifications?trainingGroupSessionId=' || v_first_session::text
+      ELSE NULL END,
+    v_first_session
+  FROM (
+    SELECT gm.athlete_user_id AS user_id
+    FROM public.training_group_members gm
+    WHERE gm.group_id = v_group AND gm.status = 'active'
+    UNION
+    SELECT p_coach_user_id WHERE p_coach_user_id IS NOT NULL
+    UNION
+    SELECT a.owner_user_id
+    FROM public.academies a
+    WHERE a.id = v_academy AND a.owner_user_id IS NOT NULL
+    UNION
+    SELECT am.user_id
+    FROM public.academy_memberships am
+    WHERE am.academy_id = v_academy
+      AND am.role = 'academy_admin'
+      AND am.status = 'active'
+  ) recipients
+  WHERE recipients.user_id IS NOT NULL
+    AND recipients.user_id IS DISTINCT FROM v_uid;
 
   RETURN v_group;
 END;
@@ -816,6 +862,9 @@ DECLARE
   v_title text;
   v_body text;
 BEGIN
+  IF current_setting('app.athleten_suppress_session_notifications', true) = 'on' THEN
+    RETURN NEW;
+  END IF;
   IF NEW.status = 'cancelled' THEN RETURN NEW; END IF;
 
   IF TG_OP = 'UPDATE' THEN
