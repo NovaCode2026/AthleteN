@@ -142,6 +142,14 @@ test('attendance writes serialize with session completion and empty rosters cann
   assert.match(academyScreen, /attendanceAthletes\.length>0/);
 });
 
+test('recurring Coach group creation also batches notifications to one per athlete', () => {
+  assert.match(edgeCaseMigration, /CREATE OR REPLACE FUNCTION public\.create_coach_training_group/);
+  assert.match(edgeCaseMigration, /set_config\('app\.athleten_suppress_session_notifications', 'on', true\)/);
+  assert.match(edgeCaseMigration, /set_config\('app\.athleten_suppress_session_notifications', 'off', true\)/);
+  assert.match(edgeCaseMigration, /'Your Coach created '/);
+  assert.match(edgeCaseMigration, /SELECT DISTINCT gm\.athlete_user_id/);
+});
+
 test('recurring Academy group creation sends one group-level notification, not one alert per session', () => {
   assert.match(migration, /set_config\('app\.athleten_suppress_session_notifications', 'on', true\)/);
   assert.match(migration, /set_config\('app\.athleten_suppress_session_notifications', 'off', true\)/);
