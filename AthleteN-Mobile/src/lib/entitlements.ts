@@ -71,10 +71,10 @@ export function hasFeature(
   const accountRole = role || 'athlete';
   if (feature === 'coach_dashboard') return accountRole === 'coach';
   if (['coach_athlete_management', 'coach_training_monitoring', 'coach_ai_reports'].includes(feature)) {
-    return accountRole === 'coach' || accountRole === 'academy_admin';
+    return accountRole === 'coach' || accountRole === 'academy_admin' || accountRole === 'academy';
   }
   if (feature === 'academy_management' || feature === 'academy_analytics') {
-    return accountRole === 'academy_admin';
+    return accountRole === 'academy_admin' || accountRole === 'academy';
   }
   if (feature === 'attendance' || feature === 'weight_verification') {
     return accountRole === 'coach' || accountRole === 'academy_admin';
