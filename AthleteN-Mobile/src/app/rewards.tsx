@@ -10,6 +10,7 @@ import { openAdsPrivacyOptions, presentRewardedAd } from '@/lib/rewarded-ads';
 
 const c = Colors.dark;
 const FREE_LAUNCH = true;
+const rewardsCentreVisible = __DEV__ || process.env.EXPO_PUBLIC_ATHLETEN_ADS_TEST_MODE === 'true';
 type RewardEvent = {
   id: string;
   rewardKey: string;
@@ -51,10 +52,12 @@ export default function RewardsScreen() {
   const [adBusy, setAdBusy] = useState(false);
   const [adNotice, setAdNotice] = useState('');
   const [privacyNotice, setPrivacyNotice] = useState('');
-  const adsFeatureEnabled = __DEV__ || process.env.EXPO_PUBLIC_ATHLETEN_REWARDED_ADS_ENABLED === 'true';
+  const adsTestMode = __DEV__ || process.env.EXPO_PUBLIC_ATHLETEN_ADS_TEST_MODE === 'true';
+  const adsFeatureEnabled = adsTestMode || process.env.EXPO_PUBLIC_ATHLETEN_REWARDED_ADS_ENABLED === 'true';
   const ageEligibleAccount = isRewardAgeEligibleDateOfBirth(profile?.date_of_birth);
 
   const load = useCallback(async () => {
+    if (adsTestMode) { setBusy(false); setError(''); setHistoryError(''); setWallet(null); return; }
     if (!session?.access_token) {
       setBusy(false);
       setError('Sign in to view your Rewards Centre.');
@@ -83,7 +86,7 @@ export default function RewardsScreen() {
     } finally {
       setBusy(false);
     }
-  }, [session?.access_token]);
+  }, [session?.access_token, adsTestMode]);
 
   const loadMore = useCallback(async () => {
     const cursor = wallet?.nextCursor;
@@ -110,11 +113,17 @@ export default function RewardsScreen() {
   }, [session?.access_token, wallet?.nextCursor, loadingMore]);
 
   const watchRewardedAd = useCallback(async () => {
-    if (!session?.access_token || adBusy) return;
+    if ((!adsTestMode && !session?.access_token) || adBusy) return;
     setAdBusy(true);
     setAdNotice('');
     let adPresentationStarted = false;
     try {
+      if (adsTestMode) {
+        adPresentationStarted = true;
+        const outcome = await presentRewardedAd();
+        setAdNotice(outcome === 'earned' ? 'Google test ad completed. No production reward session was created and no AI credits were added.' : 'Google test ad closed before completion. No reward session or credits were created.');
+        return;
+      }
       const baseValue = process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app';
       const base = baseValue.endsWith('/') ? baseValue.slice(0, -1) : baseValue;
       const response = await fetch(base + '/.netlify/functions/create-reward-ad-session', {
@@ -147,13 +156,13 @@ export default function RewardsScreen() {
       // no credit is fabricated, no allowance is consumed, and they may retry.
       const message = e instanceof Error ? e.message : '';
       const deliveryFailure = adPresentationStarted;
-      setAdNotice(deliveryFailure
+      setAdNotice(adsTestMode ? 'Google test ad could not be loaded. No production reward session or credits were created.' : deliveryFailure
         ? 'No ad is available right now. You have not lost your reward opportunity, and no credits or ad allowance were used. Please try again later.'
         : (message || 'AthleteN could not prepare the ad session. Your access is unchanged.'));
     } finally {
       setAdBusy(false);
     }
-  }, [session?.access_token, adBusy, load]);
+  }, [session?.access_token, adBusy, load, adsTestMode]);
 
 
   const manageAdsPrivacy = useCallback(async () => {
@@ -168,7 +177,8 @@ export default function RewardsScreen() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (!rewardsCentreVisible) { router.replace('/explore'); return; } if (!adsTestMode) void load(); }, [adsTestMode, load, router]);
+  if (!rewardsCentreVisible) return null;
 
   const dateLabel = (value: string | null) => value
     ? formatDateDmy(value)
@@ -218,19 +228,19 @@ export default function RewardsScreen() {
           </View>
         </View>
 
-        {!FREE_LAUNCH && adsFeatureEnabled && ageEligibleAccount ? (
+        {(adsTestMode || (!FREE_LAUNCH && adsFeatureEnabled && ageEligibleAccount)) ? (
           <View style={s.adCard}>
             <Text style={s.section}>OPTIONAL REWARDED AD</Text>
-            <Text style={s.adTitle}>Watch voluntarily · Earn 2 AI messages</Text>
-            <Text style={s.meta}>Eligible adults and parent/guardian-approved teens (13–17) may participate using teen-safe ad treatment. Accounts under 13 are not eligible. You must finish the rewarded ad to qualify. Closing or skipping before Google marks it earned gives 0 credits. Credits are added only after Google verifies completion on AthleteN’s server. Daily and monthly limits apply.</Text>
+            <Text style={s.adTitle}>{adsTestMode ? 'Google sample rewarded ad · No credits' : 'Watch voluntarily · Earn 2 AI messages'}</Text>
+            <Text style={s.meta}>{adsTestMode ? 'Internal QA only: test inventory checks consent, loading and presentation. It never calls the production rewards API or adds credits.' : 'Eligible adults and parent/guardian-approved teens (13–17) may participate using teen-safe ad treatment. Accounts under 13 are not eligible. You must finish the rewarded ad to qualify. Closing or skipping before Google marks it earned gives 0 credits. Credits are added only after Google verifies completion on AthleteN’s server. Daily and monthly limits apply.'}</Text>
             <Pressable
               onPress={() => void watchRewardedAd()}
-              disabled={adBusy || !session?.access_token}
+              disabled={adBusy || (!adsTestMode && !session?.access_token)}
               accessibilityRole="button"
-              accessibilityLabel="Watch an optional rewarded ad for two AI messages"
+              accessibilityLabel={adsTestMode ? 'Load a Google test rewarded ad' : 'Watch an optional rewarded ad for two AI messages'}
               style={[s.adButton, (adBusy || !session?.access_token) && s.adButtonDisabled]}
             >
-              {adBusy ? <ActivityIndicator color="#fff" /> : <Text style={s.adButtonText}>WATCH REWARDED AD</Text>}
+              {adBusy ? <ActivityIndicator color="#fff" /> : <Text style={s.adButtonText}>{adsTestMode ? 'LOAD GOOGLE TEST AD' : 'WATCH REWARDED AD'}</Text>}
             </Pressable>
             <View style={s.adDisclosure}>
               <Text style={s.adDisclosureText}>Ad · Not endorsed</Text>
