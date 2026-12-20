@@ -351,7 +351,7 @@ DROP POLICY IF EXISTS training_attendance_disputes_update ON public.training_att
 CREATE POLICY training_attendance_disputes_update
 ON public.training_attendance_disputes FOR UPDATE TO authenticated
 USING (private.can_manage_training_group_attendance(session_id, athlete_user_id))
-WITH CHECK (private.can_manage_training_group_attendance(session_id, athlete_user_id));
+WITH CHECK (private.can_manage_training_group_attendance(session_id, athlete_user_id) AND reviewed_by = (SELECT auth.uid()));
 
 
 -- Preserve custom durations for one-off Coach sessions as well as recurring
