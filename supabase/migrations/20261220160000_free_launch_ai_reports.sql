@@ -27,7 +27,7 @@ CREATE POLICY "AI reports are readable by their owner during free launch"
         AND p.role IN ('athlete', 'coach', 'academy_admin', 'academy')
         AND public.is_age_approved(p.user_id)
         AND (
-          p.role <> 'academy_admin'
+          p.role NOT IN ('academy_admin', 'academy')
           OR (
             p.academy_id IS NOT NULL
             AND EXISTS (
