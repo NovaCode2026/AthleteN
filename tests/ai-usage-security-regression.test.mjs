@@ -23,6 +23,7 @@ test("AI Coach uses authenticated Groq access without subscription or monthly pe
   assert.match(endpoint, /env\("GROQ_API_KEY"\)/);
   assert.match(endpoint, /api\.groq\.com\/openai\/v1\/chat\/completions/);
   assert.match(endpoint, /supabase\.auth\.getUser\(accessToken\)/);
+  assert.match(endpoint, /body\.providerConsent !== true/);
   assert.match(endpoint, /No subscription or per-user monthly quota during the free-launch phase/);
   assert.doesNotMatch(endpoint, /reserve_ai_usage|reserve_reward_ai_usage|activeSubscription|monthlyLimit/);
 });
