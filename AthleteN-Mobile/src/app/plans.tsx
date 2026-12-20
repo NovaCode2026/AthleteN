@@ -21,7 +21,7 @@ export default function PlansScreen() {
       <Text style={s.body}>Your current workspace and permissions are based on your verified account role. There are no paid plans, subscriptions or AI monthly allowances during this phase.</Text>
     </View>
     <Text style={s.section}>CREATE A PROFESSIONAL ACCOUNT</Text>
-    <Text style={s.body}>Athlete accounts are the default. If you are a coach or run an academy, request the appropriate account type. AthleteN Admin reviews these requests before assigning workspace permissions.</Text>
+    <Text style={s.body}>Athlete accounts are the default. If you are a coach or run an academy, request the appropriate account type. AthleteN Admin reviews each request before assigning workspace permissions.</Text>
     <Pressable style={s.option} onPress={() => router.push('/support?role=coach' as any)}>
       <View style={{flex:1,gap:4}}>
         <Text style={s.optionTitle}>Coach account</Text>
