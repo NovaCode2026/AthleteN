@@ -87,7 +87,7 @@ This candidate migration:
 - Preserves owner-only report history and role matching.
 - Does not remove the Coach-athlete relationship scope or Academy workspace setup requirements used to assemble report data.
 
-The migration has not been applied to Supabase. Apply it only after migration-history reconciliation and controlled SQL/security review. Do not run a blind production migration push.
+The migrations have not been applied to Supabase. Apply them only after migration-history reconciliation and controlled SQL/security review. The finance policy migration must be tested with Athlete, Coach, Academy Admin and platform-admin accounts. Do not run a blind production migration push.
 
 ### AI report acceptance tests
 
