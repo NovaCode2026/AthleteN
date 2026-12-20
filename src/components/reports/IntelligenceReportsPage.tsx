@@ -10,7 +10,7 @@ type ReportRow = { id: string; report_type: "match" | "monthly"; title: string; 
 type MonthlySnapshot = { role: string; periodStart: string; periodEnd: string; athleteCount: number; coachCount: number; newAthleteMemberships: number; newCoachMemberships: number; sessions: number; trainingMinutes: number; attendanceRecords: number; attendanceStatusBreakdown: Record<string, number>; medals: number; competitions: number; activeGoals: number; medalBreakdown: Record<string, number> };
 
 const roleLabel = (role: string) => role === "academy_admin" ? "Academy" : role === "coach" ? "Coach" : "Athlete";
-const paidPlanForRole = (role: string, plan: string) => role === "coach" ? plan === "coach" : role === "academy_admin" ? plan === "academy" : ["student", "pro", "elite"].includes(plan);
+const reportRoleAllowed = (role: string) => ["athlete", "coach", "academy_admin"].includes(role);
 const previousMonth = () => {
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
@@ -23,8 +23,7 @@ export default function IntelligenceReportsPage({ setToast, profile }: { setToas
   const auth = useAuth();
   const uid = auth.user?.id;
   const role = String(profile.role || "athlete");
-  const plan = String(profile.plan_id || "free");
-  const eligible = paidPlanForRole(role, plan);
+  const eligible = reportRoleAllowed(role);
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<"monthly" | "match" | null>(null);
@@ -123,7 +122,7 @@ export default function IntelligenceReportsPage({ setToast, profile }: { setToas
   }
 
   async function generateMonthly() {
-    if (!eligible || !uid) { setToast({ type: "warning", message: "An active paid plan for your account role is required for AI reports." }); return; }
+    if (!eligible || !uid) { setToast({ type: "warning", message: "Sign in with a valid AthleteN account to generate AI reports." }); return; }
     setBusy("monthly");
     try {
       const facts = await getMonthlySnapshot();
@@ -157,7 +156,7 @@ export default function IntelligenceReportsPage({ setToast, profile }: { setToas
   }
 
   async function generateMatch() {
-    if (!eligible || !uid) { setToast({ type: "warning", message: "An active paid plan for your account role is required for AI reports." }); return; }
+    if (!eligible || !uid) { setToast({ type: "warning", message: "Sign in with a valid AthleteN account to generate AI reports." }); return; }
     if (!match.event.trim() || !match.result.trim() || !match.notes.trim()) { setToast({ type: "warning", message: "Enter the event, result and match observations first." }); return; }
     setBusy("match");
     try {
@@ -197,7 +196,7 @@ export default function IntelligenceReportsPage({ setToast, profile }: { setToas
 
   const currentReport = selectedReport || reports[0] || null;
   return <Page title="AthleteN Intelligence Reports" subtitle="AI match analysis and monthly reporting, grounded in your saved AthleteN records." actions={<button className="btn" onClick={() => void loadReports()}><RefreshCw size={15}/> Refresh</button>}>
-    {!eligible ? <section className="card panel"><h3><Sparkles size={18}/> AI reports are a paid feature</h3><p>Choose the plan for your account type to unlock AI Match Reports and AI Monthly Reports. Your report history remains private to your account.</p><a className="btn primary" href="/plans">View paid plans</a></section> : <>
+    {!eligible ? <section className="card panel"><h3><Sparkles size={18}/> AI reports are not available for this account type</h3><p>AI Match Reports and AI Monthly Reports are included during the free-launch phase. Your report history remains private to your account.</p><a className="btn primary" href="/support">Contact AthleteN Support</a></section> : <>
       <div className="grid two">
         <section className="card panel"><div className="section-heading"><Swords size={20}/><div><h3>AI Match Report</h3><p className="messaging-help">Turn a match result and your observations into a structured review.</p></div></div>
           <label className="field"><span>Event / tournament *</span><input value={match.event} onChange={e=>setMatch({...match,event:e.target.value})} maxLength={120}/></label>
