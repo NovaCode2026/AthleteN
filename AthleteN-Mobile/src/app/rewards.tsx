@@ -196,11 +196,12 @@ export default function RewardsScreen() {
             <Text style={s.kicker}>ATHLETEN BENEFITS</Text>
             <Text style={s.title}>Rewards Centre</Text>
           </View>
-          <Pressable onPress={() => void load()} style={s.refresh} accessibilityRole="button" accessibilityLabel="Refresh rewards">
+          {!adsTestMode ? <Pressable onPress={() => void load()} style={s.refresh} accessibilityRole="button" accessibilityLabel="Refresh rewards">
             <Icon name="refresh" size={18} color={c.accentBright} />
-          </Pressable>
+          </Pressable> : null}
         </View>
 
+        {!adsTestMode ? <>
         <View style={s.hero}>
           <Text style={s.heroKicker}>YOUR REWARD BALANCE</Text>
           <View style={s.balanceRow}>
@@ -220,12 +221,15 @@ export default function RewardsScreen() {
             <Text style={s.statLabel}>BONUS CREDITS THIS MONTH</Text>
           </View>
         </View>
+        </> : null}
 
         <View style={s.notice}>
           <View style={s.noticeIcon}><Icon name="shield" size={18} color={c.accentBright} /></View>
           <View style={{ flex: 1 }}>
-            <Text style={s.noticeTitle}>Rewarded ads are paused during free launch</Text>
-            <Text style={s.noticeText}>AI Coach is free for every account during launch, so bonus AI credits are not needed. Existing reward history is preserved. Rewarded ads remain unavailable until a separately reviewed future release. Your existing AthleteN access is not affected.</Text>
+            <Text style={s.noticeTitle}>{adsTestMode ? 'Google test inventory enabled' : 'Rewarded ads are paused during free launch'}</Text>
+            <Text style={s.noticeText}>{adsTestMode
+              ? 'This internal test build uses Google sample ad inventory. It never creates a production reward session, loads the production wallet, sends SSV custom data, or adds AI credits.'
+              : 'AI Coach is free for every account during launch, so bonus AI credits are not needed. Existing reward history is preserved. Rewarded ads remain unavailable until a separately reviewed future release. Your existing AthleteN access is not affected.'}</Text>
           </View>
         </View>
 
@@ -259,13 +263,14 @@ export default function RewardsScreen() {
           </View>
         ) : null}
 
-        <View style={s.ruleCard}>
+        {!adsTestMode ? <View style={s.ruleCard}>
           <Text style={s.section}>LEGACY REWARD RULES · PAUSED</Text>
           <View style={s.ruleRow}><Text style={s.ruleNumber}>+2</Text><View style={{ flex: 1 }}><Text style={s.ruleTitle}>AI messages per verified ad</Text><Text style={s.meta}>Rewarded ads are paused during free launch.</Text></View></View>
           <View style={s.ruleRow}><Text style={s.ruleNumber}>3</Text><View style={{ flex: 1 }}><Text style={s.ruleTitle}>Maximum rewarded ads per day</Text><Text style={s.meta}>Historical limit; no new credits are being earned.</Text></View></View>
           <View style={s.ruleRow}><Text style={s.ruleNumber}>30</Text><View style={{ flex: 1 }}><Text style={s.ruleTitle}>Maximum bonus messages per month</Text><Text style={s.meta}>Legacy credit expiry remains in the ledger.</Text></View></View>
-        </View>
+        </View> : null}
 
+        {!adsTestMode ? <>
         <View style={s.historyHeader}>
           <Text style={s.section}>REWARD HISTORY</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
