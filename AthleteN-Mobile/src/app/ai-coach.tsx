@@ -10,7 +10,7 @@ const TOPICS=['Training Coach','Tournament Preparation','Match Analysis','Goal S
 const QUICK_QUESTIONS=['What should I focus on in my next practice?','Help me prepare for my next competition.','How can I review a recent match?'];
 
 export default function AICoachScreen(){
- const {session,profile}=useAuth();const router=useRouter();
+ const {session}=useAuth();const router=useRouter();
  const [busy,setBusy]=useState(false);
  const [topic,setTopic]=useState<(typeof TOPICS)[number]>('Training Coach');
  const [prompt,setPrompt]=useState('');const [turns,setTurns]=useState<{role:'user'|'assistant';content:string}[]>([]);
@@ -69,7 +69,7 @@ export default function AICoachScreen(){
    <Text style={s.distinctionText}>AI Coach answers the question you type. Athlete Intelligence is the separate dashboard that calculates charts, trends and summaries from records saved in your account.</Text>
    <Pressable onPress={()=>router.push('/ai')}><Text style={s.link}>OPEN ATHLETE INTELLIGENCE →</Text></Pressable>
   </View>
-  <Text style={s.disclaimer}>AI guidance is general sports support, not medical advice or a replacement for your qualified coach or healthcare professional. The server may pause AI requests when account, subscription or budget checks are not ready.</Text>
+  <Text style={s.disclaimer}>AI guidance is general sports support, not medical advice or a replacement for your qualified coach or healthcare professional. AI availability depends on Groq service availability and safe-use checks.</Text>
  </ScrollView>;
 }
 
