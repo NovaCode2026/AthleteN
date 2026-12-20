@@ -43,7 +43,7 @@ export const NAV_ITEMS = [
  {id:'badges',label:'Badges',icon:'trophy',feature:null},
  {id:'taekwondo-hub',label:'Taekwondo',icon:'event',feature:null,route:'/taekwondo'},
  {id:'scanner-panel',label:'Scanner',icon:'scan',feature:null,route:'/scanner'},
- {id:'plans-panel',label:'Plans',icon:'credit-card',feature:null,route:'/plans'},
+ {id:'plans-panel',label:'Account types',icon:'credit-card',feature:null,route:'/plans'},
  {id:'notifications-panel',label:'Alerts',icon:'bell',feature:null,route:'/notifications'},
  {id:'medals-panel',label:'Medals',icon:'trophy',feature:null,route:'/medals'},
  {id:'checklist-panel',label:'Checklist',icon:'check',feature:null,route:'/checklist'},
