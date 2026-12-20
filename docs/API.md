@@ -14,32 +14,29 @@ The server must resolve the authenticated user using Supabase Auth. Do not trust
 
 ## 🤖 POST `/.netlify/functions/ai-coach`
 
-Performs a server-side AI request.
+Performs a server-side Groq AI request during the free-launch phase.
 
 Example:
 
 ```json
 {
   "topic": "Match Analysis",
-  "prompt": "Review this match result and the observations I recorded."
+  "prompt": "Review this match result and the observations I recorded.",
+  "providerConsent": true
 }
 ```
 
 Supported topics include Training Coach, Tournament Preparation, Match Analysis, Nutrition Advice, Recovery Advice, Goal Suggestions, Performance Reports, Motivational Feedback and Emotional Support.
 
 The function:
-1. Validates method, topic and request size.
-2. Requires a valid Supabase access token.
-3. Reads the signed-in user's profile and canonical plan.
-4. Checks that the paid plan matches the account role.
-5. Requires the latest Student verification to be approved for Student access.
-6. Requires a valid existing Academy workspace for Academy accounts.
-7. Requires an active subscription for the matching plan.
-8. Reserves the monthly AI usage server-side.
-9. Calls the AI provider using the server-side API key.
-10. Records usage and returns the answer.
+1. Requires an explicit providerConsent=true acknowledgement before sending data to the AI provider.
+2. Validates method, topic and bounded request size/history.
+3. Requires a valid Supabase access token and an existing account profile.
+4. Loads only records authorized for the signed-in account.
+5. Calls Groq using the server-side GROQ_API_KEY.
+6. Returns the answer; no subscription entitlement or per-user monthly quota is applied during free launch.
 
-Free plan AI allowance is zero. Monthly allowances are defined by the canonical plan configuration and server-side quota logic. Client-side counters are display-only.
+Groq provider rate limits and service availability apply. AthleteN also enforces authenticated access, allowed topics, prompt/history/context bounds, a request timeout and bounded output tokens. Client-side consent controls are not an authorization boundary; the endpoint independently requires the providerConsent flag.
 
 ## 🧠 AI Intelligence Reports
 
