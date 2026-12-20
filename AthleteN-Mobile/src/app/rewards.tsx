@@ -9,6 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import { openAdsPrivacyOptions, presentRewardedAd } from '@/lib/rewarded-ads';
 
 const c = Colors.dark;
+const FREE_LAUNCH = true;
 type RewardEvent = {
   id: string;
   rewardKey: string;
