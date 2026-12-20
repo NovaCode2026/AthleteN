@@ -12,7 +12,7 @@ AthleteN is free for every account during the user-growth phase. There are no cu
 | Coach | Free Coach workspace after private Support Center request and Admin role approval |
 | Academy | Free Academy workspace after private Support Center request, Admin role approval, workspace setup and contact-email verification |
 
-A user cannot self-assign Coach or Academy privileges. The app keeps the existing server-side role, ownership, relationship, age and consent checks. Coach/Academy accounts can access only records authorized by their verified role and relationships.
+A user cannot self-assign Coach or Academy privileges. The access migration revokes authenticated execution of the legacy self-enrolment RPC. The app keeps the existing server-side role, ownership, relationship, age and consent checks. Coach/Academy accounts can access only records authorized by their verified role and relationships.
 
 ## AI
 
