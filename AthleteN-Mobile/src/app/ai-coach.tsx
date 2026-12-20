@@ -8,7 +8,7 @@ const c=Colors.dark;
 const TOPICS=['Training Coach','Tournament Preparation','Match Analysis','Goal Suggestions','Performance Reports','Motivational Feedback','Recovery Advice'] as const;
 const QUICK_QUESTIONS=['What should I focus on in my next practice?','Help me prepare for my next competition.','How can I review a recent match?'];
 
-const INLINE_TOKEN=/\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|`[^`]+`/g;
+const INLINE_TOKEN=/\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`/g;
 
 function InlineMarkdown({value,baseStyle}: {value:string;baseStyle:any}) {
  const parts=value.split(INLINE_TOKEN);
@@ -20,23 +20,23 @@ function InlineMarkdown({value,baseStyle}: {value:string;baseStyle:any}) {
 }
 
 function MarkdownMessage({content}: {content:string}) {
- const lines=content.replace(/\\r/g,'').split('\\n');
+ const lines=content.replace(/\r/g,'').split('\n');
  const blocks:any[]=[];let paragraph:string[]=[];
  const flush=()=>{if(paragraph.length){blocks.push({type:'paragraph',text:paragraph.join(' ')});paragraph=[];}};
- const cells=(line:string)=>line.trim().replace(/^\\|/,'').replace(/\\|$/,'').split('|').map(cell=>cell.trim());
+ const cells=(line:string)=>line.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(cell=>cell.trim());
  for(let i=0;i<lines.length;i++){
   const line=lines[i].trim();
   if(!line){flush();continue;}
-  if(line.startsWith('|')&&i+1<lines.length&&/^\\s*\\|?\\s*:?-{3,}/.test(lines[i+1])){
+  if(line.startsWith('|')&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])){
    flush();const headers=cells(line);i+=2;const rows=[];
    while(i<lines.length&&lines[i].trim().startsWith('|')){rows.push(cells(lines[i]));i++;}
    i--;blocks.push({type:'table',headers,rows});continue;
   }
-  const heading=line.match(/^(#{1,3})\\s+(.+)$/);
+  const heading=line.match(/^(#{1,3})\s+(.+)$/);
   if(heading){flush();blocks.push({type:'heading',level:heading[1].length,text:heading[2]});continue;}
-  if(/^[-*]\\s+/.test(line)){flush();blocks.push({type:'bullet',text:line.replace(/^[-*]\\s+/, '')});continue;}
-  if(/^\\d+[.)]\\s+/.test(line)){flush();blocks.push({type:'number',text:line.replace(/^\\d+[.)]\\s+/, '')});continue;}
-  if(line.startsWith('>')){flush();blocks.push({type:'quote',text:line.replace(/^>\\s?/, '')});continue;}
+  if(/^[-*]\s+/.test(line)){flush();blocks.push({type:'bullet',text:line.replace(/^[-*]\s+/, '')});continue;}
+  if(/^\d+[.)]\s+/.test(line)){flush();blocks.push({type:'number',text:line.replace(/^\d+[.)]\s+/, '')});continue;}
+  if(line.startsWith('>')){flush();blocks.push({type:'quote',text:line.replace(/^>\s?/, '')});continue;}
   paragraph.push(line);
  }
  flush();
