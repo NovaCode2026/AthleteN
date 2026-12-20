@@ -1,126 +1,173 @@
-import { useState } from 'react';
-import { ActivityIndicator,Pressable,ScrollView,Text,TextInput,View,StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View, StyleSheet } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/context/AuthContext';
 import { Colors } from '@/constants/theme';
+import { supabase } from '@/lib/supabase';
 
-const c=Colors.dark;
-const TOPICS=['Training Coach','Tournament Preparation','Match Analysis','Goal Suggestions','Performance Reports','Motivational Feedback','Recovery Advice'] as const;
-const QUICK_QUESTIONS=['What should I focus on in my next practice?','Help me prepare for my next competition.','How can I review a recent match?'];
+const c = Colors.dark;
+type Turn = { id: string; role: 'user' | 'assistant'; content: string; created_at?: string };
+type Conversation = { id: string };
 
-const INLINE_TOKEN=/\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`/g;
+export default function AICoachScreen() {
+  const { session } = useAuth();
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [prompt, setPrompt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [consent, setConsent] = useState(false);
+  const list = useRef<FlatList<Turn>>(null);
 
-function InlineMarkdown({value,baseStyle}: {value:string;baseStyle:any}) {
- const parts=value.split(INLINE_TOKEN);
- const tokens=value.match(INLINE_TOKEN)||[];
- return <Text style={baseStyle}>{parts.map((part,index)=>{
-  const token=tokens[index];
-  return <Text key={index}>{part}{token?<Text style={token.startsWith('**')?s.mdStrong:token.startsWith('`')?s.mdCode:s.mdItalic}>{token.startsWith('**')?token.slice(2,-2):token.startsWith('`')?token.slice(1,-1):token.slice(1,-1)}</Text>:null}</Text>;
- })}</Text>;
-}
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      if (!session?.user.id) { setLoading(false); return; }
+      setLoading(true);
+      try {
+        const consentValue = await AsyncStorage.getItem('athleten-ai-provider-consent:' + session.user.id);
+        if (active) setConsent(consentValue === 'accepted');
+        const { data: chats, error: chatError } = await supabase.from('ai_chat_conversations')
+          .select('id').eq('user_id', session.user.id).order('updated_at', { ascending: false }).limit(1);
+        if (chatError) throw chatError;
+        let activeChat = chats?.[0] as Conversation | undefined;
+        if (!activeChat) {
+          const { data, error: createError } = await supabase.from('ai_chat_conversations')
+            .insert({ user_id: session.user.id, title: 'AI Coach' }).select('id').single();
+          if (createError) throw createError;
+          activeChat = data as Conversation;
+        }
+        const { data: rows, error: messagesError } = await supabase.from('ai_chat_messages')
+          .select('id,role,content,created_at').eq('conversation_id', activeChat.id)
+          .eq('user_id', session.user.id).order('created_at', { ascending: true }).limit(200);
+        if (messagesError) throw messagesError;
+        if (active) { setConversation(activeChat); setTurns((rows || []) as Turn[]); }
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : 'Could not load chat history.');
+      } finally { if (active) setLoading(false); }
+    }
+    void load();
+    return () => { active = false; };
+  }, [session?.user.id]);
 
-function MarkdownMessage({content}: {content:string}) {
- const lines=content.replace(/\r/g,'').split('\n');
- const blocks:any[]=[];let paragraph:string[]=[];
- const flush=()=>{if(paragraph.length){blocks.push({type:'paragraph',text:paragraph.join(' ')});paragraph=[];}};
- const cells=(line:string)=>line.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(cell=>cell.trim());
- for(let i=0;i<lines.length;i++){
-  const line=lines[i].trim();
-  if(!line){flush();continue;}
-  if(line.startsWith('|')&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])){
-   flush();const headers=cells(line);i+=2;const rows=[];
-   while(i<lines.length&&lines[i].trim().startsWith('|')){rows.push(cells(lines[i]));i++;}
-   i--;blocks.push({type:'table',headers,rows});continue;
+  const ask = useCallback(async () => {
+    const question = prompt.trim();
+    if (!question || busy || !session?.user.id) return;
+    if (!consent) {
+      Alert.alert(
+        'AI provider data sharing',
+        'Your message and selected AthleteN training, competition, match, goal and medal records will be sent to Groq to generate replies. Weight and dedicated injury logs are excluded. Free-text notes may contain personal details. Do you consent?',
+        [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Agree and continue', onPress: () => {
+            setConsent(true);
+            void AsyncStorage.setItem('athleten-ai-provider-consent:' + session.user.id, 'accepted');
+            setTimeout(() => void sendQuestion(question), 0);
+          } }
+        ]
+      );
+      return;
+    }
+    await sendQuestion(question);
+  }, [prompt, busy, session?.user.id, consent, conversation, turns]);
+
+  async function ensureConversation() {
+    if (conversation) return conversation;
+    if (!session?.user.id) throw new Error('Sign in to use AI Coach.');
+    const { data, error: createError } = await supabase.from('ai_chat_conversations')
+      .insert({ user_id: session.user.id, title: 'AI Coach' }).select('id').single();
+    if (createError) throw createError;
+    const created = data as Conversation;
+    setConversation(created);
+    return created;
   }
-  const heading=line.match(/^(#{1,3})\s+(.+)$/);
-  if(heading){flush();blocks.push({type:'heading',level:heading[1].length,text:heading[2]});continue;}
-  if(/^[-*]\s+/.test(line)){flush();blocks.push({type:'bullet',text:line.replace(/^[-*]\s+/, '')});continue;}
-  if(/^\d+[.)]\s+/.test(line)){flush();blocks.push({type:'number',text:line.replace(/^\d+[.)]\s+/, '')});continue;}
-  if(line.startsWith('>')){flush();blocks.push({type:'quote',text:line.replace(/^>\s?/, '')});continue;}
-  paragraph.push(line);
- }
- flush();
- return <View style={s.mdContainer}>{blocks.map((block,index)=>{
-  if(block.type==='heading')return <InlineMarkdown key={index} value={block.text} baseStyle={block.level===1?s.mdH1:block.level===2?s.mdH2:s.mdH3}/>;
-  if(block.type==='bullet'||block.type==='number')return <View key={index} style={s.mdListRow}><Text style={s.mdBullet}>{block.type==='bullet'?'•':'›'}</Text><View style={s.mdListBody}><InlineMarkdown value={block.text} baseStyle={s.mdParagraph}/></View></View>;
-  if(block.type==='quote')return <View key={index} style={s.mdQuote}><InlineMarkdown value={block.text} baseStyle={s.mdParagraph}/></View>;
-  if(block.type==='table')return <ScrollView key={index} horizontal showsHorizontalScrollIndicator={false}><View style={s.mdTable}>{[block.headers,...block.rows].map((row:string[],rowIndex:number)=><View key={rowIndex} style={[s.mdTableRow,rowIndex===0&&s.mdTableHeader]}>{row.map((cell:string,cellIndex:number)=><View key={cellIndex} style={s.mdTableCell}><InlineMarkdown value={cell} baseStyle={rowIndex===0?s.mdTableHeaderText:s.mdTableText}/></View>)}</View>)}</View></ScrollView>;
-  return <InlineMarkdown key={index} value={block.text} baseStyle={s.mdParagraph}/>;
- })}</View>;
+
+  async function sendQuestion(question: string) {
+    if (!session?.user.id) return;
+    setBusy(true); setError(''); setPrompt('');
+    const optimistic: Turn = { id: 'local-' + Date.now(), role: 'user', content: question };
+    setTurns(previous => [...previous, optimistic]);
+    try {
+      const chat = await ensureConversation();
+      const { data: savedUser, error: saveUserError } = await supabase.from('ai_chat_messages')
+        .insert({ conversation_id: chat.id, user_id: session.user.id, role: 'user', content: question })
+        .select('id,role,content,created_at').single();
+      if (saveUserError) throw saveUserError;
+
+      const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
+      const history = turns.slice(-10).map(({ role, content }) => ({ role, content }));
+      const response = await fetch(baseUrl + '/.netlify/functions/ai-coach', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+        body: JSON.stringify({ topic: 'Training Coach', prompt: question, messages: history, providerConsent: true })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.error || 'AI Coach is unavailable. Please try again.');
+      if (typeof payload?.answer !== 'string' || !payload.answer.trim()) throw new Error('AI Coach returned an empty response.');
+
+      const { data: savedAssistant, error: saveAssistantError } = await supabase.from('ai_chat_messages')
+        .insert({ conversation_id: chat.id, user_id: session.user.id, role: 'assistant', content: payload.answer.trim() })
+        .select('id,role,content,created_at').single();
+      if (saveAssistantError) throw new Error('Reply received, but could not save it. Check your connection and try again.');
+      await supabase.from('ai_chat_conversations').update({ updated_at: new Date().toISOString() })
+        .eq('id', chat.id).eq('user_id', session.user.id);
+      setTurns(previous => [...previous.filter(item => item.id !== optimistic.id), savedUser as Turn, savedAssistant as Turn]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'AI Coach could not complete the request.');
+      // Keep the unsaved user message visible so it can be retried or copied.
+    } finally { setBusy(false); }
+  }
+
+  async function newChat() {
+    if (!session?.user.id || busy) return;
+    try {
+      const { data, error: createError } = await supabase.from('ai_chat_conversations')
+        .insert({ user_id: session.user.id, title: 'AI Coach' }).select('id').single();
+      if (createError) throw createError;
+      setConversation(data as Conversation); setTurns([]); setError('');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not start a new chat.'); }
+  }
+
+  const renderTurn = ({ item }: { item: Turn }) => (
+    <View style={[s.bubble, item.role === 'user' ? s.userBubble : s.aiBubble]}>
+      <Text style={s.role}>{item.role === 'user' ? 'YOU' : 'ATHLETEN AI'}</Text>
+      <Text selectable style={s.message}>{item.content}</Text>
+    </View>
+  );
+
+  return (
+    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 92 : 0}>
+      <View style={s.header}>
+        <View><Text style={s.title}>AI Coach</Text><Text style={s.subtitle}>Your athlete-development conversation</Text></View>
+        <Pressable onPress={() => void newChat()} disabled={busy} style={s.newChat}><Text style={s.newChatText}>＋ NEW CHAT</Text></Pressable>
+      </View>
+      {loading ? <View style={s.center}><ActivityIndicator color={c.accentBright}/><Text style={s.hint}>Loading your conversation…</Text></View> : (
+        <FlatList
+          ref={list} data={turns} keyExtractor={item => item.id} renderItem={renderTurn}
+          contentContainerStyle={s.messages} keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
+          ListEmptyComponent={<View style={s.welcome}><Text style={s.welcomeTitle}>What are we working on?</Text><Text style={s.hint}>Ask about training, competitions, match performance, goals or recovery. AthleteN AI stays focused on sports support.</Text></View>}
+        />
+      )}
+      {error ? <Text style={s.error}>{error}</Text> : null}
+      <View style={s.composer}>
+        <TextInput value={prompt} onChangeText={setPrompt} placeholder="Message AthleteN…" placeholderTextColor={c.muted}
+          style={s.input} multiline maxLength={4000} editable={!busy} />
+        <Pressable onPress={() => void ask()} disabled={busy || !prompt.trim()} style={[s.send, (busy || !prompt.trim()) && s.sendDisabled]}>
+          {busy ? <ActivityIndicator color="#fff" size="small"/> : <Text style={s.sendText}>↑</Text>}
+        </Pressable>
+      </View>
+      <Text style={s.privacy}>Messages are saved to your AthleteN account. Provider consent is requested before the first AI request. Do not share information you do not want sent to Groq.</Text>
+    </KeyboardAvoidingView>
+  );
 }
 
-export default function AICoachScreen(){
- const {session}=useAuth();const router=useRouter();
- const [busy,setBusy]=useState(false);
- const [topic,setTopic]=useState<(typeof TOPICS)[number]>('Training Coach');
- const [prompt,setPrompt]=useState('');const [turns,setTurns]=useState<{role:'user'|'assistant';content:string}[]>([]);
- const [providerConsent,setProviderConsent]=useState(false);
- const [error,setError]=useState('');
-
-
- async function ask(value?:string){
-  const question=(value??prompt).trim();
-  if(!question){setError('Enter a question first.');return}
-  if(!session){setError('Sign in to use AI Coach.');return}
-  if(!providerConsent){setError('Review and accept how AI Coach uses your records before sending a question.');return}
-  setBusy(true);setError('');
-  try{
-   const baseUrl=(process.env.EXPO_PUBLIC_ATHLETEN_API_URL||'https://athleten.netlify.app').replace(/\/$/,'');
-   const response=await fetch(baseUrl+'/.netlify/functions/ai-coach',{
-    method:'POST',
-    headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
-    body:JSON.stringify({topic,prompt:question,messages:turns.slice(-10),providerConsent:true})
-   });
-   const payload=await response.json().catch(()=>({}));
-   if(!response.ok)throw new Error(payload?.error||'AI Coach is unavailable right now. Please try again later.');
-   if(typeof payload?.answer!=='string'||!payload.answer.trim())throw new Error('AI Coach returned an empty response. Please try again.');
-   setTurns(previous=>[...previous,{role:'user',content:question},{role:'assistant',content:payload.answer.trim()}]);setPrompt('');
-  }catch(e){
-   setError(e instanceof Error?e.message:'AI Coach could not complete the request.');
-  }finally{setBusy(false)}
- }
-
- return <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-  <View>
-   <Text style={s.kicker}>ATHLETEN AI COACH · CONVERSATION</Text>
-   <Text style={s.title}>Ask. Review. Improve.</Text>
-   <Text style={s.sub}>Ask about your saved training, goals, competitions and results. Replies use records from this account; missing details are not guessed. AI Coach is free during the free-launch phase, subject to Groq service limits. Chat history stays on this screen and is cleared when you leave.</Text>
-  </View>
-  <View style={s.card}>
-   <Text style={s.section}>CHOOSE A COACHING TOPIC</Text>
-   <View style={s.topicWrap}>{TOPICS.map(x=><Pressable key={x} onPress={()=>setTopic(x)} style={[s.topic,topic===x&&s.topicActive]}><Text style={[s.topicText,topic===x&&s.topicTextActive]}>{x}</Text></Pressable>)}</View>
-   <Text style={s.section}>YOUR QUESTION</Text>
-   <TextInput value={prompt} onChangeText={setPrompt} placeholder="Describe your training question, match situation or goal…" placeholderTextColor={c.muted} style={s.input} multiline maxLength={4000} textAlignVertical="top"/>
-   <View style={s.quickHead}><Text style={s.section}>QUICK QUESTIONS</Text></View>
-   {QUICK_QUESTIONS.map(q=><Pressable key={q} onPress={()=>{setPrompt(q);setError('')}} style={s.quick}><Text style={s.quickText}>{q}</Text></Pressable>)}
-   <Pressable accessibilityRole="checkbox" accessibilityState={{checked:providerConsent}} onPress={()=>setProviderConsent(value=>!value)} style={s.consentRow}>
-    <View style={[s.consentBox,providerConsent&&s.consentBoxChecked]}><Text style={s.consentCheck}>{providerConsent?'✓':''}</Text></View>
-    <Text style={s.consentText}>I understand that my question and selected training, competition, match, goal and medal records are sent to Groq, an external AI provider, to create replies. Weight and dedicated injury logs are excluded; free-text notes may contain personal details, so do not include anything you do not want sent to Groq.</Text>
-   </Pressable>
-   <Pressable onPress={()=>void ask()} disabled={busy} style={[s.ask,busy&&s.disabled]}>
-    {busy?<ActivityIndicator color="#fff"/>:<Text style={s.askText}>ASK AI COACH</Text>}
-   </Pressable>
-   {error?<View style={s.errorBox}><Text style={s.errorText}>{error}</Text></View>:null}
-   {turns.map((turn,index)=><View key={index} style={[s.answer,turn.role==='user'&&s.userMessage]}><Text style={s.answerLabel}>{turn.role==='user'?'YOU':'ATHLETEN AI COACH'}</Text><MarkdownMessage content={turn.content}/></View>)}
-   {turns.length>0?<Pressable accessibilityRole="button" onPress={()=>setTurns([])}><Text style={s.link}>CLEAR THIS CHAT</Text></Pressable>:null}
-  </View>
-  <View style={s.distinction}>
-   <Text style={s.distinctionTitle}>AI COACH ≠ ATHLETE INTELLIGENCE</Text>
-   <Text style={s.distinctionText}>AI Coach answers the question you type. Athlete Intelligence is the separate dashboard that calculates charts, trends and summaries from records saved in your account.</Text>
-   <Pressable onPress={()=>router.push('/ai')}><Text style={s.link}>OPEN ATHLETE INTELLIGENCE →</Text></Pressable>
-  </View>
-  <Text style={s.disclaimer}>AI guidance is general sports support, not medical advice or a replacement for your qualified coach or healthcare professional. AI availability depends on Groq service availability and safe-use checks.</Text>
- </ScrollView>;
-}
-
-const s=StyleSheet.create({
- screen:{flex:1,backgroundColor:c.background},content:{paddingHorizontal:18,paddingTop:16,paddingBottom:54,gap:15,width:'100%',maxWidth:900,alignSelf:'center'},
- kicker:{color:c.accentBright,fontSize:9,fontWeight:'900',letterSpacing:1.5},title:{color:c.text,fontSize:32,fontWeight:'900',letterSpacing:-.8,marginTop:5},sub:{color:c.muted,fontSize:12,lineHeight:18,marginTop:4},
- 
- card:{backgroundColor:c.surface,borderWidth:1,borderColor:c.borderStrong,borderRadius:21,padding:17,gap:12,shadowColor:'#000',shadowOpacity:.13,shadowRadius:13,elevation:2},section:{color:c.accentBright,fontSize:8,fontWeight:'900',letterSpacing:1.3},topicWrap:{flexDirection:'row',flexWrap:'wrap',gap:7},topic:{borderWidth:1,borderColor:c.border,borderRadius:999,paddingHorizontal:10,paddingVertical:8},topicActive:{backgroundColor:c.accentSoft,borderColor:c.accent},topicText:{color:c.muted,fontSize:9,fontWeight:'800'},topicTextActive:{color:c.text},
- input:{minHeight:124,backgroundColor:c.background,borderWidth:1,borderColor:c.borderStrong,borderRadius:14,color:c.text,padding:14,fontSize:13,lineHeight:19},quickHead:{marginTop:2},quick:{borderWidth:1,borderColor:c.border,borderRadius:11,padding:10},quickText:{color:c.textSecondary,fontSize:10,fontWeight:'700'},ask:{minHeight:46,backgroundColor:c.accent,borderRadius:12,alignItems:'center',justifyContent:'center'},askText:{color:'#fff',fontSize:10,fontWeight:'900',letterSpacing:1},disabled:{opacity:.45},
- consentRow:{flexDirection:'row',alignItems:'flex-start',gap:9,paddingVertical:4},consentBox:{width:19,height:19,borderRadius:5,borderWidth:1,borderColor:c.borderStrong,alignItems:'center',justifyContent:'center'},consentBoxChecked:{backgroundColor:c.accent,borderColor:c.accent},consentCheck:{color:'#fff',fontSize:13,fontWeight:'900'},consentText:{flex:1,color:c.muted,fontSize:9,lineHeight:14},
- errorBox:{backgroundColor:'#321B22',borderWidth:1,borderColor:'#7A3545',borderRadius:12,padding:12},errorText:{color:c.danger,fontSize:10,fontWeight:'800',lineHeight:16},answer:{backgroundColor:c.accentSoft,borderWidth:1,borderColor:c.accentDeep,borderRadius:16,padding:16,gap:8},userMessage:{backgroundColor:c.background,borderColor:c.borderStrong},answerLabel:{color:c.accentBright,fontSize:8,fontWeight:'900',letterSpacing:1},answerText:{color:c.text,fontSize:12,lineHeight:19},mdContainer:{gap:9},mdParagraph:{color:c.text,fontSize:13,lineHeight:21},mdH1:{color:c.text,fontSize:20,lineHeight:27,fontWeight:'900',marginTop:4},mdH2:{color:c.text,fontSize:16,lineHeight:23,fontWeight:'900',marginTop:5},mdH3:{color:c.accentBright,fontSize:13,lineHeight:20,fontWeight:'900',marginTop:4},mdStrong:{fontWeight:'900',color:c.text},mdItalic:{fontStyle:'italic'},mdCode:{fontFamily:'monospace',backgroundColor:c.background,color:c.accentBright},mdListRow:{flexDirection:'row',alignItems:'flex-start',gap:8},mdBullet:{color:c.accentBright,fontSize:16,lineHeight:21,fontWeight:'900',width:12},mdListBody:{flex:1},mdQuote:{borderLeftWidth:3,borderLeftColor:c.accent,paddingLeft:10,marginVertical:2},mdTable:{borderWidth:1,borderColor:c.border,borderRadius:10,overflow:'hidden',minWidth:260},mdTableRow:{flexDirection:'row',borderBottomWidth:1,borderBottomColor:c.border},mdTableHeader:{backgroundColor:c.background},mdTableCell:{flex:1,minWidth:95,padding:9},mdTableHeaderText:{color:c.accentBright,fontSize:10,fontWeight:'900'},mdTableText:{color:c.text,fontSize:10,lineHeight:15},
-
- distinction:{backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:16,padding:14,gap:7},distinctionTitle:{color:c.text,fontSize:9,fontWeight:'900',letterSpacing:1},distinctionText:{color:c.muted,fontSize:10,lineHeight:17},link:{color:c.accentBright,fontSize:9,fontWeight:'900',marginTop:4},disclaimer:{color:c.muted,fontSize:9,lineHeight:15}
+const s = StyleSheet.create({
+  screen:{flex:1,backgroundColor:c.background},header:{paddingHorizontal:18,paddingTop:12,paddingBottom:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomWidth:1,borderColor:c.border},
+  title:{color:c.text,fontSize:24,fontWeight:'900'},subtitle:{color:c.muted,fontSize:11,marginTop:3},newChat:{paddingHorizontal:11,paddingVertical:9,borderRadius:20,borderWidth:1,borderColor:c.border},newChatText:{color:c.accentBright,fontSize:9,fontWeight:'900'},
+  messages:{padding:16,gap:12,flexGrow:1},bubble:{maxWidth:'92%',padding:14,borderRadius:17,gap:7,borderWidth:1},userBubble:{alignSelf:'flex-end',backgroundColor:c.surface,borderColor:c.borderStrong,borderBottomRightRadius:5},aiBubble:{alignSelf:'flex-start',backgroundColor:c.accentSoft,borderColor:c.accentDeep,borderBottomLeftRadius:5},
+  role:{color:c.accentBright,fontSize:9,fontWeight:'900',letterSpacing:1},message:{color:c.text,fontSize:14,lineHeight:21},welcome:{flex:1,justifyContent:'center',alignItems:'center',paddingHorizontal:28,gap:10,minHeight:250},welcomeTitle:{color:c.text,fontSize:21,fontWeight:'900',textAlign:'center'},hint:{color:c.muted,fontSize:12,lineHeight:19,textAlign:'center'},
+  composer:{marginHorizontal:12,marginBottom:8,padding:7,borderRadius:22,borderWidth:1,borderColor:c.borderStrong,backgroundColor:c.surface,flexDirection:'row',alignItems:'flex-end',gap:8},input:{flex:1,color:c.text,fontSize:14,lineHeight:20,maxHeight:120,minHeight:42,paddingHorizontal:11,paddingVertical:10},send:{width:40,height:40,borderRadius:20,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'},sendDisabled:{opacity:.4},sendText:{color:'#fff',fontSize:24,fontWeight:'900',marginTop:-2},
+  privacy:{color:c.muted,fontSize:9,lineHeight:13,textAlign:'center',paddingHorizontal:18,paddingBottom:8},error:{color:c.danger,fontSize:11,paddingHorizontal:16,paddingVertical:5},center:{flex:1,alignItems:'center',justifyContent:'center',gap:10}
 });
