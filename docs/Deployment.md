@@ -68,27 +68,20 @@ Web and mobile AI Coach and report screens obtain explicit consent before sendin
 
 ### Verification and AI report entitlements
 
-The historical report-entitlement migration is:
+The historical paid-report policy in `20261103170000_harden_ai_reports_active_subscription_academy_verification.sql` is superseded for the free-launch candidate by these ordered forward migrations:
 
-`20261103170000_harden_ai_reports_active_subscription_academy_verification.sql`
+- `20261220160000_free_launch_ai_reports.sql`
+- `20261220190000_free_launch_ai_report_access.sql` (final policy definition)
 
-For this free-launch candidate, the paid-plan policy is superseded by the ordered forward migrations `20261220160000_free_launch_ai_reports.sql` and `20261220190000_free_launch_ai_report_access.sql`. The candidate policies:
-- Requires the latest Student verification request to be approved.
-- Requires Academy Admin role, Academy ownership, active workspace, completed setup and verified Academy contact email.
-- Keeps Coach access on the existing verified Coach role. It does not create a second Coach verification tabl### Verification and AI report entitlements
+The candidate policies:
+- Allow authenticated users to read and create only their own saved reports, with the report role matching their current profile role.
+- Require the platform's age/guardian approval gate.
+- Do not require a paid plan, active subscription or per-user monthly AI quota.
+- Keep Coach access restricted to an Admin-assigned Coach role.
+- Keep Academy access restricted to an approved Academy Admin with an owned active workspace, completed setup and verified contact email.
+- Preserve the existing owner-only report deletion policy and the source-record RLS/relationship scope used to build report snapshots.
 
-The historical paid-report policy in 20261103170000 is superseded for the free-launch candidate by:
-
-20261220160000_free_launch_ai_reports.sql
-
-This candidate migration:
-- Allows authenticated owners to read their own AI reports without a subscription.
-- Allows report inserts only for the signed-in owner and matching approved account role (Athlete, Coach or Academy Admin).
-- Preserves age/guardian approval, approved Coach role, active owned Academy workspace, completed setup and verified Academy contact email.
-- Preserves owner-only report history and role matching.
-- Does not remove the Coach-athlete relationship scope or Academy workspace setup requirements used to assemble report data.
-
-The migrations have not been applied to Supabase. Apply them only after migration-history reconciliation and controlled SQL/security review. The finance policy migration must be tested with Athlete, Coach, Academy Admin and platform-admin accounts. Do not run a blind production migration push.
+These migrations have not been applied to Supabase. Apply them only after migration-history reconciliation and controlled SQL/security review. Test the migrations with Athlete, Coach, Academy Admin and platform-admin accounts; do not run a blind production migration push.
 
 ### AI report acceptance tests
 
