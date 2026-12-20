@@ -566,6 +566,11 @@ BEGIN
   )
   RETURNING id INTO v_group;
 
+  IF p_coach_user_id IS NOT NULL THEN
+    INSERT INTO public.training_group_coach_assignments(group_id, coach_user_id, assigned_by)
+    VALUES(v_group, p_coach_user_id, v_uid);
+  END IF;
+
   FOREACH v_athlete IN ARRAY coalesce(p_athlete_ids, '{}'::uuid[]) LOOP
     INSERT INTO public.training_group_members(group_id, athlete_user_id, status)
     VALUES(v_group, v_athlete, 'active')
