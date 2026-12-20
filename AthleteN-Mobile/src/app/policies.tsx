@@ -1,5 +1,5 @@
 import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
@@ -47,7 +47,7 @@ export default function PoliciesScreen() {
   const [tab, setTab] = useState<'privacy' | 'terms'>(params.tab === 'terms' ? 'terms' : 'privacy');
   const sections = tab === 'privacy' ? privacySections : termSections;
 
-  useState(() => { void (async () => { if (session?.user.id) { const value = await AsyncStorage.getItem('athleten-ai-provider-consent:' + session.user.id); setAiConsentAccepted(value === AI_CONSENT_VERSION); } })(); });
+  useEffect(() => { let active = true; void (async () => { if (!session?.user.id) { setAiConsentAccepted(false); return; } const value = await AsyncStorage.getItem('athleten-ai-provider-consent:' + session.user.id); if (active) setAiConsentAccepted(value === AI_CONSENT_VERSION); })(); return () => { active = false; }; }, [session?.user.id]);
 
   return (
     <SafeAreaView style={styles.screen}>
