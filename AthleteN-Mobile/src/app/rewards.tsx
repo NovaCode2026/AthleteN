@@ -195,7 +195,7 @@ export default function RewardsScreen() {
             <Text style={s.balance}>{wallet?.balance ?? '—'}</Text>
             <Text style={s.balanceUnit}>AI messages</Text>
           </View>
-          <Text style={s.heroText}>Verified reward credits are separate from your plan's monthly AI allowance.</Text>
+          <Text style={s.heroText}>Existing reward credits are retained for history, but are not required while AI Coach is free during launch.</Text>
         </View>
 
         <View style={s.stats}>
@@ -212,12 +212,12 @@ export default function RewardsScreen() {
         <View style={s.notice}>
           <View style={s.noticeIcon}><Icon name="shield" size={18} color={c.accentBright} /></View>
           <View style={{ flex: 1 }}>
-            <Text style={s.noticeTitle}>Rewarded ads are not live yet</Text>
-            <Text style={s.noticeText}>Ads are optional and require adult eligibility or parent/guardian-approved teen eligibility (13–17), age-appropriate ad treatment, consent and release approval. Accounts under 13 are not eligible. No ad will play until those checks pass. Your existing AthleteN access is not affected.</Text>
+            <Text style={s.noticeTitle}>Rewarded ads are paused during free launch</Text>
+            <Text style={s.noticeText}>AI Coach is free for every account during launch, so bonus AI credits are not needed. Existing reward history is preserved. Rewarded ads remain unavailable until a separately reviewed future release; your AthleteN access is not affected.</Text>
           </View>
         </View>
 
-        {adsFeatureEnabled && ageEligibleAccount ? (
+        {!FREE_LAUNCH && adsFeatureEnabled && ageEligibleAccount ? (
           <View style={s.adCard}>
             <Text style={s.section}>OPTIONAL REWARDED AD</Text>
             <Text style={s.adTitle}>Watch voluntarily · Earn 2 AI messages</Text>
