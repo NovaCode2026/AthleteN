@@ -117,11 +117,13 @@ BEGIN
   IF TG_TABLE_NAME = 'training_group_attendance' THEN
     v_session_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.session_id ELSE NEW.session_id END;
     PERFORM private.sync_training_group_session_training_records(v_session_id);
-    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+    RETURN NEW;
   ELSIF TG_TABLE_NAME = 'training_group_sessions' THEN
     v_session_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END;
     PERFORM private.sync_training_group_session_training_records(v_session_id);
-    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+    RETURN NEW;
   ELSIF TG_TABLE_NAME = 'training_groups' THEN
     v_group_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END;
     FOR v_session IN
@@ -129,7 +131,8 @@ BEGIN
     LOOP
       PERFORM private.sync_training_group_session_training_records(v_session.id);
     END LOOP;
-    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+    RETURN NEW;
   END IF;
   RETURN NULL;
 END;
