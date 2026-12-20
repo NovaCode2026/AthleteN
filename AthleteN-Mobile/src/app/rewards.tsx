@@ -175,6 +175,9 @@ export default function RewardsScreen() {
     void load();
   }, [load, router]);
 
+  // Rewards Centre is a development-only feature until production ad review is complete.
+  if (!__DEV__) return null;
+
   const dateLabel = (value: string | null) => value
     ? formatDateDmy(value)
     : 'No expiry';
