@@ -225,8 +225,8 @@ export default function Academy(){
  }
  async function saveTemporaryTimingChange(){
   if(!timingSession)return;
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(temporarySessionDate))return alert('Choose a valid session date.');
-  if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(temporarySessionTime))return alert('Enter a valid time in 24-hour format, such as 17:30.');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(temporarySessionDate))return alert('Choose a valid session date.');
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(temporarySessionTime))return alert('Enter a valid time in 24-hour format, such as 17:30.');
   setBusy(true);
   const {error}=await supabase.rpc('academy_update_training_group_session_timing',{
    p_session_id:timingSession.id,
