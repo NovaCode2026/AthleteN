@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
-import type { UsageSummary } from "../../types";
 
 type Toast = { type: "success" | "error" | "warning"; message: string } | null;
 
-type Props = { usage: UsageSummary; accessToken?: string; setToast: (toast: Toast) => void };
+type Props = { accessToken?: string; setToast: (toast: Toast) => void };
 
 async function parseApiResponse(response: Response) {
   const raw = await response.text();
