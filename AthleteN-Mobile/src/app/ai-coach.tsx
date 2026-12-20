@@ -54,7 +54,7 @@ export default function AICoachScreen(){
    {QUICK_QUESTIONS.map(q=><Pressable key={q} onPress={()=>{setPrompt(q);setError('')}} style={s.quick}><Text style={s.quickText}>{q}</Text></Pressable>)}
    <Pressable accessibilityRole="checkbox" accessibilityState={{checked:providerConsent}} onPress={()=>setProviderConsent(value=>!value)} style={s.consentRow}>
     <View style={[s.consentBox,providerConsent&&s.consentBoxChecked]}><Text style={s.consentCheck}>{providerConsent?'✓':''}</Text></View>
-    <Text style={s.consentText}>I understand that my question and selected training, competition, match, goal and medal records are sent to Groq, an external AI provider, to create replies. Weight and injury records are excluded.</Text>
+    <Text style={s.consentText}>I understand that my question and selected training, competition, match, goal and medal records are sent to Groq, an external AI provider, to create replies. Weight and dedicated injury logs are excluded; free-text notes may contain personal details, so do not include anything you do not want sent to Groq.</Text>
    </Pressable>
    <Pressable onPress={()=>void ask()} disabled={busy} style={[s.ask,busy&&s.disabled]}>
     {busy?<ActivityIndicator color="#fff"/>:<Text style={s.askText}>ASK AI COACH</Text>}
