@@ -25,12 +25,12 @@ export type FeatureKey =
   | 'ai_monthly_reports';
 
 export const AI_LIMITS: Record<PlanId, number> = {
-  free: 0,
-  student: 50,
-  pro: 50,
-  elite: 200,
-  coach: 750,
-  academy: 1000,
+  free: Number.MAX_SAFE_INTEGER,
+  student: Number.MAX_SAFE_INTEGER,
+  pro: Number.MAX_SAFE_INTEGER,
+  elite: Number.MAX_SAFE_INTEGER,
+  coach: Number.MAX_SAFE_INTEGER,
+  academy: Number.MAX_SAFE_INTEGER,
 };
 
 export const PLAN_NAMES: Record<PlanId, string> = {
@@ -55,8 +55,31 @@ export const PLAN_PRICING: Record<PlanId, {
   academy: { monthly: 799, yearly: 7999, yearlySaving: 1589 },
 };
 
-export function getAiLimit(plan: string | null | undefined): number {
-  return AI_LIMITS[(plan || 'free') as PlanId] ?? 0;
+export function getAiLimit(_plan: string | null | undefined): number {
+  return Number.MAX_SAFE_INTEGER;
+}
+
+export function getAiRemaining(_plan: string | null | undefined, _used: number): number {
+  return Number.MAX_SAFE_INTEGER;
+}
+
+export function hasFeature(
+  _plan: string | null | undefined,
+  feature: FeatureKey,
+  role?: string | null,
+): boolean {
+  const accountRole = role || 'athlete';
+  if (feature === 'coach_dashboard') return accountRole === 'coach';
+  if (['coach_athlete_management', 'coach_training_monitoring', 'coach_ai_reports'].includes(feature)) {
+    return accountRole === 'coach' || accountRole === 'academy_admin';
+  }
+  if (feature === 'academy_management' || feature === 'academy_analytics') {
+    return accountRole === 'academy_admin';
+  }
+  if (feature === 'attendance' || feature === 'weight_verification') {
+    return accountRole === 'coach' || accountRole === 'academy_admin';
+  }
+  return true;
 }
 
 export function getAiRemaining(plan: string | null | undefined, used: number): number {
