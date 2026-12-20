@@ -237,7 +237,7 @@ export default function Academy(){
  }
  async function askAI(prompt?:string){
   const q=(prompt||aiQuestion).trim();if(!q||!session)return;
-  if(!aiConsent){setAiOpen(true);setAiAnswer('Review and accept the Academy AI data-sharing notice before sending a question.');return;}
+  if(!aiConsent){setAiOpen(true);setAiAnswer('');return;}
   setAiBusy(true);setAiAnswer('');setAiOpen(true);
   const context='Academy: '+(academy?.name||'AthleteN Academy')+'; active athletes: '+athletes+'; active coaches: '+coaches+'; active training groups: '+activeGroups+'; recent and upcoming competitions: '+events.length+'; training logs in the last 90 days: '+trainingLogs.length+'; recorded training hours: '+Math.round(totalTrainingMinutes/60*10)/10+'; academy attendance rate: '+academyAttendanceRate+'%; recorded medals: '+medalRows.length+'; certificates: '+certificateRows.length+'; linked coach-athlete relationships: '+coachLinks.length+'.';
   try{
