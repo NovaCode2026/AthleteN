@@ -87,8 +87,9 @@ function chatProviderConfig(provider) {
 }
 
 async function loadAthleteContext(supabase, userId) {
-  // Keep this allowlist narrow. Do not send identity, contact, weight, or injury
-  // records to the external model. Each query remains scoped to the signed-in user.
+  // Keep this allowlist narrow. Do not query identity, contact, weight or dedicated
+  // injury tables. Free-text notes may contain personal details, so provider consent
+  // is required. Each query remains scoped to the signed-in user.
   const tables = [
     ["training_sessions", "title,session_date,minutes,intensity,notes", "session_date"],
     ["taekwondo_training_logs", "discipline,title,session_date,focus,rounds,repetitions,notes", "session_date"],
