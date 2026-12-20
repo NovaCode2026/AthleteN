@@ -2,7 +2,7 @@ import { addDaysToDateIso, formatDateDmy, formatDateTimeDmy, getIndiaDateIso, ge
 import { useEffect, useMemo, useState } from "react";
 import { Activity, Award, Bell, Calendar, CalendarDays, CheckCircle2, ChevronDown, ChevronUp, FileText, Medal, RefreshCw, Sparkles, Target, Trophy, Weight } from "lucide-react";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import type { CloudData, UsageSummary } from "../../types";
+import type { CloudData } from "../../types";
 import { calculateReadiness } from "../../lib/readiness";
 import { supabase } from "../../lib/supabase";
 import TaekwondoHub from "../taekwondo/TaekwondoHub";
