@@ -2,6 +2,8 @@
 // configuration are always composed with the static app.json configuration.
 const TEST_ANDROID_APP_ID = 'ca-app-pub-3940256099942544~3347511713';
 const TEST_IOS_APP_ID = 'ca-app-pub-3940256099942544~1458002511';
+const TEST_REWARDED_AD_UNIT_ID = 'ca-app-pub-3940256099942544/5224354917';
+const TEST_ADS_MODE = process.env.EXPO_PUBLIC_ATHLETEN_ADS_TEST_MODE === 'true';
 
 function appId(value, fallback, platform) {
   const candidate = String(value || '').trim();
@@ -30,9 +32,16 @@ function validateRewardedAdUnitId(value, androidAppId) {
   }
 }
 
-const ANDROID_APP_ID = appId(process.env.ADMOB_ANDROID_APP_ID, TEST_ANDROID_APP_ID, 'ANDROID');
-const IOS_APP_ID = appId(process.env.ADMOB_IOS_APP_ID, TEST_IOS_APP_ID, 'IOS');
-validateRewardedAdUnitId(process.env.EXPO_PUBLIC_ADMOB_REWARDED_AD_UNIT_ID, ANDROID_APP_ID);
+const ANDROID_APP_ID = TEST_ADS_MODE
+  ? TEST_ANDROID_APP_ID
+  : appId(process.env.ADMOB_ANDROID_APP_ID, TEST_ANDROID_APP_ID, 'ANDROID');
+const IOS_APP_ID = TEST_ADS_MODE
+  ? TEST_IOS_APP_ID
+  : appId(process.env.ADMOB_IOS_APP_ID, TEST_IOS_APP_ID, 'IOS');
+const REWARDED_AD_UNIT_ID = TEST_ADS_MODE
+  ? TEST_REWARDED_AD_UNIT_ID
+  : process.env.EXPO_PUBLIC_ADMOB_REWARDED_AD_UNIT_ID;
+validateRewardedAdUnitId(REWARDED_AD_UNIT_ID, ANDROID_APP_ID);
 
 module.exports = ({ config }) => {
   const bootDiagnostic = process.env.ATHLETEN_BOOT_DIAGNOSTIC === '1';

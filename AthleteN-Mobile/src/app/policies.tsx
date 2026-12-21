@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/theme';
 
 const c = Colors.dark;
-const POLICY_VERSION = '2026-10-12';
+const POLICY_VERSION = '2026-12-20';
 
 const privacySections = [
   ['What we collect', 'Depending on the features you use, AthleteN may collect account information, athlete profile information, training and performance information, messages and reports, connected-service information, transaction status, and technical/security information.'],
@@ -77,6 +77,13 @@ export default function PoliciesScreen() {
             <Text style={styles.body}>{body}</Text>
           </View>
         ))}
+
+        {tab === 'terms' ? (
+          <View style={styles.section}>
+            <Text style={styles.heading}>AI features and external processing</Text>
+            <Text style={styles.body}>When you use AthleteN AI Coach or AI Reports, your prompts and the permitted training, competition, match, goal, medal or aggregate Academy information needed for the requested feature are sent to Groq, an external AI provider, to generate a response. Weight records and dedicated injury logs are excluded from AI Coach context; information you type into free-text fields may contain personal details. Groq processes submitted information under its own service terms and privacy practices. Do not submit information you do not want processed by an external provider. AI output may be inaccurate and must not replace a qualified coach or healthcare professional. AthleteN continues to enforce account authentication and required age/parent-or-guardian approval before AI access.</Text>
+          </View>
+        ) : null}
 
         <View style={styles.contact}>
           <Text style={styles.contactTitle}>Questions or privacy requests?</Text>

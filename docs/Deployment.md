@@ -40,64 +40,58 @@ For a Git-based deployment, select `NovaCode2026/AthleteN` and deploy branch `ma
 
 ## Required Netlify environment variables
 
-The existing production site was checked and the core values below are present in Production context: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `OPENAI_API_KEY`. The optional `SUPABASE_URL` and `OPENAI_MODEL` overrides were not present and are not required by the current code defaults. Verify scopes remain correct before deploying:
+The connected Netlify project has a GROQ_API_KEY variable configured in its environment. The secret value is not displayed here. ATHLETEN_AI_PROVIDER and GROQ_MODEL are optional; the current code defaults to groq and openai/gpt-oss-20b.
 
 | Variable | Purpose | Exposure |
 |---|---|---|
-| `VITE_SUPABASE_URL` | Supabase project URL | Frontend |
-| `VITE_SUPABASE_ANON_KEY` | Supabase publishable/anon key | Frontend |
-| `SUPABASE_URL` | Optional canonical URL for server functions; current functions fall back to `VITE_SUPABASE_URL` | Server only |
-| `SUPABASE_ANON_KEY` | Optional explicit public key for server-side user-scoped Supabase clients | Server only |
-| `SUPABASE_SERVICE_ROLE_KEY` | Privileged server-side tasks and payment webhooks | **Secret — server only** |
-| `OPENAI_API_KEY` | AI Coach and AI report requests | **Secret — server only** |
-| `OPENAI_MODEL` | Optional model override; the function has a code default | Server only |
-| `ATHLETEN_AI_PRICING_MODEL` | Exact model ID covered by verified prices; must equal `OPENAI_MODEL` | Server only |
-| `ATHLETEN_AI_INPUT_PRICE_PER_1M_TOKENS_PAISE` | Verified input cost per 1M tokens, in paise | Server only |
-| `ATHLETEN_AI_OUTPUT_PRICE_PER_1M_TOKENS_PAISE` | Verified output cost per 1M tokens, in paise | Server only |
-| `ATHLETEN_AI_MONTHLY_BUDGET_PAISE` | Platform-wide AI budget per calendar month; defaults to 15000 (₹150) | Server only |
-| `ATHLETEN_AI_MAX_OUTPUT_TOKENS` | Maximum output-token budget per request; defaults to 600 | Server only |
-| `ATHLETEN_SITE_URL` | Canonical site URL used in payment provider return URLs | Server only |
-| `PAYMENT_PROVIDER` | Provider selection: razorpay, stripe or cashfree | Server only |
+| VITE_SUPABASE_URL | Supabase project URL | Frontend |
+| VITE_SUPABASE_ANON_KEY | Supabase publishable/anon key | Frontend |
+| SUPABASE_URL | Optional canonical URL for server functions; current functions fall back to VITE_SUPABASE_URL | Server only |
+| SUPABASE_ANON_KEY | Optional explicit public key for server-side user-scoped Supabase clients | Server only |
+| SUPABASE_SERVICE_ROLE_KEY | Privileged server-side tasks and payment webhooks | Secret — server only |
+| GROQ_API_KEY | Groq AI Coach and AI report requests | Secret — server only |
+| ATHLETEN_AI_PROVIDER | Optional provider selector; defaults to groq | Server only |
+| GROQ_MODEL | Optional Groq model override; defaults to openai/gpt-oss-20b | Server only |
+| EXPO_PUBLIC_ATHLETEN_API_URL | Optional Expo build-time API base URL; defaults to `https://athleten.netlify.app` | Public mobile app config — URL only |
+| ATHLETEN_SITE_URL | Canonical site URL used in payment provider return URLs | Server only |
+| PAYMENT_PROVIDER | Dormant provider selection for future billing: razorpay, stripe or cashfree | Server only |
 
-The server functions currently accept `VITE_SUPABASE_URL` as a fallback for `SUPABASE_URL`; setting `SUPABASE_URL` as well makes the server configuration explicit.
-
-The budgeted AI Coach defaults to `gpt-6-luna` with conservative, versioned source rates and a ₹150 monthly platform budget. No model-price variables are required for that pinned default. When selecting another model, configure `OPENAI_MODEL`, `ATHLETEN_AI_PRICING_MODEL` (exact match), and both positive input/output price variables together. The live Production site was audited on 2026-11-13 and these optional overrides were absent. The AI Coach remains paused until the budget-ledger migration is safely applied and the production API key is verified against the selected model; no unmetered provider calls are allowed.
-
-Use the current publishable/anon key from Supabase Project API Keys. Never put the service-role key, OpenAI key, payment secret, Instagram app secret, or webhook secret in a `VITE_*` variable, source file, or client bundle.
+The server functions currently accept VITE_SUPABASE_URL as a fallback for SUPABASE_URL; setting SUPABASE_URL as well makes the server configuration explicit. Never expose GROQ_API_KEY, the service-role key, payment secrets, Instagram app secrets or webhook secrets in VITE_* variables or client bundles.
 
 Optional Instagram integration variables already configured on the site include the app ID, app secret, callback URLs and webhook verification token. Keep secret values server-side.
 
+## Free-launch AI behavior
+
+AI Coach and AI reports are free for eligible Athlete, Coach and Academy accounts during the user-growth phase. There is no subscription requirement or per-user monthly AI quota. Groq provider rate limits and service availability apply. AthleteN enforces authenticated access, age/guardian approval, allowlisted topics, explicit provider consent, bounded prompt/history/context, a timeout and bounded output tokens. The mobile app calls the same Netlify Function at `https://athleten.netlify.app/.netlify/functions/ai-coach`; set `EXPO_PUBLIC_ATHLETEN_API_URL` only when building against a different API host. `GROQ_API_KEY` stays in Netlify server environment and is never bundled into the app.
+
+Web and mobile AI Coach and report screens obtain explicit consent before sending prompts and permitted account-record context to Groq. Dedicated weight and injury tables are excluded; free-text training or match notes may contain personal details, so users are warned not to include information they do not want sent. The current implementation and acceptance details are documented in the [Free Launch Model](./FREE_LAUNCH_MODEL.md).
+
 ### Verification and AI report entitlements
 
-The latest report-entitlement migration is:
+The historical paid-report policy in `20261103170000_harden_ai_reports_active_subscription_academy_verification.sql` is superseded for the free-launch candidate by these ordered forward migrations:
 
-`20261103170000_harden_ai_reports_active_subscription_academy_verification.sql`
+- `20261220160000_free_launch_ai_reports.sql`
+- `20261220190000_free_launch_ai_report_access.sql` (final policy definition)
 
-It is already applied to the connected production Supabase project. It:
-- Restricts saved report reads/inserts to the account owner with a matching paid role and active/trialing, unexpired subscription.
-- Requires the latest Student verification request to be approved.
-- Requires Academy Admin role, Academy ownership, active workspace, completed setup and verified Academy contact email.
-- Keeps Coach access on the existing verified Coach role. It does not create a second Coach verification table.
-- Restricts subscription activation to the server payment role.
+The candidate policies:
+- Allow authenticated users to read and create only their own saved reports, with the report role matching their current profile role.
+- Require the platform's age/guardian approval gate.
+- Do not require a paid plan, active subscription or per-user monthly AI quota.
+- Keep Coach access restricted to an Admin-assigned Coach role.
+- Keep Academy access restricted to an approved Academy Admin with an owned active workspace, completed setup and verified contact email.
+- Preserve the existing owner-only report deletion policy and the source-record RLS/relationship scope used to build report snapshots.
 
-The clients also perform verification preflight before requesting checkout:
-- Student: latest Student proof status must be approved by platform Admin.
-- Coach: existing Coach account role plus confirmed account email.
-- Academy: Academy Admin role plus active owned workspace, completed setup and verified contact email.
-
-A successful verification check is not payment. The signed payment webhook remains the only route to paid subscription activation.
+These migrations have not been applied to Supabase. Apply them only after migration-history reconciliation and controlled SQL/security review. Test the migrations with Athlete, Coach, Academy Admin and platform-admin accounts; do not run a blind production migration push.
 
 ### AI report acceptance tests
 
-Use separate test accounts for Athlete, Coach, Academy Admin and Free users:
-1. Confirm Free cannot generate or read paid AI reports.
-2. Confirm Student is unavailable to non-Athlete roles.
-3. Confirm Student checkout is blocked while pending or rejected and allowed only after the latest proof is approved.
-4. Confirm Coach report access is limited to a verified Coach account with an active Coach subscription.
-5. Confirm Academy report access requires the existing Academy workspace setup and verified contact email.
-6. Confirm a cancelled, past-due or expired subscription cannot create or read paid reports.
-7. Confirm report history is private to its generating account and monthly data only includes authorized athlete records.
-8. Confirm AI reports do not invent missing scores, match events, attendance, techniques or health metrics.
+Use separate test accounts for Athlete, Coach and Academy Admin:
+1. Confirm each account type can generate AI Match and Monthly Reports without a paid subscription.
+2. Confirm report history is private to its generating account.
+3. Confirm an account cannot insert a report using another user's ID or a mismatched subject role.
+4. Confirm Coach reports use only authorized coach-athlete relationships.
+5. Confirm Academy reports require the approved Academy Admin role, owned active workspace, completed setup and verified contact email.
+6. Confirm AI reports do not invent missing scores, match events, attendance, techniques or health metrics.
 
 ### Payments are intentionally disabled during Free launch
 
@@ -153,7 +147,7 @@ Use a test account for each role; do not use a real athlete's private data for a
 - Admin/Super Admin: resource views, role-gated controls, support and announcements.
 - Messaging: direct and group chats, retry after a network interruption, attachments, Delivered/Read receipts.
 - Notifications: in-app inbox and Android push with a registered physical device.
-- AI Coach: entitlement checks, request limits and server-side API key handling.
+- AI Coach: authenticated account and age/guardian approval, explicit Groq consent, bounded prompts/history/context, provider rate limits and server-side API key handling; no paid-plan or per-user monthly quota.
 - AI reports: confirm Free is blocked; Student requires latest Admin approval; Coach requires the existing Coach role and confirmed account email; Academy requires the verified Academy Admin workspace.
 - Monthly reports: check the previous completed month, attendance/training/competition snapshot, correct athlete relationship scope and private saved report history.
 - Deep links and refresh: `/auth/callback`, `/reset-password`, and normal SPA route refresh.

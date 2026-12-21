@@ -19,9 +19,12 @@ test("AI budget ledger functions use a fixed empty search path and server-only g
   assert.match(budgetMigration, /REVOKE ALL ON TABLE public\.athleten_ai_budget_monthly FROM public,anon,authenticated,service_role/i);
 });
 
-test("AI Coach fails closed if the platform budget ledger cannot reserve spend", () => {
-  assert.match(aiCoach, /reserve_athleten_ai_budget/);
-  assert.match(aiCoach, /if \(budgetReservationError\).*AI Coach is paused because the protected monthly budget ledger is not ready/s);
+test("AI Coach uses a server-only free provider credential and bounds athlete context", () => {
+  assert.match(aiCoach, /env\("GROQ_API_KEY"\)/);
+  assert.match(aiCoach, /api\.groq\.com\/openai\/v1\/chat\/completions/);
+  assert.match(aiCoach, /\.eq\("user_id", userId\)/);
+  assert.match(aiCoach, /return settled\.flat\(\)\.slice\(0, 18\)/);
+  assert.doesNotMatch(aiCoach, /from\("weight_logs"\)|from\("injuries"\)/);
 });
 
 const financeMigration = readFileSync(new URL("../supabase/migrations/20261119015254_finance_role_and_age_authorization_hardening.sql", import.meta.url), "utf8");

@@ -73,19 +73,14 @@ export default function Coach() {
   const [upcomingSessions, setUpcomingSessions] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [coachAccess, setCoachAccess] = useState<any>({ loading: true, paid: false, academyName: null, seat: null, membership: null, planStatus: null });
+  const [coachAccess, setCoachAccess] = useState<any>({ loading: true, verifiedRole: false, academyName: null, seat: null, membership: null, planStatus: null });
 
   const load = useCallback(async () => {
     if (!profile?.user_id) return;
     setLoadError(null);
     setCoachAccess((current:any)=>({...current,loading:true,failed:false}));
-    const nowIso = new Date().toISOString();
-    const [membershipResult, subscriptionResult] = await Promise.all([
-      supabase.from('academy_memberships').select('academy_id,role,status,joined_at').eq('user_id', profile.user_id).eq('role', 'coach').eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle(),
-      supabase.from('subscriptions').select('plan_id,status,current_period_end').eq('user_id', profile.user_id).eq('plan_id', 'coach').in('status', ['active','trialing']).or('current_period_end.is.null,current_period_end.gt.' + nowIso).order('created_at', { ascending: false }).limit(1).maybeSingle(),
-    ]);
+    const membershipResult = await supabase.from('academy_memberships').select('academy_id,role,status,joined_at').eq('user_id', profile.user_id).eq('role', 'coach').eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (membershipResult.error) throw membershipResult.error;
-    if (subscriptionResult.error) throw subscriptionResult.error;
     const membership = membershipResult.data;
     let academyName: string | null = null;
     let seat: any = null;
@@ -99,9 +94,9 @@ export default function Coach() {
       academyName = academyResult.data?.name || null;
       seat = academyResult.data ? seatResult.data : null;
     }
-    const paid = !!subscriptionResult.data;
-    setCoachAccess({ loading: false, paid, academyName, seat, membership, planStatus: subscriptionResult.data?.status || null, academyId: membership?.academy_id || null });
-    const hasWorkspace = paid || !!seat;
+    const verifiedRole = profile.role === 'coach';
+    setCoachAccess({ loading: false, verifiedRole, academyName, seat, membership, planStatus: null, academyId: membership?.academy_id || null });
+    const hasWorkspace = verifiedRole || !!seat;
     if (!hasWorkspace) {
       setAthletes([]); setUpcomingSessions([]); setTrainingPoints([]); setApprovals(0); setEvents(0);
       setWins(0); setLosses(0); setDraws(0); setAvatar(null);
@@ -186,11 +181,11 @@ export default function Coach() {
   const totalTraining = useMemo(() => trainingPoints.reduce((sum, p) => sum + p.sessions, 0), [trainingPoints]);
   const totalAttended = useMemo(() => trainingPoints.reduce((sum, p) => sum + p.attended, 0), [trainingPoints]);
   // The UI gate mirrors server-side RLS; database authorization remains authoritative.
-  const hasCoachWorkspace = !!coachAccess.paid || !!coachAccess.seat;
+  const hasCoachWorkspace = !!coachAccess.verifiedRole || !!coachAccess.seat;
   const winRate = totalMatches ? Math.round((wins / totalMatches) * 100) : 0;
 
   if (coachAccess.loading) {
-    return <Screen><View style={{ paddingTop: 32 }}><Card><Text style={{ color: c.text, fontWeight: '900' }}>Checking Coach access…</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 5 }}>Verifying your Coach plan and Academy seat.</Text></Card></View></Screen>;
+    return <Screen><View style={{ paddingTop: 32 }}><Card><Text style={{ color: c.text, fontWeight: '900' }}>Checking Coach access…</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 5 }}>Verifying your Coach account and Academy connection.</Text></Card></View></Screen>;
   }
   if (coachAccess.failed) {
     return <Screen><View style={{ paddingTop: 32, gap: 12 }}><Card><Text style={{ color: c.danger, fontSize: 15, fontWeight: '900' }}>Could not verify Coach access</Text><Text style={{ color: c.muted, fontSize: 11, lineHeight: 17, marginTop: 6 }}>{loadError||'Check your connection and retry. Your Coach access has not been changed.'}</Text><Pressable onPress={()=>void refresh()}><Text style={{ color: c.accentBright, fontSize: 11, fontWeight: '900', marginTop: 12 }}>RETRY ACCESS CHECK →</Text></Pressable></Card></View></Screen>;
@@ -199,8 +194,8 @@ export default function Coach() {
   if (!coachAccess.loading && !hasCoachWorkspace) {
     return <Screen><View style={{ gap: 14, paddingTop: 24 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Image source={require('@/assets/logo.png')} style={{ width: 44, height: 44, borderRadius: 13 }} contentFit="cover"/><View><Text style={{ color: c.text, fontSize: 17, fontWeight: '900', letterSpacing: 2 }}>ATHLETEN</Text><Text style={{ color: c.muted, fontSize: 9, fontWeight: '800' }}>COACH ACCOUNT</Text></View></View>
-      <Card><Text style={{ color: c.text, fontSize: 22, fontWeight: '900' }}>Activate your Coach workspace</Text><Text style={{ color: c.muted, fontSize: 12, lineHeight: 19, marginTop: 7 }}>Choose a Coach plan or connect to an Academy that can assign you an active sponsored Coach seat. Your personal account and data remain yours.</Text></Card>
-      <Pressable onPress={() => router.push('/plans')}><Card><Text style={{ color: c.accentBright, fontSize: 15, fontWeight: '900' }}>Plans</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 4 }}>Activate an independent Coach subscription</Text></Card></Pressable>
+      <Card><Text style={{ color: c.text, fontSize: 22, fontWeight: '900' }}>Activate your Coach workspace</Text><Text style={{ color: c.muted, fontSize: 12, lineHeight: 19, marginTop: 7 }}>Coach workspaces are free during AthleteN’s launch phase. Your Coach role must be verified by AthleteN Admin, or you can connect to an Academy that has approved your membership. Your personal account and data remain yours.</Text></Card>
+      <Pressable onPress={() => router.push('/plans')}><Card><Text style={{ color: c.accentBright, fontSize: 15, fontWeight: '900' }}>Account types</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 4 }}>Request a verified Coach account</Text></Card></Pressable>
       <Pressable onPress={() => router.push('/coach-profile')}><Card><Text style={{ color: c.accentBright, fontSize: 15, fontWeight: '900' }}>Connect Academy</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 4 }}>Enter the connection code provided by your Academy</Text></Card></Pressable>
       <Pressable onPress={() => router.push('/support')}><Card><Text style={{ color: c.accentBright, fontSize: 15, fontWeight: '900' }}>Support</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 4 }}>Get help with your Coach account</Text></Card></Pressable>
     </View></Screen>;
@@ -231,7 +226,7 @@ export default function Coach() {
       <PlanSection />
       </View>
 
-      <Card><Text style={{ color: c.text, fontSize: 14, fontWeight: '900' }}>Coach access</Text><View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 9 }}><Text style={{ color: c.muted, fontSize: 10 }}>Workspace access</Text><Text style={{ color: c.success, fontSize: 10, fontWeight: '900' }}>{coachAccess.paid ? 'Personal Coach plan' : 'Academy-sponsored seat'}</Text></View>{coachAccess.academyName ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 }}><Text style={{ color: c.muted, fontSize: 10 }}>Academy</Text><Text style={{ color: c.text, fontSize: 10, fontWeight: '800' }}>{coachAccess.academyName}</Text></View> : null}{coachAccess.seat ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 }}><Text style={{ color: c.muted, fontSize: 10 }}>Sponsored seat</Text><Text style={{ color: c.success, fontSize: 10, fontWeight: '800' }}>Active · {coachAccess.seat.seat_type}</Text></View> : null}</Card>
+      <Card><Text style={{ color: c.text, fontSize: 14, fontWeight: '900' }}>Coach access</Text><View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 9 }}><Text style={{ color: c.muted, fontSize: 10 }}>Workspace access</Text><Text style={{ color: c.success, fontSize: 10, fontWeight: '900' }}>{coachAccess.verifiedRole ? 'Verified Coach account · free' : 'Academy connection'}</Text></View>{coachAccess.academyName ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 }}><Text style={{ color: c.muted, fontSize: 10 }}>Academy</Text><Text style={{ color: c.text, fontSize: 10, fontWeight: '800' }}>{coachAccess.academyName}</Text></View> : null}{coachAccess.seat ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 }}><Text style={{ color: c.muted, fontSize: 10 }}>Sponsored seat</Text><Text style={{ color: c.success, fontSize: 10, fontWeight: '800' }}>Active · {coachAccess.seat.seat_type}</Text></View> : null}</Card>
 
       <View style={{gap:10}}>
         <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>

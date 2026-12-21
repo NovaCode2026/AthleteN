@@ -1,5 +1,7 @@
 # 🥋 AthleteN Platform Guide
 
+> **Current product state — free launch:** AthleteN is free for Athlete, Coach and Academy accounts during the user-growth phase. Customer-facing paid plans and per-user monthly AI quotas are removed. Coach and Academy roles remain Admin-approved. Groq powers AI Coach and reports under provider-level limits. The historical paid-plan material in Sections 7–8 is retained for reference only and is not the active access model. See [Free Launch Model](./FREE_LAUNCH_MODEL.md).
+
 <div align="center">
 
 <img src="https://img.shields.io/badge/ATHLETEN-ATHLETE%20OPERATING%20SYSTEM-0B1F3A?style=for-the-badge" alt="AthleteN">
@@ -133,7 +135,7 @@ The report must distinguish record totals from AI interpretation. If data is mis
 - Student report access also requires an approved Student verification.
 - Coach and Academy report queries must stay inside authorized coach/academy relationships.
 
-## 7. Subscription catalogue
+## 7. Historical subscription catalogue (inactive during free launch)
 
 The public launch catalogue is shown below. Student remains a **legacy-only entitlement** for existing approved subscribers and is not available for new purchases.
 
@@ -279,7 +281,7 @@ Supabase Auth, PostgreSQL, Row Level Security and private Storage.
 Netlify Functions handle AI provider calls, checkout initiation, payment webhooks and other operations requiring secrets.
 
 ### AI
-The AI Coach endpoint uses an authenticated server-side flow and plan-aware monthly quota. Reports use the AI service but remain saved in an owner-scoped report table.
+The AI Coach endpoint uses authenticated server-side Groq access with bounded prompts, context, history and output. There is no subscription or per-user monthly quota during free launch. AI reports remain saved in an owner-scoped table and are available to all verified account roles.
 
 ### Payments
 Checkout scaffolding supports Razorpay, Stripe and Cashfree integrations. The webhook layer validates provider signatures before marking an order as paid and requesting subscription activation.
@@ -289,7 +291,7 @@ Checkout scaffolding supports Razorpay, Stripe and Cashfree integrations. The we
 1. Never expose Supabase service-role, OpenAI or payment secrets to the browser or mobile bundle.
 2. Use `auth.uid()` and relationship-aware RLS predicates for private data.
 3. Do not authorize using user-editable metadata.
-4. Enforce role and plan checks in Netlify functions and database policies/functions.
+4. Enforce verified role, relationship, ownership, age and consent checks in Netlify functions and database policies/functions. Do not use paid-plan gates during free launch.
 5. Treat report content and report snapshots as private athlete data.
 6. Never activate subscription from a client-side success message.
 7. Use signed webhook validation and idempotent payment processing.

@@ -14,7 +14,7 @@ export default function SettingsScreen(){
  return <Screen><Header back eyebrow="ATHLETEN SETTINGS" title="Settings" subtitle="Account, privacy, communication and app controls in one place."/>
  <View style={{gap:8,paddingBottom:24}}>
   <Text style={section}>ACCOUNT</Text>
-  <Card><Row title="Profile & athlete identity" desc="Name, sport, club, coach, discipline and profile photo." onPress={()=>router.push('/profile')}/><Row title="Plan & billing" desc="Subscription, features and AI usage." onPress={()=>router.push('/plans')}/><Row title="Change password" desc="Update your account password." onPress={()=>router.push('/change-password')}/></Card>
+  <Card><Row title="Profile & athlete identity" desc="Name, sport, club, coach, discipline and profile photo." onPress={()=>router.push('/profile')}/><Row title="Change password" desc="Update your account password." onPress={()=>router.push('/change-password')}/></Card>
   <Text style={section}>MESSAGING & PRIVACY</Text>
   <Card><Row title="Messages" desc="Username search, chats and conversation controls." onPress={()=>router.push('/messages')}/><Row title="Blocked accounts" desc="Review blocked users and unblock them." onPress={()=>setBlockedOpen((open)=>!open)}/>{blockedOpen?(blocked.length?blocked.map((p:any)=><View key={p.user_id} style={blockedRow}><View style={{flex:1}}><Text style={name}>@{p.username||'unknown'}</Text><Text style={muted}>AthleteN username</Text></View><Pressable onPress={()=>void unblock(p.user_id)} style={unblock}><Text style={unblockText}>UNBLOCK</Text></Pressable></View>):<Text style={muted}>No blocked accounts.</Text>):null}</Card>
   <Text style={section}>ALERTS & PERSONALIZATION</Text>

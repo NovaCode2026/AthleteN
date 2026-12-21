@@ -54,8 +54,8 @@ The athlete journey:
 - Coach-athlete and Academy relationships
 - Messaging, groups, search, reactions, message actions and attachments (implementation/acceptance status varies)
 - Notifications and preferences
-- AI Coach and reports with server-side eligibility, usage and budget controls
-- Rewards Centre and optional rewarded-ad credit foundation
+- AI Coach and reports powered by Groq, with authenticated access, bounded requests and provider-level service limits
+- Rewards Centre history; rewarded-ad AI credits are paused while AI Coach is free
 - Daily leaderboard with privacy-preserving opt-in and aliases
 - Verification, parent/guardian access workflows and admin controls
 
@@ -70,29 +70,21 @@ Feature screens are not proof of production readiness. The [feature inventory](.
 
 Both clients share identity, backend records and server/database authorization. Web/mobile feature parity and physical-device behaviour are still being validated.
 
-## Pricing discussed and product-owner confirmed
+## Free launch model
 
-This is the pricing catalogue discussed for AthleteN product planning. **It is not yet aligned with the repository's current pricing source code**; see [Pricing & Financial Controls](./docs/PRICING_AND_FINANCIAL_CONTROL_V1.md) for the mismatch and implementation gate.
+AthleteN is free for all account types during the user-growth phase. There are no customer-facing paid tiers, subscription requirements or per-user monthly AI quotas during this period.
 
-| Plan | Monthly | Annual | AI allowance / month |
-|---|---:|---:|---:|
-| Free | ₹0 | ₹0 | 0 base requests |
-| Student | ₹49 | ₹499 | **40** |
-| Pro | ₹199 | ₹1,999 | 200 |
-| Elite | ₹399 | ₹3,999 | 500 |
-| Coach | ₹499 | ₹4,999 | 750 |
-| Academy | ₹699 | ₹6,999 | 1,000 shared |
+| Account type | Access |
+|---|---|
+| Athlete | Default account; free access to athlete features |
+| Coach | Free Coach workspace after private Support Center request and Admin role approval |
+| Academy | Free Academy workspace after private Support Center request, Admin role approval, setup and contact-email verification |
 
-Prices are proposed customer-facing totals, intended to be inclusive of applicable GST; tax treatment and invoices require qualified review before billing. Checkout, recurring billing and the seven-day trial are not enabled.
+Coach and Academy roles remain administrator-assigned because those workspaces can access other athletes' records. A user cannot grant themselves a privileged role. Groq AI is included for all account types and is subject to provider service limits plus authenticated, bounded requests. Tournament Scanner uses the same fair-use refresh interval for all accounts.
 
-### Optional rewarded-ad credits — planned, not live
+Paid plans may be introduced later when the product owner decides the user-adoption threshold has been reached. Checkout and trial endpoints remain disabled; existing subscription records are retained for historical compatibility but do not determine free-launch access.
 
-- One successfully verified rewarded ad: **2 bonus AI messages**
-- Limit: **3 successful ads/day**
-- Limit: **30 ad-earned messages/month**
-- Credits are separate from plan allowance and expire at month-end.
-- Watching ads is optional and must not restrict existing app access.
-- Youth privacy, age-appropriate ad configuration, consent, publisher approval and native-device acceptance are required before activation.
+See the [Free Launch Model](./docs/FREE_LAUNCH_MODEL.md) for implementation, migration and release-acceptance details.
 
 ## Architecture
 
@@ -112,7 +104,20 @@ flowchart TD
 - **Mobile:** React Native, Expo SDK 57, Expo Router
 - **Backend:** Supabase Auth, PostgreSQL, Row Level Security, Storage and Realtime
 - **Server:** Netlify Functions
-- **AI:** server-side OpenAI API integration
+- **AI:** server-side Groq API integration; provider consent is recorded and managed through an authenticated Supabase Edge Function
+
+### AI provider consent and data handling
+
+AI Coach uses a separate, explicit consent step for sending prompts and the listed AthleteN records to Groq. Accepting the general Terms does not itself grant AI provider consent.
+
+- The mobile and web clients call the Supabase Edge Function `ai-provider-consent` for consent status, acceptance and withdrawal. The function validates the caller's access token with Supabase Auth before acting.
+- Consent events are stored in `public.ai_provider_consent_events` with the user ID, policy version, action and timestamp. Events are append-only: acceptance and withdrawal are recorded as new events rather than overwriting prior history.
+- Row Level Security is enabled. Authenticated clients may read only their own consent history and cannot insert consent events directly; writes use the Edge Function's server-side service-role client.
+- The current consent policy version is `2026-12-20`. A consent record is valid only when the latest event is an acceptance for the current policy version. Withdrawal therefore makes the current consent state false.
+- Clients no longer send a `providerConsent: true` flag as proof of consent. Such a client-supplied flag is not an authorization signal.
+
+**Release gate:** The consent-recording service and client integration are deployed, but production AI generation must independently verify the current server-side consent state before forwarding any prompt or athlete data to Groq. Keep AI provider requests fail-closed until that check is deployed and verified. Do not treat a successful consent write alone as proof that the AI request path enforces consent.
+
 - **CI/security:** GitHub Actions, Node tests, build checks, CodeQL and dedicated SQL integration workflows
 
 ## Getting started
@@ -180,7 +185,7 @@ See [Development](./docs/Development.md) and [AthleteN-Mobile README](./AthleteN
 
 ## Environment and secrets
 
-Client-side values are limited to public configuration such as Supabase URL and anon/public key. Server secrets—including Supabase service-role credentials, OpenAI keys, payment secrets, webhook secrets and private signing material—must remain in server environment configuration and never be committed or embedded in client builds.
+Client-side values are limited to public configuration such as Supabase URL and anon/public key. Server secrets—including Supabase service-role credentials, GROQ_API_KEY, payment secrets, webhook secrets and private signing material—must remain in server environment configuration and never be committed or embedded in client builds.
 
 ## Repository layout
 
