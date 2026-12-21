@@ -15,7 +15,7 @@ export default async function handler(request) {
     return json({ error: "Invalid consent action." }, 400);
   }
 
-  const accessToken = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+  const accessToken = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!accessToken) return json({ error: "Please sign in to manage AI data-sharing consent." }, 401);
 
   const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
