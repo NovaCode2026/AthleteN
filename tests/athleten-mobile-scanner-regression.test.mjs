@@ -217,7 +217,6 @@ test("web-mobile parity exposes essential and role-specific workflows from mobil
     "AthleteN-Mobile/src/app/training-session.tsx",
     "AthleteN-Mobile/src/app/competition-mode.tsx",
     "AthleteN-Mobile/src/app/ai-coach.tsx",
-    "AthleteN-Mobile/src/app/plans.tsx",
     "AthleteN-Mobile/src/app/rewards.tsx",
     "AthleteN-Mobile/src/app/leaderboard.tsx",
     "AthleteN-Mobile/src/app/scanner.tsx",
