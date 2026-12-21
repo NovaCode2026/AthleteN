@@ -1,6 +1,5 @@
 import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import { useEffect, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -9,7 +8,6 @@ import { Colors } from '@/constants/theme';
 
 const c = Colors.dark;
 const POLICY_VERSION = '2026-12-20';
-const AI_CONSENT_VERSION = '2026-12-20';
 
 const privacySections = [
   ['What we collect', 'Depending on the features you use, AthleteN may collect account information, athlete profile information, training and performance information, messages and reports, connected-service information, transaction status, and technical/security information.'],
@@ -42,12 +40,31 @@ const termSections = [
 export default function PoliciesScreen() {
   const { session } = useAuth();
   const [aiConsentAccepted, setAiConsentAccepted] = useState(false);
+  const [consentBusy, setConsentBusy] = useState(false);
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<'privacy' | 'terms'>(params.tab === 'terms' ? 'terms' : 'privacy');
   const sections = tab === 'privacy' ? privacySections : termSections;
 
-  useEffect(() => { let active = true; void (async () => { if (!session?.user.id) { setAiConsentAccepted(false); return; } const value = await AsyncStorage.getItem('athleten-ai-provider-consent:' + session.user.id); if (active) setAiConsentAccepted(value === AI_CONSENT_VERSION); })(); return () => { active = false; }; }, [session?.user.id]);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      if (!session?.access_token) { setAiConsentAccepted(false); return; }
+      try {
+        const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\\/$/, '');
+        const response = await fetch(baseUrl + '/.netlify/functions/ai-consent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+          body: JSON.stringify({ action: 'status' })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (active) setAiConsentAccepted(response.ok && payload.accepted === true);
+      } catch {
+        if (active) setAiConsentAccepted(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [session?.access_token]);
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -91,13 +108,35 @@ export default function PoliciesScreen() {
             <Text style={styles.heading}>AI Coach — third-party data processing consent</Text>
             <Text style={styles.body}>When you use AI Coach, your chat messages and selected AthleteN training, competition, match, goal and medal records are sent to Groq, an external AI provider, to generate replies. Weight records and dedicated injury logs are excluded. Free-text notes may contain personal information. Groq processes the submitted information under its own service terms and privacy practices. AI Coach will not send a request until you explicitly accept this separate consent. You can withdraw consent by contacting novacode.create@gmail.com; AI Coach will then stop sending data until you accept again. This consent is separate from general acceptance of the Terms.</Text>
             <Text style={styles.consentStatus}>{aiConsentAccepted ? 'AI data-sharing consent accepted for this policy version.' : 'AI data-sharing consent has not been accepted.'}</Text>
-            <Pressable style={styles.consentButton} onPress={() => {
-              if (!session?.user.id) { Alert.alert('Sign in required', 'Sign in to save your AI Coach consent.'); return; }
+            <Pressable style={[styles.consentButton, consentBusy && { opacity: 0.6 }]} disabled={consentBusy} onPress={() => {
+              if (!session?.access_token) { Alert.alert('Sign in required', 'Sign in to save your AI Coach consent.'); return; }
               Alert.alert('Confirm AI data sharing', 'I understand that my messages and the listed AthleteN records will be sent to Groq to generate AI Coach replies.', [
                 { text: 'Cancel', style: 'cancel' },
-                { text: 'I agree', onPress: () => { void AsyncStorage.setItem('athleten-ai-provider-consent:' + session.user.id, AI_CONSENT_VERSION).then(() => setAiConsentAccepted(true)); } }
+                { text: 'I agree', onPress: () => { void (async () => {
+                  setConsentBusy(true);
+                  try {
+                    const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\\/$/, '');
+                    const response = await fetch(baseUrl + '/.netlify/functions/ai-consent', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'accept' }) });
+                    const payload = await response.json().catch(() => ({}));
+                    if (!response.ok || payload.accepted !== true) throw new Error(payload.error || 'Consent could not be saved.');
+                    setAiConsentAccepted(true);
+                  } catch (error) { Alert.alert('Consent not saved', error instanceof Error ? error.message : 'Please try again.'); }
+                  finally { setConsentBusy(false); }
+                })(); } }
               ]);
-            }}><Text style={styles.consentButtonText}>{aiConsentAccepted ? 'RECONFIRM AI CONSENT' : 'AGREE TO AI DATA PROCESSING'}</Text></Pressable>
+            }}><Text style={styles.consentButtonText}>{consentBusy ? 'SAVING…' : aiConsentAccepted ? 'RECONFIRM AI CONSENT' : 'AGREE TO AI DATA PROCESSING'}</Text></Pressable>
+            {aiConsentAccepted ? <Pressable disabled={consentBusy} onPress={() => { void (async () => {
+              if (!session?.access_token) return;
+              setConsentBusy(true);
+              try {
+                const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\\/$/, '');
+                const response = await fetch(baseUrl + '/.netlify/functions/ai-consent', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'withdraw' }) });
+                const payload = await response.json().catch(() => ({}));
+                if (!response.ok || payload.accepted !== false) throw new Error(payload.error || 'Withdrawal could not be saved.');
+                setAiConsentAccepted(false);
+              } catch (error) { Alert.alert('Withdrawal not saved', error instanceof Error ? error.message : 'Please try again.'); }
+              finally { setConsentBusy(false); }
+            })(); }}><Text style={styles.body}>Withdraw AI data-sharing consent</Text></Pressable> : null}
           </View>
         ) : null}
 
