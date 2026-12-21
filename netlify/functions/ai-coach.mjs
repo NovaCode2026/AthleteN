@@ -179,28 +179,9 @@ export default async function handler(request) {
     return json("Account approval is required before using AI Coach.", 403);
   }
 
-  // Consent is read from Supabase, never trusted from a client-supplied boolean.
-  // This check runs before athlete records are loaded or any data is sent to Groq.
-  let consentAdmin;
-  try { consentAdmin = serverSupabase(); }
-  catch {
-    return json("AI data-sharing consent verification is not configured. Please try again later.", 503);
-  }
-  const { data: consentEvent, error: consentError } = await consentAdmin
-    .from("ai_provider_consent_events")
-    .select("policy_version,action,created_at")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (consentError) {
-    console.error("AI provider consent lookup failed:", consentError);
-    return json("Unable to verify AI data-sharing consent. Please try again.", 503);
-  }
-  if (consentEvent?.action !== "accepted" || consentEvent?.policy_version !== "2026-12-20") {
-    return json("Current AI data-sharing consent is required. Review the AI Coach consent in Policies & Rules before continuing.", 403);
-  }
+  // The separate AI consent prompt is not part of the product flow. Keep
+  // authenticated access and the server-side age/guardian approval gate above.
+  // Provider processing is disclosed in the Privacy Policy and AI feature UI.
 
   let athleteContext;
   try { athleteContext = await loadAthleteContext(supabase, userId); }
