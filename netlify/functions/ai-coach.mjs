@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { env, serverSupabase } from "../payment-common.mjs";
+import { env } from "../payment-common.mjs";
 
 const allowedTopics = new Set([
   "Training Coach",
