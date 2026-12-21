@@ -99,8 +99,8 @@ test("EAS release profile builds an APK and increments the remote Android versio
   assert.match(eas, /"environment": "production"/);
   assert.match(eas, /"autoIncrement": true/);
   assert.match(eas, /"buildType": "apk"/);
-  assert.match(app, /"version": "1\.0\.6"/);
-  assert.match(app, /"versionCode": 7/);
+  assert.match(app, /"version": "1\\.0\\.7"/);
+  assert.match(app, /"versionCode": 8/);
 });
 
 test("manual GitHub Actions workflow builds the release APK through the production EAS profile", () => {
