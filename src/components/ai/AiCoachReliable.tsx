@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
+import { requireSupabase } from "@/lib/supabase";
 
 type Toast = { type: "success" | "error" | "warning"; message: string } | null;
 
@@ -25,12 +26,8 @@ export default function AiCoachReliable({ accessToken, setToast }: Props) {
   useEffect(() => {
     let active = true;
     if (!accessToken) { setProviderConsent(false); return; }
-    void fetch("/.netlify/functions/ai-consent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
-      body: JSON.stringify({ action: "status" })
-    }).then(async response => ({ response, payload: await response.json().catch(() => ({})) }))
-      .then(({ response, payload }) => { if (active) setProviderConsent(response.ok && payload.accepted === true); })
+    void requireSupabase().functions.invoke("ai-provider-consent", { body: { action: "status" } })
+      .then(({ data, error }) => { if (active) setProviderConsent(!error && data?.accepted === true); })
       .catch(() => { if (active) setProviderConsent(false); });
     return () => { active = false; };
   }, [accessToken]);
@@ -38,13 +35,8 @@ export default function AiCoachReliable({ accessToken, setToast }: Props) {
   async function updateProviderConsent(accepted: boolean) {
     if (!accessToken) { setToast({ type: "error", message: "Please sign in before managing AI data-sharing consent." }); return; }
     try {
-      const response = await fetch("/.netlify/functions/ai-consent", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({ action: accepted ? "accept" : "withdraw" })
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || payload.accepted !== accepted) throw new Error(payload.error || "Consent could not be saved.");
+      const { data, error } = await requireSupabase().functions.invoke("ai-provider-consent", { body: { action: accepted ? "accept" : "withdraw" } });
+      if (error || data?.accepted !== accepted) throw new Error(data?.error || error?.message || "Consent could not be saved.");
       setProviderConsent(accepted);
       setToast({ type: "success", message: accepted ? "AI data-sharing consent saved." : "AI data-sharing consent withdrawn." });
     } catch (error) {
@@ -58,7 +50,7 @@ export default function AiCoachReliable({ accessToken, setToast }: Props) {
     if (!providerConsent) { setToast({ type: "warning", message: "Review and accept how AI Coach uses your records before sending a question." }); return; }
     setLoading(true); setAnswer("");
     try {
-      const response = await fetch("/.netlify/functions/ai-coach", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ topic, prompt: prompt.trim(), providerConsent: true }) });
+      const response = await fetch("/.netlify/functions/ai-coach", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ topic, prompt: prompt.trim() }) });
       const payload = await parseApiResponse(response);
       if (!response.ok) throw new Error(payload.error || `AI request failed (HTTP ${response.status}).`);
       if (!payload.answer?.trim()) throw new Error("AI Coach returned no answer. Please try again.");
