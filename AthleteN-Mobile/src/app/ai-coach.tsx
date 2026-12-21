@@ -91,7 +91,7 @@ export default function AICoachScreen() {
       const response = await fetch(baseUrl + '/.netlify/functions/ai-coach', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-        body: JSON.stringify({ topic: 'Training Coach', prompt: question, messages: history, providerConsent: true })
+        body: JSON.stringify({ topic: 'Training Coach', prompt: question, messages: history })
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload?.error || 'AI Coach is unavailable. Please try again.');
