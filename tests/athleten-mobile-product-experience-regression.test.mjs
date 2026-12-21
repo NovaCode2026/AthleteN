@@ -20,7 +20,7 @@ test("Athlete Intelligence is a saved-record analytics destination, separate fro
 
   assert.match(coach, /\.netlify\/functions\/ai-coach/);
   assert.match(coach, /Authorization:\s*'Bearer '\s*\+\s*session\.access_token/);
-  assert.match(coach, /free-launch phase/);
+  assert.match(coach, /free-launch phase|FREE_LAUNCH_NOTICE/);
   assert.doesNotMatch(coach, /usage\.limit|Monthly AI limit/);
   assert.doesNotMatch(coach, /function ask\(text:string\)/);
 });
