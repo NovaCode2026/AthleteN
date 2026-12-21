@@ -116,7 +116,6 @@ export default async function handler(request) {
   if (request.method !== "POST") return json("Method not allowed.", 405);
 
   const body = await request.json().catch(() => ({}));
-  if (body.providerConsent !== true) return json("Explicit consent is required before sending data to the AI provider.", 403);
   const topic = typeof body.topic === "string" ? body.topic.trim() : "";
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
   const history = Array.isArray(body.messages) ? body.messages : [];
@@ -178,6 +177,24 @@ export default async function handler(request) {
   }
   if (ageApproved !== true) {
     return json("Account approval is required before using AI Coach.", 403);
+  }
+
+  // Consent is read from Supabase, never trusted from a client-supplied boolean.
+  // This check runs before athlete records are loaded or any data is sent to Groq.
+  const { data: consentEvent, error: consentError } = await supabase
+    .from("ai_provider_consent_events")
+    .select("policy_version,action,created_at")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (consentError) {
+    console.error("AI provider consent lookup failed:", consentError);
+    return json("Unable to verify AI data-sharing consent. Please try again.", 503);
+  }
+  if (consentEvent?.action !== "accepted" || consentEvent?.policy_version !== "2026-12-20") {
+    return json("Current AI data-sharing consent is required. Review the AI Coach consent in Policies & Rules before continuing.", 403);
   }
 
   let athleteContext;
