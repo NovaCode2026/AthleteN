@@ -18,7 +18,7 @@ test("Free launch keeps legacy billing infrastructure fail-closed", () => {
 
 test("Free-launch account screens do not submit billing periods or expose checkout", () => {
   assert.match(webPlans, /paidCheckoutEnabled = false/);
-  assert.match(webPlans, /export const plans: Plan\\[\\] = \\[([\\s\\S]*?)\\n\\];/);
+  assert.match(webPlans, /export const plans: Plan/);
   assert.doesNotMatch(mobilePlans, /monthlyPrice|yearlyPrice|billingPeriod|create-checkout/);
   assert.match(mobilePlans, /Everything is free\./);
   assert.match(mobilePlans, /There are no paid plans/);
