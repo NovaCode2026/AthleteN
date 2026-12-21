@@ -18,6 +18,8 @@ export default function AICoachScreen() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [failedPrompt, setFailedPrompt] = useState('');
+  const [failedTurnId, setFailedTurnId] = useState('');
   const list = useRef<FlatList<Turn>>(null);
 
   useEffect(() => {
@@ -73,11 +75,6 @@ export default function AICoachScreen() {
     setTurns(previous => [...previous, optimistic]);
     try {
       const chat = await ensureConversation();
-      const { data: savedUser, error: saveUserError } = await supabase.from('ai_chat_messages')
-        .insert({ conversation_id: chat.id, user_id: session.user.id, role: 'user', content: question })
-        .select('id,role,content,created_at').single();
-      if (saveUserError) throw saveUserError;
-
       const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
       const history = turns.slice(-10).map(({ role, content }) => ({ role, content }));
       const response = await fetch(baseUrl + '/.netlify/functions/ai-coach', {
@@ -89,6 +86,11 @@ export default function AICoachScreen() {
       if (!response.ok) throw new Error(payload?.error || 'AI Coach is unavailable. Please try again.');
       if (typeof payload?.answer !== 'string' || !payload.answer.trim()) throw new Error('AI Coach returned an empty response.');
 
+      const { data: savedUser, error: saveUserError } = await supabase.from('ai_chat_messages')
+        .insert({ conversation_id: chat.id, user_id: session.user.id, role: 'user', content: question })
+        .select('id,role,content,created_at').single();
+      if (saveUserError) throw saveUserError;
+
       const { data: savedAssistant, error: saveAssistantError } = await supabase.from('ai_chat_messages')
         .insert({ conversation_id: chat.id, user_id: session.user.id, role: 'assistant', content: payload.answer.trim() })
         .select('id,role,content,created_at').single();
@@ -96,10 +98,19 @@ export default function AICoachScreen() {
       await supabase.from('ai_chat_conversations').update({ updated_at: new Date().toISOString() })
         .eq('id', chat.id).eq('user_id', session.user.id);
       setTurns(previous => [...previous.filter(item => item.id !== optimistic.id), savedUser as Turn, savedAssistant as Turn]);
+      setFailedPrompt(''); setFailedTurnId('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'AI Coach could not complete the request.');
-      // Keep the unsaved user message visible so it can be retried or copied.
+      setFailedPrompt(question); setFailedTurnId(optimistic.id);
     } finally { setBusy(false); }
+  }
+
+  async function resendFailedMessage() {
+    if (!failedPrompt || busy) return;
+    const question = failedPrompt;
+    setTurns(previous => previous.filter(item => item.id !== failedTurnId));
+    setFailedPrompt(''); setFailedTurnId(''); setError('');
+    await sendQuestion(question);
   }
 
   async function newChat() {
@@ -133,7 +144,7 @@ export default function AICoachScreen() {
           ListEmptyComponent={<View style={s.welcome}><Text style={s.welcomeTitle}>What are we working on?</Text><Text style={s.hint}>Ask about training, competitions, match performance, goals or recovery. AthleteN AI stays focused on sports support.</Text></View>}
         />
       )}
-      {error ? <Text style={s.error}>{error}</Text> : null}
+      {error ? <View style={s.errorWrap}><Text style={s.error}>{error}</Text>{failedPrompt ? <Pressable accessibilityRole="button" onPress={() => void resendFailedMessage()} disabled={busy} style={s.retry}><Text style={s.retryText}>↻ RESEND MESSAGE</Text></Pressable> : null}</View> : null}
       <View style={s.composer}>
         <TextInput value={prompt} onChangeText={setPrompt} placeholder="Message AthleteN…" placeholderTextColor={c.muted}
           style={s.input} multiline maxLength={4000} editable={!busy} />
@@ -152,5 +163,5 @@ const s = StyleSheet.create({
   messages:{padding:16,gap:12,flexGrow:1},bubble:{maxWidth:'92%',padding:14,borderRadius:17,gap:7,borderWidth:1},userBubble:{alignSelf:'flex-end',backgroundColor:c.surface,borderColor:c.borderStrong,borderBottomRightRadius:5},aiBubble:{alignSelf:'flex-start',backgroundColor:c.accentSoft,borderColor:c.accentDeep,borderBottomLeftRadius:5},
   role:{color:c.accentBright,fontSize:9,fontWeight:'900',letterSpacing:1},message:{color:c.text,fontSize:14,lineHeight:21},welcome:{flex:1,justifyContent:'center',alignItems:'center',paddingHorizontal:28,gap:10,minHeight:250},welcomeTitle:{color:c.text,fontSize:21,fontWeight:'900',textAlign:'center'},hint:{color:c.muted,fontSize:12,lineHeight:19,textAlign:'center'},
   composer:{marginHorizontal:12,marginBottom:8,padding:7,borderRadius:22,borderWidth:1,borderColor:c.borderStrong,backgroundColor:c.surface,flexDirection:'row',alignItems:'flex-end',gap:8},input:{flex:1,color:c.text,fontSize:14,lineHeight:20,maxHeight:120,minHeight:42,paddingHorizontal:11,paddingVertical:10},send:{width:40,height:40,borderRadius:20,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'},sendDisabled:{opacity:.4},sendText:{color:'#fff',fontSize:24,fontWeight:'900',marginTop:-2},
-  privacy:{color:c.muted,fontSize:9,lineHeight:13,textAlign:'center',paddingHorizontal:18,paddingBottom:8},error:{color:c.danger,fontSize:11,paddingHorizontal:16,paddingVertical:5},center:{flex:1,alignItems:'center',justifyContent:'center',gap:10}
+  privacy:{color:c.muted,fontSize:9,lineHeight:13,textAlign:'center',paddingHorizontal:18,paddingBottom:8},errorWrap:{paddingHorizontal:16,paddingVertical:5,gap:7},error:{color:c.danger,fontSize:11},retry:{alignSelf:'flex-start',paddingHorizontal:12,paddingVertical:8,borderRadius:16,borderWidth:1,borderColor:c.accentDeep},retryText:{color:c.accentBright,fontSize:10,fontWeight:'900',letterSpacing:.5},center:{flex:1,alignItems:'center',justifyContent:'center',gap:10}
 });
