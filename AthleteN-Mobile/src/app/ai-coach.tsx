@@ -68,11 +68,13 @@ export default function AICoachScreen() {
     return created;
   }
 
-  async function sendQuestion(question: string) {
+  async function sendQuestion(question: string, retryTurnId?: string) {
     if (!session?.user.id) return;
     setBusy(true); setError(''); setPrompt('');
-    const optimistic: Turn = { id: 'local-' + Date.now(), role: 'user', content: question };
-    setTurns(previous => [...previous, optimistic]);
+    const optimistic: Turn = retryTurnId
+      ? { id: retryTurnId, role: 'user', content: question }
+      : { id: 'local-' + Date.now(), role: 'user', content: question };
+    if (!retryTurnId) setTurns(previous => [...previous, optimistic]);
     try {
       const chat = await ensureConversation();
       const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
@@ -108,9 +110,9 @@ export default function AICoachScreen() {
   async function resendFailedMessage() {
     if (!failedPrompt || busy) return;
     const question = failedPrompt;
-    setTurns(previous => previous.filter(item => item.id !== failedTurnId));
+    const retryId = failedTurnId;
     setFailedPrompt(''); setFailedTurnId(''); setError('');
-    await sendQuestion(question);
+    await sendQuestion(question, retryId);
   }
 
   async function newChat() {
