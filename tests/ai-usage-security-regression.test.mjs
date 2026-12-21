@@ -56,24 +56,24 @@ test("all AI clients send explicit Groq consent only after a user confirmation",
 test("AI provider consent is append-only, authenticated and server-verifiable", () => {
   const consentMigration = readFileSync(new URL("../supabase/migrations/20261221200000_ai_provider_consent_server_enforcement.sql", import.meta.url), "utf8");
   const consentEndpoint = readFileSync(new URL("../netlify/functions/ai-consent.mjs", import.meta.url), "utf8");
-  assert.match(consentMigration, /enable row level security/i);
-  assert.match(consentMigration, /using \\(auth\\.uid\\(\\) = user_id\\)/i);
-  assert.match(consentMigration, /revoke all on table public\\.ai_provider_consent_events from anon, authenticated/i);
-  assert.match(consentMigration, /security definer/i);
-  assert.match(consentMigration, /auth\\.uid\\(\\)/i);
-  assert.match(consentMigration, /grant execute on function public\\.record_ai_provider_consent\\(text, text\\) to authenticated/i);
-  assert.match(consentEndpoint, /supabase\\.auth\\.getUser\\(accessToken\\)/);
-  assert.match(consentEndpoint, /record_ai_provider_consent/);
-  assert.match(consentEndpoint, /AI_PROVIDER_CONSENT_VERSION/);
+  assert.ok(consentMigration.includes("enable row level security"));
+  assert.ok(consentMigration.includes("using (auth.uid() = user_id)"));
+  assert.ok(consentMigration.includes("revoke all on table public.ai_provider_consent_events from anon, authenticated"));
+  assert.ok(consentMigration.includes("security definer"));
+  assert.ok(consentMigration.includes("auth.uid()"));
+  assert.ok(consentMigration.includes("grant execute on function public.record_ai_provider_consent(text, text) to authenticated"));
+  assert.ok(consentEndpoint.includes("supabase.auth.getUser(accessToken)"));
+  assert.ok(consentEndpoint.includes("record_ai_provider_consent"));
+  assert.ok(consentEndpoint.includes("AI_PROVIDER_CONSENT_VERSION"));
 });
 
 test("mobile and web policy controls read and write server-side consent instead of local storage", () => {
   const policies = readFileSync(new URL("../AthleteN-Mobile/src/app/policies.tsx", import.meta.url), "utf8");
-  assert.match(policies, /\\/\\.netlify\\/functions\\/ai-consent/);
-  assert.match(policies, /action: 'accept'/);
-  assert.match(policies, /action: 'withdraw'/);
+  assert.ok(policies.includes("/.netlify/functions/ai-consent"));
+  assert.ok(policies.includes("action: 'accept'"));
+  assert.ok(policies.includes("action: 'withdraw'"));
   assert.doesNotMatch(policies, /AsyncStorage/);
-  assert.match(mobileCoach, /\\/\\.netlify\\/functions\\/ai-consent/);
+  assert.ok(mobileCoach.includes("/.netlify/functions/ai-consent"));
   assert.doesNotMatch(mobileCoach, /athleten-ai-provider-consent/);
-  assert.match(webCoach, /\\/\\.netlify\\/functions\\/ai-consent/);
+  assert.ok(webCoach.includes("/.netlify/functions/ai-consent"));
 });
