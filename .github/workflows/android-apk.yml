@@ -120,7 +120,9 @@ jobs:
           BUNDLE_BYTES=$(unzip -p "$APK" assets/index.android.bundle | wc -c)
           test "$BUNDLE_BYTES" -gt 0
           echo "Embedded AthleteN JavaScript bundle: $BUNDLE_BYTES bytes"
-          PACKAGE=$(aapt dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
+          AAPT=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name aapt | sort -V | tail -n 1)
+          test -n "$AAPT"
+          PACKAGE=$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
           test "$PACKAGE" = "com.novacode.athleten"
           echo "Verified Android package: $PACKAGE"
       - name: Upload standalone APK
