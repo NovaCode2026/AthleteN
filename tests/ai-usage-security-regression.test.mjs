@@ -45,15 +45,26 @@ test("cancelling an unused AI reservation refunds one monthly request", () => {
 });
 
 
-test("AI clients do not send consent booleans; server owns consent state", () => {
-  assert.ok(!mobileCoach.includes("providerConsent:true"));
-  assert.ok(!mobileReports.includes("providerConsent:true"));
-  assert.ok(!academy.includes("providerConsent:true"));
-  assert.ok(!webCoach.includes("providerConsent: true"));
-  assert.ok(!webReports.includes("providerConsent: true"));
-  assert.match(mobileCoach, /Review and accept how AI Coach uses your records/);
-  assert.match(webCoach, /Review and accept how AI Coach uses your records/);
+test("AI interfaces disclose external provider processing without a separate consent gate", () => {
+  assert.doesNotMatch(mobileCoach, /ai-provider-consent|separate consent|providerConsent/);
+  assert.doesNotMatch(webCoach, /ai-provider-consent|providerConsent|type="checkbox"/);
+  assert.doesNotMatch(mobileReports, /providerConsent|Groq data-sharing notice/);
+  assert.doesNotMatch(webReports, /providerConsent|ai-provider-consent/);
+  assert.doesNotMatch(academy, /aiConsent|ai-provider-consent/);
+  assert.match(mobileCoach, /processed by Groq/);
+  assert.match(webCoach, /processed by Groq/);
+  assert.match(mobileReports, /processed by Groq/);
+  assert.match(webReports, /processed by Groq/);
 });
+
+test("AI Coach retains server-side authentication and age or guardian approval", () => {
+  assert.match(endpoint, /supabase\.auth\.getUser\(accessToken\)/);
+  assert.match(endpoint, /rpc\("is_age_approved", \{ p_user_id: userId \}\)/);
+  assert.match(endpoint, /Account approval is required before using AI Coach/);
+  assert.doesNotMatch(endpoint, /ai_provider_consent_events|consentEvent/);
+});
+
+
 
 
 test("AI provider consent is append-only, authenticated and server-verifiable", () => {
