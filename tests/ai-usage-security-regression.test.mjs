@@ -30,7 +30,9 @@ test("AI Coach uses authenticated Groq access without subscription or monthly pe
   assert.match(endpoint, /supabase\.auth\.getUser\(accessToken\)/);
   assert.match(endpoint, /rpc\("is_age_approved", \{ p_user_id: userId \}\)/);
   assert.match(endpoint, /Account approval is required before using AI Coach/);
-  assert.match(endpoint, /body\.providerConsent !== true/);
+  assert.match(endpoint, /ai_provider_consent_events/);
+  assert.match(endpoint, /consentEvent\?\.action !== "accepted"/);
+  assert.doesNotMatch(endpoint, /body\.providerConsent !== true/);
   assert.match(endpoint, /No subscription or per-user monthly quota during the free-launch phase/);
   assert.doesNotMatch(endpoint, /reserve_ai_usage|reserve_reward_ai_usage|activeSubscription|monthlyLimit/);
 });
