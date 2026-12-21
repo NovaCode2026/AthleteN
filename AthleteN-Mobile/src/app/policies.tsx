@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
@@ -41,6 +41,7 @@ export default function PoliciesScreen() {
   const { session } = useAuth();
   const [aiConsentAccepted, setAiConsentAccepted] = useState(false);
   const [consentBusy, setConsentBusy] = useState(false);
+  const [showConsentConfirm, setShowConsentConfirm] = useState(false);
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<'privacy' | 'terms'>(params.tab === 'terms' ? 'terms' : 'privacy');
@@ -110,20 +111,7 @@ export default function PoliciesScreen() {
             <Text style={styles.consentStatus}>{aiConsentAccepted ? 'AI data-sharing consent accepted for this policy version.' : 'AI data-sharing consent has not been accepted.'}</Text>
             <Pressable style={[styles.consentButton, consentBusy && { opacity: 0.6 }]} disabled={consentBusy} onPress={() => {
               if (!session?.access_token) { Alert.alert('Sign in required', 'Sign in to save your AI Coach consent.'); return; }
-              Alert.alert('Confirm AI data sharing', 'I understand that my messages and the listed AthleteN records will be sent to Groq to generate AI Coach replies.', [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'I agree', onPress: () => { void (async () => {
-                  setConsentBusy(true);
-                  try {
-                    const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
-                    const response = await fetch(baseUrl + '/.netlify/functions/ai-consent', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'accept' }) });
-                    const payload = await response.json().catch(() => ({}));
-                    if (!response.ok || payload.accepted !== true) throw new Error(payload.error || 'Consent could not be saved.');
-                    setAiConsentAccepted(true);
-                  } catch (error) { Alert.alert('Consent not saved', error instanceof Error ? error.message : 'Please try again.'); }
-                  finally { setConsentBusy(false); }
-                })(); } }
-              ]);
+              setShowConsentConfirm(true);
             }}><Text style={styles.consentButtonText}>{consentBusy ? 'SAVING…' : aiConsentAccepted ? 'RECONFIRM AI CONSENT' : 'AGREE TO AI DATA PROCESSING'}</Text></Pressable>
             {aiConsentAccepted ? <Pressable disabled={consentBusy} onPress={() => { void (async () => {
               if (!session?.access_token) return;
@@ -140,6 +128,42 @@ export default function PoliciesScreen() {
           </View>
         ) : null}
 
+        <Modal visible={showConsentConfirm} transparent animationType="fade" onRequestClose={() => setShowConsentConfirm(false)}>
+          <View style={styles.modalBackdrop}>
+            <View style={styles.confirmCard}>
+              <Text style={styles.confirmTitle}>Confirm AI data sharing</Text>
+              <Text style={styles.confirmText}>I understand that my messages and the listed AthleteN records will be sent to Groq to generate AI Coach replies.</Text>
+              <View style={styles.confirmActions}>
+                <Pressable style={styles.confirmCancel} disabled={consentBusy} onPress={() => setShowConsentConfirm(false)}>
+                  <Text style={styles.confirmActionText}>CANCEL</Text>
+                </Pressable>
+                <Pressable style={[styles.confirmAgree, consentBusy && { opacity: 0.6 }]} disabled={consentBusy} onPress={() => {
+                  void (async () => {
+                    if (!session?.access_token) { setShowConsentConfirm(false); Alert.alert('Sign in required', 'Sign in to save your AI Coach consent.'); return; }
+                    setConsentBusy(true);
+                    try {
+                      const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
+                      const response = await fetch(baseUrl + '/.netlify/functions/ai-consent', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+                        body: JSON.stringify({ action: 'accept' })
+                      });
+                      const payload = await response.json().catch(() => ({}));
+                      if (!response.ok || payload.accepted !== true) throw new Error(payload.error || 'Consent could not be saved.');
+                      setAiConsentAccepted(true);
+                      setShowConsentConfirm(false);
+                      Alert.alert('Consent saved', 'Your AI data-sharing consent has been saved.');
+                    } catch (error) {
+                      Alert.alert('Consent not saved', error instanceof Error ? error.message : 'Please try again.');
+                    } finally { setConsentBusy(false); }
+                  })();
+                }}>
+                  <Text style={styles.confirmActionText}>{consentBusy ? 'SAVING…' : 'I AGREE'}</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
         <View style={styles.contact}>
           <Text style={styles.contactTitle}>Questions or privacy requests?</Text>
           <Text style={styles.body}>Email novacode.create@gmail.com</Text>
@@ -173,6 +197,7 @@ const styles = StyleSheet.create({
   heading:{color:c.text,fontSize:14,fontWeight:'900',marginBottom:6},
   body:{color:c.muted,fontSize:12,lineHeight:19},
   aiConsent:{marginTop:18,padding:17,borderRadius:16,backgroundColor:c.surface,borderWidth:1,borderColor:c.accentDeep,gap:10},consentStatus:{color:c.accentBright,fontSize:11,fontWeight:'800'},consentButton:{backgroundColor:c.accent,paddingVertical:13,paddingHorizontal:14,borderRadius:12,alignItems:'center'},consentButtonText:{color:'#fff',fontSize:10,fontWeight:'900',letterSpacing:.7},
+  modalBackdrop:{flex:1,backgroundColor:'rgba(0,0,0,0.68)',justifyContent:'center',padding:24},confirmCard:{backgroundColor:'#242424',borderRadius:16,padding:22,gap:16},confirmTitle:{color:'#fff',fontSize:20,fontWeight:'800'},confirmText:{color:'#fff',fontSize:16,lineHeight:23},confirmActions:{flexDirection:'row',justifyContent:'flex-end',alignItems:'center',gap:22,marginTop:8},confirmCancel:{paddingVertical:10,paddingHorizontal:8},confirmAgree:{paddingVertical:10,paddingHorizontal:8},confirmActionText:{color:'#80cbc4',fontSize:14,fontWeight:'700'},
   contact:{marginTop:20,padding:17,borderRadius:16,backgroundColor:c.surface,borderWidth:1,borderColor:c.borderStrong},
   contactTitle:{color:c.text,fontSize:13,fontWeight:'900',marginBottom:5},
   footer:{color:c.muted,fontSize:10,lineHeight:16,marginTop:20},
