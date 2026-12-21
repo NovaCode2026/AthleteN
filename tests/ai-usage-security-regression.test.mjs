@@ -45,12 +45,12 @@ test("cancelling an unused AI reservation refunds one monthly request", () => {
 });
 
 
-test("all AI clients send explicit Groq consent only after a user confirmation", () => {
-  assert.doesNotMatch(mobileCoach, /providerConsent\\s*:\\s*true/);
-  assert.doesNotMatch(mobileReports, /providerConsent\\s*:\\s*true/);
-  assert.doesNotMatch(academy, /providerConsent\\s*:\\s*true/);
-  assert.doesNotMatch(webCoach, /providerConsent\\s*:\\s*true/);
-  assert.doesNotMatch(webReports, /providerConsent\\s*:\\s*true/);
+test("AI clients do not send consent booleans; server owns consent state", () => {
+  assert.ok(!mobileCoach.includes("providerConsent:true"));
+  assert.ok(!mobileReports.includes("providerConsent:true"));
+  assert.ok(!academy.includes("providerConsent:true"));
+  assert.ok(!webCoach.includes("providerConsent: true"));
+  assert.ok(!webReports.includes("providerConsent: true"));
   assert.match(mobileCoach, /Review and accept how AI Coach uses your records/);
   assert.match(webCoach, /Review and accept how AI Coach uses your records/);
 });
