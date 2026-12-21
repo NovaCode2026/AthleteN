@@ -32,7 +32,6 @@ export default function IntelligenceReportsPage({ setToast, profile }: { setToas
   const [match, setMatch] = useState({ event: "", opponent: "", result: "", score: "", notes: "" });
   const period = useMemo(previousMonth, []);
   const [snapshot, setSnapshot] = useState<MonthlySnapshot | null>(null);
-  const [providerConsent, setProviderConsent] = useState(false);
 
   const loadReports = useCallback(async () => {
     if (!uid) return;
@@ -125,7 +124,6 @@ export default function IntelligenceReportsPage({ setToast, profile }: { setToas
 
   async function generateMonthly() {
     if (!eligible || !uid) { setToast({ type: "warning", message: "Sign in with a valid AthleteN account to generate AI reports." }); return; }
-    if (!providerConsent) { setToast({ type: "warning", message: "Review and accept how report data is shared with Groq before generating a report." }); return; }
     setBusy("monthly");
     try {
       const facts = await getMonthlySnapshot();
@@ -160,7 +158,6 @@ export default function IntelligenceReportsPage({ setToast, profile }: { setToas
 
   async function generateMatch() {
     if (!eligible || !uid) { setToast({ type: "warning", message: "Sign in with a valid AthleteN account to generate AI reports." }); return; }
-    if (!providerConsent) { setToast({ type: "warning", message: "Review and accept how report data is shared with Groq before generating a report." }); return; }
     if (!match.event.trim() || !match.result.trim() || !match.notes.trim()) { setToast({ type: "warning", message: "Enter the event, result and match observations first." }); return; }
     setBusy("match");
     try {
@@ -201,7 +198,7 @@ export default function IntelligenceReportsPage({ setToast, profile }: { setToas
   const currentReport = selectedReport || reports[0] || null;
   return <Page title="AthleteN Intelligence Reports" subtitle="AI match analysis and monthly reporting, grounded in your saved AthleteN records." actions={<button className="btn" onClick={() => void loadReports()}><RefreshCw size={15}/> Refresh</button>}>
     {!eligible ? <section className="card panel"><h3><Sparkles size={18}/> AI reports are not available for this account type</h3><p>AI Match Reports and AI Monthly Reports are included during the free-launch phase. Your report history remains private to your account.</p><a className="btn primary" href="/support">Contact AthleteN Support</a></section> : <>
-      <section className="card panel"><label className="ai-provider-consent"><input type="checkbox" checked={providerConsent} onChange={event => setProviderConsent(event.target.checked)} /><span>I understand that the report prompt and the relevant account or Academy summary metrics are sent to Groq, an external AI provider. Weight and dedicated injury logs are excluded; any match observations you type are sent as provided.</span></label></section>
+      <section className="card panel"><p className="notice">AI report prompts and permitted account or Academy summary metrics are processed by Groq, an external AI provider. Match observations you enter are sent as provided. Do not include information you do not want sent to an external provider.</p></section>
       <div className="grid two">
         <section className="card panel"><div className="section-heading"><Swords size={20}/><div><h3>AI Match Report</h3><p className="messaging-help">Turn a match result and your observations into a structured review.</p></div></div>
           <label className="field"><span>Event / tournament *</span><input value={match.event} onChange={e=>setMatch({...match,event:e.target.value})} maxLength={120}/></label>
