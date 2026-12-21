@@ -120,6 +120,9 @@ jobs:
           BUNDLE_BYTES=$(unzip -p "$APK" assets/index.android.bundle | wc -c)
           test "$BUNDLE_BYTES" -gt 0
           echo "Embedded AthleteN JavaScript bundle: $BUNDLE_BYTES bytes"
+          PACKAGE=$(aapt dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
+          test "$PACKAGE" = "com.novacode.athleten"
+          echo "Verified Android package: $PACKAGE"
       - name: Upload standalone APK
         uses: actions/upload-artifact@v4
         with:
