@@ -61,11 +61,10 @@ test("AI provider consent is append-only, authenticated and server-verifiable", 
   assert.ok(consentMigration.includes("enable row level security"));
   assert.ok(consentMigration.includes("using (auth.uid() = user_id)"));
   assert.ok(consentMigration.includes("revoke all on table public.ai_provider_consent_events from anon, authenticated"));
-  assert.ok(consentMigration.includes("security definer"));
-  assert.ok(consentMigration.includes("auth.uid()"));
-  assert.ok(consentMigration.includes("grant execute on function public.record_ai_provider_consent(text, text) to authenticated"));
-  assert.ok(consentEndpoint.includes("supabase.auth.getUser(accessToken)"));
-  assert.ok(consentEndpoint.includes("record_ai_provider_consent"));
+  assert.ok(consentMigration.includes("grant select, insert on table public.ai_provider_consent_events to service_role"));
+  assert.ok(consentEndpoint.includes("authenticate(request)"));
+  assert.ok(consentEndpoint.includes("serverSupabase()"));
+  assert.ok(consentEndpoint.includes(".insert({"));
   assert.ok(consentEndpoint.includes("AI_PROVIDER_CONSENT_VERSION"));
 });
 
