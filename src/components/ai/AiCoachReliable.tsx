@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Sparkles } from "lucide-react";
-import { requireSupabase } from "@/lib/supabase";
 
 type Toast = { type: "success" | "error" | "warning"; message: string } | null;
 
