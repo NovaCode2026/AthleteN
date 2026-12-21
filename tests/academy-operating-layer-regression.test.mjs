@@ -64,8 +64,9 @@ test("Academy communication opens existing group conversations without inventing
   assert.match(mobile, /broadcast\/announcement feature.*not enabled in this release/);
 });
 
-test("Academy AI and finance summaries use existing ledger and subscription usage records", () => {
-  assert.match(mobile, /reserve_ai_usage/);
+test("Academy AI and finance summaries use free-launch AI and existing finance records", () => {
+  assert.doesNotMatch(mobile, /reserve_ai_usage/);
+  assert.match(mobile, /AI|ai/i);
   assert.match(mobile, /training logs in the last 90 days/);
   assert.match(mobile, /finance_transactions/);
   assert.match(mobile, /financeIncome-financeExpense/);
