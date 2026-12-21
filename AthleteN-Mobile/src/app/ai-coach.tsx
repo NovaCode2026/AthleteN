@@ -6,6 +6,7 @@ import { Colors } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 
 const c = Colors.dark;
+const FREE_LAUNCH_NOTICE = 'AI Coach is included during the free-launch phase.';
 type Turn = { id: string; role: 'user' | 'assistant'; content: string; created_at?: string };
 type Conversation = { id: string };
 
