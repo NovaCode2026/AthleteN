@@ -18,7 +18,6 @@ export default function AICoachScreen() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [consent, setConsent] = useState(false);
   const list = useRef<FlatList<Turn>>(null);
 
   useEffect(() => {
@@ -27,8 +26,6 @@ export default function AICoachScreen() {
       if (!session?.user.id) { setLoading(false); return; }
       setLoading(true);
       try {
-        const { data: consentPayload, error: consentError } = await supabase.functions.invoke('ai-provider-consent', { body: { action: 'status' } });
-        if (active) setConsent(!consentError && consentPayload?.accepted === true);
         const { data: chats, error: chatError } = await supabase.from('ai_chat_conversations')
           .select('id').eq('user_id', session.user.id).order('updated_at', { ascending: false }).limit(1);
         if (chatError) throw chatError;
@@ -55,13 +52,8 @@ export default function AICoachScreen() {
   const ask = useCallback(async () => {
     const question = prompt.trim();
     if (!question || busy || !session?.user.id) return;
-    if (!consent) {
-      router.push('/policies?tab=terms');
-      setError('Review the AI Coach data-processing section in Terms & Conditions and give separate consent before using AI Coach.');
-      return;
-    }
     await sendQuestion(question);
-  }, [prompt, busy, session?.user.id, consent, conversation, turns, router]);
+  }, [prompt, busy, session?.user.id, conversation, turns]);
 
   async function ensureConversation() {
     if (conversation) return conversation;
@@ -149,7 +141,7 @@ export default function AICoachScreen() {
           {busy ? <ActivityIndicator color="#fff" size="small"/> : <Text style={s.sendText}>↑</Text>}
         </Pressable>
       </View>
-      <Text style={s.privacy}>Messages are saved to your AthleteN account. AI data-sharing consent is managed in Terms & Conditions. Do not share information you do not want sent to Groq.</Text>
+      <Text style={s.privacy}>Messages are saved to your AthleteN account. Your question and permitted athlete context are processed by Groq to generate replies. Do not share information you do not want sent to an external AI provider.</Text>
     </KeyboardAvoidingView>
   );
 }
