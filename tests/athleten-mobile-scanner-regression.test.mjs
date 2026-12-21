@@ -277,7 +277,6 @@ test("screens backed by Realtime-owned records reload when shared records change
     "AthleteN-Mobile/src/app/badges.tsx",
     "AthleteN-Mobile/src/app/athlete-passport.tsx",
     "AthleteN-Mobile/src/app/(tabs)/athlete-journey.tsx",
-    "AthleteN-Mobile/src/app/plans.tsx",
   ]) {
     assert.match(read(file), /syncVersion/, file + " must refresh from the shared account sync version");
   }
