@@ -27,7 +27,7 @@ export default function AICoachScreen() {
       if (!session?.user.id) { setLoading(false); return; }
       setLoading(true);
       try {
-        const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\\/$/, '');
+        const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
         const consentResponse = await fetch(baseUrl + '/.netlify/functions/ai-consent', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
