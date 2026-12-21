@@ -6,7 +6,7 @@ const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('profile header keeps the brand logo sized and avatar control inside its own frame', () => {
   const source = read('../src/app/profile.tsx');
-  assert.match(source, /AthleteNLogo width=\{92\} height=\{56\} style=\{s\.logo\}/);
+  assert.match(source, /AthleteNLogo symbolOnly width=\{92\} height=\{56\} style=\{s\.logo\}/);
   assert.match(source, /logo:\{width:92,height:56\}/);
   assert.match(source, /accessibilityLabel="Change profile photo"[\s\S]*?style=\{s\.avatarWrap\}/);
   assert.doesNotMatch(source, /Pressable[^\n]*style=\{s\.profileHero\}/);
@@ -57,7 +57,17 @@ test('Profile and competition content clear the Android status bar and tournamen
   const compete = read('../src/app/compete.tsx');
   assert.match(profile, /useSafeAreaInsets/);
   assert.match(profile, /paddingTop:Math\.max\(insets\.top,16\)/);
-  assert.match(compete, /useSafeAreaInsets/);
-  assert.match(compete, /paddingTop:Math\.max\(insets\.top,16\)/);
+  assert.match(compete, /<SafeAreaView[^>]*edges=\{\['top'\]\}/);
+  assert.match(compete, /<\/ScrollView><\/SafeAreaView>/);
   assert.match(compete, /<DateField label="DATE" value=\{date\} onChange=\{setDate\} placeholder="Select tournament date"\/><Field label="LOCATION"/);
+});
+
+test('compact headers use the symbol without clipped duplicate wordmarks', () => {
+  const logo = read('../src/components/athleten-logo.tsx');
+  const home = read('../src/app/home.tsx');
+  const shared = read('../src/components/mobile-ui.tsx');
+  assert.match(logo, /symbolOnly \? Math\.min\(width, height\)/);
+  assert.match(logo, /!symbolOnly \? <View/);
+  assert.match(home, /<AthleteNLogo symbolOnly width=\{compactHeader\?64:104\}/);
+  assert.match(shared, /<AthleteNLogo symbolOnly width=\{compact\?54:104\}/);
 });

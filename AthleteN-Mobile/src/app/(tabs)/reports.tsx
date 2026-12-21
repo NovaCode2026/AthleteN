@@ -3,16 +3,11 @@ import { formatDateTimeDmy } from "../../lib/format-date.mjs";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
-import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { Screen, Header, Section, Card, c, Empty } from '@/components/mobile-ui';
 
 const roleName = (role:string) => role === 'academy_admin' || role === 'academy' ? 'Academy' : role === 'coach' ? 'Coach' : 'Athlete';
-const hasReportPlan = (role:string, plan:string) => {
-  if (role === 'coach') return plan === 'coach';
-  if (role === 'academy_admin' || role === 'academy') return plan === 'academy';
-  return ['student','pro','elite'].includes(plan);
-};
+
 const completedMonth = () => {
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth()-1, 1);
@@ -24,10 +19,8 @@ const completedMonth = () => {
 export default function Reports(){
  const {session,profile,syncVersion}=useAuth();
  const uid=session?.user?.id;
- const router=useRouter();
  const role=String(profile?.role||'athlete');
- const plan=String(profile?.plan_id||'free');
- const eligible=hasReportPlan(role,plan);
+ const eligible=['athlete','coach','academy_admin','academy'].includes(role);
  const period=useMemo(() => completedMonth(), []);
  const [stats,setStats]=useState<any>(null);
  const [history,setHistory]=useState<any[]>([]);
@@ -110,7 +103,7 @@ export default function Reports(){
  }
 
  async function generateMonthly(){
-  if(!eligible){setMessage('An active paid plan for your account role is required.');return}
+  if(!eligible){setMessage('This account type cannot generate reports.');return}
   setBusy('monthly');setMessage('');
   try{
    const facts=await monthlySnapshot();setStats(facts);
@@ -141,7 +134,7 @@ export default function Reports(){
  }
 
  async function generateMatch(){
-  if(!eligible){setMessage('An active paid plan for your account role is required.');return}
+  if(!eligible){setMessage('This account type cannot generate reports.');return}
   if(!match.event.trim()||!match.result.trim()||!match.notes.trim()){setMessage('Enter the event, result and match observations first.');return}
   setBusy('match');setMessage('');
   try{
@@ -173,7 +166,8 @@ export default function Reports(){
  const active=current||history[0]||null;
  return <Screen>
   <Header back eyebrow="ATHLETEN INTELLIGENCE" title="AI Reports" subtitle="Match analysis and monthly reports for your account role."/>
-  {!eligible?<Card accent><Text style={{color:c.text,fontSize:16,fontWeight:'900'}}>AI reports are a paid feature</Text><Text style={{color:c.muted,fontSize:11,lineHeight:17,marginTop:6}}>Choose the paid plan for your verified account role to unlock AI Match Reports and AI Monthly Reports.</Text><Pressable onPress={()=>router.push('/plans')} style={{marginTop:10,backgroundColor:c.accent,borderRadius:10,padding:12,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'900',fontSize:9}}>VIEW PLANS</Text></Pressable></Card>:<>
+  <Card><Text style={{color:c.muted,fontSize:10,lineHeight:15}}>AI report prompts and permitted account or Academy summary metrics are processed by Groq, an external AI provider. Match observations you enter are sent as provided. Do not include information you do not want sent to an external provider.</Text></Card>
+  {!eligible?<Card accent><Text style={{color:c.text,fontSize:16,fontWeight:'900'}}>AI reports are not enabled for this account type</Text><Text style={{color:c.muted,fontSize:11,lineHeight:17,marginTop:6}}>Use an Athlete, Coach or Academy account.</Text></Card>:<>
    <Section title="AI MATCH REPORT"><Card>
     <Text style={{color:c.muted,fontSize:10,lineHeight:16}}>Generate a structured review from match details and observations. AthleteN will not invent events or claim to analyse footage it has not received.</Text>
     {(['event','opponent','result','score','notes'] as const).map((key)=> <View key={key} style={{gap:5,marginTop:9}}>

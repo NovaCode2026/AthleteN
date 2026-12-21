@@ -1,107 +1,169 @@
-import { useCallback,useEffect,useState } from 'react';
-import { ActivityIndicator,Pressable,ScrollView,Text,TextInput,View,StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View, StyleSheet } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
-import { supabase } from '@/lib/supabase';
+import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
-import { AI_LIMITS,PlanId } from '@/lib/entitlements';
+import { supabase } from '@/lib/supabase';
 
-const c=Colors.dark;
-const TOPICS=['Training Coach','Tournament Preparation','Match Analysis','Goal Suggestions','Performance Reports','Motivational Feedback','Recovery Advice'] as const;
-const QUICK_QUESTIONS=['What should I focus on in my next practice?','Help me prepare for my next competition.','How can I review a recent match?'];
+const c = Colors.dark;
+type Turn = { id: string; role: 'user' | 'assistant'; content: string; created_at?: string };
+type Conversation = { id: string };
 
-export default function AICoachScreen(){
- const {session,profile}=useAuth();const router=useRouter();
- const [busy,setBusy]=useState(false);const [loadingUsage,setLoadingUsage]=useState(true);
- const [topic,setTopic]=useState<(typeof TOPICS)[number]>('Training Coach');
- const [prompt,setPrompt]=useState('');const [answer,setAnswer]=useState('');
- const [error,setError]=useState('');const [usage,setUsage]=useState({used:0,limit:AI_LIMITS[(profile?.plan_id||'free') as PlanId]||0});
- const planId=String(profile?.plan_id||'free') as PlanId;
- const planLimit=AI_LIMITS[planId]??0;
- const remaining=Math.max(0,usage.limit-usage.used);
+export default function AICoachScreen() {
+  const { session } = useAuth();
+  const router = useRouter();
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [prompt, setPrompt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [failedPrompt, setFailedPrompt] = useState('');
+  const [failedTurnId, setFailedTurnId] = useState('');
+  const list = useRef<FlatList<Turn>>(null);
 
- const loadUsage=useCallback(async()=>{
-  if(!session){setUsage({used:0,limit:planLimit});setLoadingUsage(false);return}
-  setLoadingUsage(true);setError('');
-  try{
-   const {data,error:usageError}=await supabase.from('subscription_usage').select('ai_requests_used,ai_requests_limit').eq('user_id',session.user.id).order('usage_month',{ascending:false}).limit(1).maybeSingle();
-   if(usageError)throw usageError;
-   const savedLimit=Number(data?.ai_requests_limit);
-   setUsage({used:Math.max(0,Number(data?.ai_requests_used)||0),limit:planLimit>0&&Number.isFinite(savedLimit)&&savedLimit>0?Math.min(planLimit,savedLimit):planLimit});
-  }catch(e){
-   console.warn('[AthleteN] AI Coach usage could not be loaded',e);
-   setUsage({used:0,limit:planLimit});
-   setError('Your AI usage could not be checked. Refresh before sending a request.');
-  }finally{setLoadingUsage(false)}
- },[session,planLimit]);
- useEffect(()=>{void loadUsage()},[loadUsage]);
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      if (!session?.user.id) { setLoading(false); return; }
+      setLoading(true);
+      try {
+        const { data: chats, error: chatError } = await supabase.from('ai_chat_conversations')
+          .select('id').eq('user_id', session.user.id).order('updated_at', { ascending: false }).limit(1);
+        if (chatError) throw chatError;
+        let activeChat = chats?.[0] as Conversation | undefined;
+        if (!activeChat) {
+          const { data, error: createError } = await supabase.from('ai_chat_conversations')
+            .insert({ user_id: session.user.id, title: 'AI Coach' }).select('id').single();
+          if (createError) throw createError;
+          activeChat = data as Conversation;
+        }
+        const { data: rows, error: messagesError } = await supabase.from('ai_chat_messages')
+          .select('id,role,content,created_at').eq('conversation_id', activeChat.id)
+          .eq('user_id', session.user.id).order('created_at', { ascending: true }).limit(200);
+        if (messagesError) throw messagesError;
+        if (active) { setConversation(activeChat); setTurns((rows || []) as Turn[]); }
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : 'Could not load chat history.');
+      } finally { if (active) setLoading(false); }
+    }
+    void load();
+    return () => { active = false; };
+  }, [session?.user.id]);
 
- async function ask(value?:string){
-  const question=(value??prompt).trim();
-  if(!question){setError('Enter a question first.');return}
-  if(!session){setError('Sign in to use AI Coach.');return}
-  // When the plan allowance is exhausted, the server may still authorize a
-  // separately issued reward credit. The server remains the source of truth.
-  setBusy(true);setError('');setAnswer('');
-  try{
-   const baseUrl=(process.env.EXPO_PUBLIC_ATHLETEN_API_URL||'https://athleten.netlify.app').replace(/\/$/,'');
-   const response=await fetch(baseUrl+'/.netlify/functions/ai-coach',{
-    method:'POST',
-    headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
-    body:JSON.stringify({topic,prompt:question})
-   });
-   const payload=await response.json().catch(()=>({}));
-   if(!response.ok)throw new Error(payload?.error||'AI Coach is unavailable right now. Please try again later.');
-   if(typeof payload?.answer!=='string'||!payload.answer.trim())throw new Error('AI Coach returned an empty response. Please try again.');
-   setAnswer(payload.answer.trim());setPrompt('');
-   await loadUsage();
-   if(payload.usageRecorded===false)setError('Your answer arrived, but usage metering did not confirm. Contact support before sending repeated requests.');
-  }catch(e){
-   setError(e instanceof Error?e.message:'AI Coach could not complete the request.');
-  }finally{setBusy(false)}
- }
+  const ask = useCallback(async () => {
+    const question = prompt.trim();
+    if (!question || busy || !session?.user.id) return;
+    await sendQuestion(question);
+  }, [prompt, busy, session?.user.id, conversation, turns]);
 
- return <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-  <View>
-   <Text style={s.kicker}>ATHLETEN AI COACH · CONVERSATION</Text>
-   <Text style={s.title}>Ask. Review. Improve.</Text>
-   <Text style={s.sub}>This is the conversational coaching tool. Ask a Taekwondo or athlete-development question and receive an AI-generated response when your plan and the protected AI service are available.</Text>
-  </View>
-  <View style={s.usageCard}>
-   <View style={s.usageTop}><View><Text style={s.usageLabel}>MONTHLY AI REQUESTS</Text><Text style={s.usageValue}>{loadingUsage?'Checking…':usage.used+' / '+usage.limit+' used'}</Text></View><Text style={s.remaining}>{loadingUsage?'—':remaining+' left'}</Text></View>
-   <View style={s.track}><View style={[s.fill,{width: `${usage.limit ? Math.min(100, (usage.used / usage.limit) * 100) : 0}%` as `${number}%`}]}/></View>
-   <Text style={s.hint}>Your current plan: {planId.replace('_',' ').toUpperCase()}. If your plan allowance is used or does not include AI requests, valid bonus credits may still be used.</Text>
-  </View>
-  {remaining<=0?<Pressable onPress={()=>router.push('/rewards')} style={s.rewardShortcut} accessibilityRole="button"><View style={{flex:1,gap:3}}><Text style={s.rewardShortcutTitle}>Need more AI messages?</Text><Text style={s.rewardShortcutText}>Open Rewards Centre to view bonus credits and reward limits.</Text></View><Text style={s.rewardShortcutArrow}>›</Text></Pressable>:null}
-  <View style={s.card}>
-   <Text style={s.section}>CHOOSE A COACHING TOPIC</Text>
-   <View style={s.topicWrap}>{TOPICS.map(x=><Pressable key={x} onPress={()=>setTopic(x)} style={[s.topic,topic===x&&s.topicActive]}><Text style={[s.topicText,topic===x&&s.topicTextActive]}>{x}</Text></Pressable>)}</View>
-   <Text style={s.section}>YOUR QUESTION</Text>
-   <TextInput value={prompt} onChangeText={setPrompt} placeholder="Describe your training question, match situation or goal…" placeholderTextColor={c.muted} style={s.input} multiline maxLength={4000} textAlignVertical="top"/>
-   <View style={s.quickHead}><Text style={s.section}>QUICK QUESTIONS</Text></View>
-   {QUICK_QUESTIONS.map(q=><Pressable key={q} onPress={()=>{setPrompt(q);setError('')}} style={s.quick}><Text style={s.quickText}>{q}</Text></Pressable>)}
-   <Pressable onPress={()=>void ask()} disabled={busy||loadingUsage} style={[s.ask,(busy||loadingUsage)&&s.disabled]}>
-    {busy?<ActivityIndicator color="#fff"/>:<Text style={s.askText}>ASK AI COACH</Text>}
-   </Pressable>
-   {error?<View style={s.errorBox}><Text style={s.errorText}>{error}</Text></View>:null}
-   {answer?<View style={s.answer}><Text style={s.answerLabel}>ATHLETEN AI COACH</Text><Text style={s.answerText}>{answer}</Text></View>:null}
-  </View>
-  <View style={s.distinction}>
-   <Text style={s.distinctionTitle}>AI COACH ≠ ATHLETE INTELLIGENCE</Text>
-   <Text style={s.distinctionText}>AI Coach answers the question you type. Athlete Intelligence is the separate dashboard that calculates charts, trends and summaries from records saved in your account.</Text>
-   <Pressable onPress={()=>router.push('/ai')}><Text style={s.link}>OPEN ATHLETE INTELLIGENCE →</Text></Pressable>
-  </View>
-  <Text style={s.disclaimer}>AI guidance is general sports support, not medical advice or a replacement for your qualified coach or healthcare professional. The server may pause AI requests when account, subscription or budget checks are not ready.</Text>
- </ScrollView>;
+  async function ensureConversation() {
+    if (conversation) return conversation;
+    if (!session?.user.id) throw new Error('Sign in to use AI Coach.');
+    const { data, error: createError } = await supabase.from('ai_chat_conversations')
+      .insert({ user_id: session.user.id, title: 'AI Coach' }).select('id').single();
+    if (createError) throw createError;
+    const created = data as Conversation;
+    setConversation(created);
+    return created;
+  }
+
+  async function sendQuestion(question: string, retryTurnId?: string) {
+    if (!session?.user.id) return;
+    setBusy(true); setError(''); setPrompt('');
+    const optimistic: Turn = retryTurnId
+      ? { id: retryTurnId, role: 'user', content: question }
+      : { id: 'local-' + Date.now(), role: 'user', content: question };
+    if (!retryTurnId) setTurns(previous => [...previous, optimistic]);
+    try {
+      const chat = await ensureConversation();
+      const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
+      const history = turns.filter(turn => !turn.id.startsWith('local-')).slice(-10).map(({ role, content }) => ({ role, content }));
+      const response = await fetch(baseUrl + '/.netlify/functions/ai-coach', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+        body: JSON.stringify({ topic: 'Training Coach', prompt: question, messages: history })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.error || 'AI Coach is unavailable. Please try again.');
+      if (typeof payload?.answer !== 'string' || !payload.answer.trim()) throw new Error('AI Coach returned an empty response.');
+
+      const { data: savedUser, error: saveUserError } = await supabase.from('ai_chat_messages')
+        .insert({ conversation_id: chat.id, user_id: session.user.id, role: 'user', content: question })
+        .select('id,role,content,created_at').single();
+      if (saveUserError) throw saveUserError;
+
+      const { data: savedAssistant, error: saveAssistantError } = await supabase.from('ai_chat_messages')
+        .insert({ conversation_id: chat.id, user_id: session.user.id, role: 'assistant', content: payload.answer.trim() })
+        .select('id,role,content,created_at').single();
+      if (saveAssistantError) throw new Error('Reply received, but could not save it. Check your connection and try again.');
+      await supabase.from('ai_chat_conversations').update({ updated_at: new Date().toISOString() })
+        .eq('id', chat.id).eq('user_id', session.user.id);
+      setTurns(previous => [...previous.filter(item => item.id !== optimistic.id), savedUser as Turn, savedAssistant as Turn]);
+      setFailedPrompt(''); setFailedTurnId('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'AI Coach could not complete the request.');
+      setFailedPrompt(question); setFailedTurnId(optimistic.id);
+    } finally { setBusy(false); }
+  }
+
+  async function resendFailedMessage() {
+    if (!failedPrompt || busy) return;
+    const question = failedPrompt;
+    const retryId = failedTurnId;
+    setFailedPrompt(''); setFailedTurnId(''); setError('');
+    await sendQuestion(question, retryId);
+  }
+
+  async function newChat() {
+    if (!session?.user.id || busy) return;
+    try {
+      const { data, error: createError } = await supabase.from('ai_chat_conversations')
+        .insert({ user_id: session.user.id, title: 'AI Coach' }).select('id').single();
+      if (createError) throw createError;
+      setConversation(data as Conversation); setTurns([]); setError('');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not start a new chat.'); }
+  }
+
+  const renderTurn = ({ item }: { item: Turn }) => (
+    <View style={[s.bubble, item.role === 'user' ? s.userBubble : s.aiBubble]}>
+      <Text style={s.role}>{item.role === 'user' ? 'YOU' : 'ATHLETEN AI'}</Text>
+      <Text selectable style={s.message}>{item.content}</Text>
+    </View>
+  );
+
+  return (
+    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 92 : 0}>
+      <View style={s.header}>
+        <View><Text style={s.title}>AI Coach</Text><Text style={s.subtitle}>Your athlete-development conversation</Text></View>
+        <Pressable onPress={() => void newChat()} disabled={busy} style={s.newChat}><Text style={s.newChatText}>＋ NEW CHAT</Text></Pressable>
+      </View>
+      {loading ? <View style={s.center}><ActivityIndicator color={c.accentBright}/><Text style={s.hint}>Loading your conversation…</Text></View> : (
+        <FlatList
+          ref={list} style={s.list} data={turns} keyExtractor={item => item.id} renderItem={renderTurn}
+          contentContainerStyle={s.messages} keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
+          ListEmptyComponent={<View style={s.welcome}><Text style={s.welcomeTitle}>What are we working on?</Text><Text style={s.hint}>Ask about training, competitions, match performance, goals or recovery. AthleteN AI stays focused on sports support.</Text></View>}
+        />
+      )}
+      {error ? <View style={s.errorWrap}><Text style={s.error}>{error}</Text>{failedPrompt ? <Pressable accessibilityRole="button" onPress={() => void resendFailedMessage()} disabled={busy} style={s.retry}><Text style={s.retryText}>↻ RESEND MESSAGE</Text></Pressable> : null}</View> : null}
+      <View style={s.composer}>
+        <TextInput value={prompt} onChangeText={setPrompt} placeholder="Message AthleteN…" placeholderTextColor={c.muted}
+          style={s.input} multiline maxLength={4000} editable={!busy} />
+        <Pressable onPress={() => void ask()} disabled={busy || !prompt.trim()} style={[s.send, (busy || !prompt.trim()) && s.sendDisabled]}>
+          {busy ? <ActivityIndicator color="#fff" size="small"/> : <Text style={s.sendText}>↑</Text>}
+        </Pressable>
+      </View>
+      <Text style={s.privacy}>Messages are saved to your AthleteN account. Your question and permitted athlete context are processed by Groq to generate replies. Do not share information you do not want sent to an external AI provider.</Text>
+    </KeyboardAvoidingView>
+  );
 }
 
-const s=StyleSheet.create({
- screen:{flex:1,backgroundColor:c.background},content:{paddingHorizontal:18,paddingTop:16,paddingBottom:54,gap:15,width:'100%',maxWidth:900,alignSelf:'center'},
- kicker:{color:c.accentBright,fontSize:9,fontWeight:'900',letterSpacing:1.5},title:{color:c.text,fontSize:32,fontWeight:'900',letterSpacing:-.8,marginTop:5},sub:{color:c.muted,fontSize:12,lineHeight:18,marginTop:4},
- usageCard:{backgroundColor:c.surface,borderWidth:1,borderColor:c.borderStrong,borderRadius:19,padding:16,gap:10,shadowColor:'#000',shadowOpacity:.12,shadowRadius:12,elevation:2},usageTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},usageLabel:{color:c.muted,fontSize:8,fontWeight:'900',letterSpacing:1},usageValue:{color:c.text,fontSize:17,fontWeight:'900',marginTop:4},remaining:{color:c.accentBright,fontSize:10,fontWeight:'900'},track:{height:7,borderRadius:7,backgroundColor:c.background,overflow:'hidden'},fill:{height:7,borderRadius:7,backgroundColor:c.accent},hint:{color:c.muted,fontSize:9,lineHeight:14},
- card:{backgroundColor:c.surface,borderWidth:1,borderColor:c.borderStrong,borderRadius:21,padding:17,gap:12,shadowColor:'#000',shadowOpacity:.13,shadowRadius:13,elevation:2},section:{color:c.accentBright,fontSize:8,fontWeight:'900',letterSpacing:1.3},topicWrap:{flexDirection:'row',flexWrap:'wrap',gap:7},topic:{borderWidth:1,borderColor:c.border,borderRadius:999,paddingHorizontal:10,paddingVertical:8},topicActive:{backgroundColor:c.accentSoft,borderColor:c.accent},topicText:{color:c.muted,fontSize:9,fontWeight:'800'},topicTextActive:{color:c.text},
- input:{minHeight:124,backgroundColor:c.background,borderWidth:1,borderColor:c.borderStrong,borderRadius:14,color:c.text,padding:14,fontSize:13,lineHeight:19},quickHead:{marginTop:2},quick:{borderWidth:1,borderColor:c.border,borderRadius:11,padding:10},quickText:{color:c.textSecondary,fontSize:10,fontWeight:'700'},ask:{minHeight:46,backgroundColor:c.accent,borderRadius:12,alignItems:'center',justifyContent:'center'},askText:{color:'#fff',fontSize:10,fontWeight:'900',letterSpacing:1},disabled:{opacity:.45},
- errorBox:{backgroundColor:'#321B22',borderWidth:1,borderColor:'#7A3545',borderRadius:12,padding:12},errorText:{color:c.danger,fontSize:10,fontWeight:'800',lineHeight:16},answer:{backgroundColor:c.accentSoft,borderWidth:1,borderColor:c.accentDeep,borderRadius:16,padding:16,gap:8},answerLabel:{color:c.accentBright,fontSize:8,fontWeight:'900',letterSpacing:1},answerText:{color:c.text,fontSize:12,lineHeight:19},
- rewardShortcut:{flexDirection:'row',alignItems:'center',gap:12,backgroundColor:c.accentSoft,borderWidth:1,borderColor:c.borderStrong,borderRadius:15,padding:14},rewardShortcutTitle:{color:c.text,fontSize:12,fontWeight:'900'},rewardShortcutText:{color:c.muted,fontSize:10,lineHeight:15},rewardShortcutArrow:{color:c.accentBright,fontSize:26,fontWeight:'800'},
- distinction:{backgroundColor:c.surface,borderWidth:1,borderColor:c.border,borderRadius:16,padding:14,gap:7},distinctionTitle:{color:c.text,fontSize:9,fontWeight:'900',letterSpacing:1},distinctionText:{color:c.muted,fontSize:10,lineHeight:17},link:{color:c.accentBright,fontSize:9,fontWeight:'900',marginTop:4},disclaimer:{color:c.muted,fontSize:9,lineHeight:15}
+const s = StyleSheet.create({
+  screen:{flex:1,backgroundColor:c.background},list:{flex:1},header:{paddingHorizontal:18,paddingTop:12,paddingBottom:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomWidth:1,borderColor:c.border},
+  title:{color:c.text,fontSize:24,fontWeight:'900'},subtitle:{color:c.muted,fontSize:11,marginTop:3},newChat:{paddingHorizontal:11,paddingVertical:9,borderRadius:20,borderWidth:1,borderColor:c.border},newChatText:{color:c.accentBright,fontSize:9,fontWeight:'900'},
+  messages:{padding:16,gap:12,flexGrow:1},bubble:{maxWidth:'92%',padding:14,borderRadius:17,gap:7,borderWidth:1},userBubble:{alignSelf:'flex-end',backgroundColor:c.surface,borderColor:c.borderStrong,borderBottomRightRadius:5},aiBubble:{alignSelf:'flex-start',backgroundColor:c.accentSoft,borderColor:c.accentDeep,borderBottomLeftRadius:5},
+  role:{color:c.accentBright,fontSize:9,fontWeight:'900',letterSpacing:1},message:{color:c.text,fontSize:14,lineHeight:21},welcome:{flex:1,justifyContent:'center',alignItems:'center',paddingHorizontal:28,gap:10,minHeight:250},welcomeTitle:{color:c.text,fontSize:21,fontWeight:'900',textAlign:'center'},hint:{color:c.muted,fontSize:12,lineHeight:19,textAlign:'center'},
+  composer:{marginHorizontal:12,marginBottom:4,padding:7,borderRadius:22,borderWidth:1,borderColor:c.borderStrong,backgroundColor:c.surface,flexDirection:'row',alignItems:'flex-end',gap:8},input:{flex:1,color:c.text,fontSize:14,lineHeight:20,maxHeight:120,minHeight:42,paddingHorizontal:11,paddingVertical:10},send:{width:40,height:40,borderRadius:20,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'},sendDisabled:{opacity:.4},sendText:{color:'#fff',fontSize:24,fontWeight:'900',marginTop:-2},
+  privacy:{color:c.muted,fontSize:9,lineHeight:13,textAlign:'center',paddingHorizontal:18,paddingBottom:8},errorWrap:{paddingHorizontal:16,paddingVertical:5,gap:7},error:{color:c.danger,fontSize:11},retry:{alignSelf:'flex-start',paddingHorizontal:12,paddingVertical:8,borderRadius:16,borderWidth:1,borderColor:c.accentDeep},retryText:{color:c.accentBright,fontSize:10,fontWeight:'900',letterSpacing:.5},center:{flex:1,alignItems:'center',justifyContent:'center',gap:10}
 });

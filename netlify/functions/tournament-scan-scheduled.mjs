@@ -2,14 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { scanSource } from "./tournament-scan.mjs";
 
 const batchSize = 25;
-const planIntervals = {
-  free: 12,
-  student: 6,
-  pro: 3,
-  elite: 2,
-  coach: 1,
-  academy: 0.5
-};
+const FREE_LAUNCH_SCAN_INTERVAL_HOURS = 12;
 
 function createAdminSupabaseClient() {
   const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -18,23 +11,10 @@ function createAdminSupabaseClient() {
   return createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-async function getIntervalHours(supabase, userId) {
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles").select("plan_id").eq("user_id", userId).maybeSingle();
-  if (profileError) throw profileError;
-
-  const { data: subscription, error: subscriptionError } = await supabase
-    .from("subscriptions")
-    .select("plan_id,status,created_at")
-    .eq("user_id", userId)
-    .in("status", ["active", "trialing"])
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (subscriptionError) throw subscriptionError;
-
-  const planId = subscription?.plan_id || profile?.plan_id || "free";
-  return planIntervals[planId] ?? planIntervals.free;
+async function getIntervalHours() {
+  // The scheduled scanner uses one shared fair-use interval for every account
+  // during free launch. Subscription records do not influence scan frequency.
+  return FREE_LAUNCH_SCAN_INTERVAL_HOURS;
 }
 
 export const config = {

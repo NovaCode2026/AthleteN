@@ -110,7 +110,7 @@ export default function RootLayout() {
           <Stack
             screenOptions={{
               headerShown: true,
-              headerTitle: () => <AthleteNLogo width={54} height={54} />,
+              headerTitle: () => <AthleteNLogo symbolOnly width={54} height={54} />,
               headerTitleStyle: { color: Colors.dark.text, fontSize: 15, fontWeight: '900' },
               headerStyle: { backgroundColor: Colors.dark.background },
               headerTintColor: Colors.dark.accentBright,

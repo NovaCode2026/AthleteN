@@ -24,91 +24,74 @@ export type FeatureKey =
   | 'ai_match_reports'
   | 'ai_monthly_reports';
 
+/**
+ * Free-launch entitlement policy.
+ * Subscription/plan IDs are retained only for backwards compatibility with
+ * existing profile rows. Product access is determined by verified role, not
+ * by a paid plan or a per-user AI allowance.
+ */
+export const FREE_LAUNCH_MODE = true;
+
 export const AI_LIMITS: Record<PlanId, number> = {
-  free: 0,
-  student: 50,
-  pro: 50,
-  elite: 200,
-  coach: 750,
-  academy: 1000,
+  free: Number.MAX_SAFE_INTEGER,
+  student: Number.MAX_SAFE_INTEGER,
+  pro: Number.MAX_SAFE_INTEGER,
+  elite: Number.MAX_SAFE_INTEGER,
+  coach: Number.MAX_SAFE_INTEGER,
+  academy: Number.MAX_SAFE_INTEGER,
 };
 
 export const PLAN_NAMES: Record<PlanId, string> = {
-  free: 'Free',
-  student: 'Student (legacy)',
-  pro: 'Pro',
-  elite: 'Elite',
-  coach: 'Coach',
-  academy: 'Academy',
+  free: 'Free launch',
+  student: 'Legacy account',
+  pro: 'Legacy account',
+  elite: 'Legacy account',
+  coach: 'Coach workspace',
+  academy: 'Academy workspace',
 };
 
+// Legacy compatibility only. No plan prices are displayed or charged.
 export const PLAN_PRICING: Record<PlanId, {
   monthly: number;
   yearly: number;
   yearlySaving: number;
 }> = {
   free: { monthly: 0, yearly: 0, yearlySaving: 0 },
-  student: { monthly: 99, yearly: 999, yearlySaving: 189 },
-  pro: { monthly: 99, yearly: 999, yearlySaving: 189 },
-  elite: { monthly: 199, yearly: 1999, yearlySaving: 389 },
-  coach: { monthly: 499, yearly: 4999, yearlySaving: 989 },
-  academy: { monthly: 799, yearly: 7999, yearlySaving: 1589 },
+  student: { monthly: 0, yearly: 0, yearlySaving: 0 },
+  pro: { monthly: 0, yearly: 0, yearlySaving: 0 },
+  elite: { monthly: 0, yearly: 0, yearlySaving: 0 },
+  coach: { monthly: 0, yearly: 0, yearlySaving: 0 },
+  academy: { monthly: 0, yearly: 0, yearlySaving: 0 },
 };
 
-export function getAiLimit(plan: string | null | undefined): number {
-  return AI_LIMITS[(plan || 'free') as PlanId] ?? 0;
+export function getAiLimit(_plan: string | null | undefined): number {
+  return Number.MAX_SAFE_INTEGER;
 }
 
-export function getAiRemaining(plan: string | null | undefined, used: number): number {
-  return Math.max(0, getAiLimit(plan) - Math.max(0, used || 0));
+export function getAiRemaining(_plan: string | null | undefined, _used: number): number {
+  return Number.MAX_SAFE_INTEGER;
 }
 
 export function hasFeature(
-  plan: string | null | undefined,
+  _plan: string | null | undefined,
   feature: FeatureKey,
   role?: string | null,
 ): boolean {
-  const p = (plan || 'free') as PlanId;
+  const accountRole = role || 'athlete';
+  const isCoach = accountRole === 'coach';
+  const isAcademy = accountRole === 'academy_admin' || accountRole === 'academy';
 
-  if (feature === 'basic_athlete') return true;
-
-  const access: Record<FeatureKey, PlanId[]> = {
-    basic_athlete: ['free', 'student', 'pro', 'elite', 'coach', 'academy'],
-    ai_training_insights: ['student', 'pro', 'elite', 'coach', 'academy'],
-    ai_performance_summaries: ['student', 'pro', 'elite', 'coach', 'academy'],
-    detailed_progress: ['student', 'pro', 'elite', 'coach', 'academy'],
-    advanced_analytics: ['pro', 'elite', 'coach', 'academy'],
-    competition_analysis: ['pro', 'elite', 'coach', 'academy'],
-    export_reports: ['elite', 'coach', 'academy'],
-    coach_dashboard: ['coach'],
-    coach_athlete_management: ['coach', 'academy'],
-    coach_training_monitoring: ['coach', 'academy'],
-    coach_ai_reports: ['coach', 'academy'],
-    academy_management: ['academy'],
-    academy_analytics: ['academy'],
-    athlete_journey: ['free','student','pro','elite','coach','academy'],
-    calendar: ['free','student','pro','elite','coach','academy'],
-    weight_tracking: ['free','student','pro','elite','coach','academy'],
-    messaging: ['student','pro','elite','coach','academy'],
-    documents: ['student','pro','elite','coach','academy'],
-    attendance: ['coach','academy'],
-    weight_verification: ['coach','academy'],
-    ai_match_reports: ['student','pro','elite','coach','academy'],
-    ai_monthly_reports: ['student','pro','elite','coach','academy'],
-  };
-
-  if (!access[feature]?.includes(p)) return false;
-
-  if (['student','pro','elite'].includes(p) && role && role !== 'athlete') return false;
-  if (p === 'coach' && role && role !== 'coach') return false;
-  if (p === 'academy' && role && role !== 'academy_admin') return false;
-
-  if (feature.startsWith('coach_') && role && role !== 'coach' && role !== 'academy_admin') {
-    return false;
+  // All subscription-tier features are included during free launch.
+  // Privileged workspaces remain restricted to verified product roles.
+  if (feature === 'coach_dashboard') return isCoach;
+  if (feature === 'coach_athlete_management' || feature === 'coach_training_monitoring' || feature === 'coach_ai_reports') {
+    return isCoach || isAcademy;
   }
-  if (feature.startsWith('academy_') && role && role !== 'academy_admin') {
-    return false;
+  if (feature === 'academy_management' || feature === 'academy_analytics') {
+    return isAcademy;
   }
-
+  if (feature === 'attendance' || feature === 'weight_verification') {
+    return isCoach || isAcademy;
+  }
   return true;
 }

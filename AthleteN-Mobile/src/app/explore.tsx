@@ -72,7 +72,6 @@ export default function ExploreScreen() {
         { title: 'Feedback', text: 'Report a problem or suggest an improvement', route: '/feedback', icon: 'message' },
       ]},
       { title: 'Account & Preferences', items: [
-        { title: 'Plans & Usage', text: 'Subscription, feature access and AI usage', route: '/plans', icon: 'credit-card' },
         ...(rewardsCentreVisible ? [{ title: 'Rewards Centre', text: 'Bonus AI credits and reward history', route: '/rewards', icon: 'gift' }] : []),
         { title: 'Settings', text: 'Account preferences and app settings', route: '/settings', icon: 'settings' },
         { title: 'Notification Preferences', text: 'Choose which alerts you receive', route: '/notification-settings', icon: 'bell' },

@@ -26,7 +26,7 @@ function ScreenLikeProfile({router,profile,session,signOut,topInset=0}:{router:a
     <View style={s.card}>
       <Text style={s.name}>{String(profile?.full_name||'Academy Admin')}</Text>
       <Text style={s.meta}>{String(profile?.username||'')} • Academy Admin</Text>
-      <Text style={s.meta}>{String(profile?.plan_id||'academy')} plan</Text>
+      <Text style={s.meta}>{profile?.role === 'coach' ? 'Coach account' : profile?.role === 'academy_admin' || profile?.role === 'academy' ? 'Academy account' : 'Athlete account'}</Text>
     </View>
     <Pressable onPress={()=>router.push('/academy')} style={s.adminCard}><View style={s.adminCardCopy}><Text style={s.adminKicker}>ACADEMY</Text><Text style={s.adminTitle}>Academy Dashboard</Text><Text style={s.meta}>Manage athletes, coaches, training, events and finance.</Text></View><Text style={s.adminArrow}>›</Text></Pressable>
     <Pressable onPress={()=>router.push('/academy-settings')} style={s.adminCard}><View style={s.adminCardCopy}><Text style={s.adminKicker}>SETTINGS</Text><Text style={s.adminTitle}>Academy Settings</Text><Text style={s.meta}>Configure your academy workspace.</Text></View><Text style={s.adminArrow}>›</Text></Pressable>
@@ -147,12 +147,12 @@ export default function ProfileScreen() {
   const weightChart=[...weights].reverse().slice(-7).map(w=>({label:String(w.logged_at).slice(5,10).replace('-','/'),value:Number(w.weight_kg)}));
 
   return <ScrollView style={s.screen} contentContainerStyle={[s.content,{paddingTop:Math.max(insets.top,16)}]} showsVerticalScrollIndicator={false}>
-    <View style={s.brandRow}><AthleteNLogo width={92} height={56} style={s.logo}/><Text style={s.brandSub}>ATHLETE PROFILE</Text></View>
-    <View style={s.profileHero}><Pressable accessibilityRole="button" accessibilityLabel="Change profile photo" onPress={()=>void changePhoto()} disabled={avatarBusy} style={s.avatarWrap}>{avatarUrl?<Image source={{uri:avatarUrl}} style={s.avatar} contentFit="cover"/>:<View style={s.avatar}><Text style={s.avatarText}>{String(profile?.full_name||'A').slice(0,1).toUpperCase()}</Text></View>}<View style={s.photoBadge}><Text style={s.photoBadgeText}>{avatarBusy?'…':'+'}</Text></View></Pressable><View style={s.heroCopy}><Text style={s.name}>{String(profile?.full_name||'Athlete')}</Text><Text style={s.meta}>{discipline==='poomsae'?'Poomsae':discipline==='kyorugi'?'Kyorugi':'Discipline not selected'} • {String(profile?.plan_id||'free')} plan</Text><Pressable onPress={()=>void changePhoto()}><Text style={s.changePhoto}>CHANGE PROFILE PHOTO</Text></Pressable></View><View style={s.liveDot}/></View>
+    <View style={s.brandRow}><AthleteNLogo symbolOnly width={92} height={56} style={s.logo}/><Text style={s.brandSub}>ATHLETE PROFILE</Text></View>
+    <View style={s.profileHero}><Pressable accessibilityRole="button" accessibilityLabel="Change profile photo" onPress={()=>void changePhoto()} disabled={avatarBusy} style={s.avatarWrap}>{avatarUrl?<Image source={{uri:avatarUrl}} style={s.avatar} contentFit="cover"/>:<View style={s.avatar}><Text style={s.avatarText}>{String(profile?.full_name||'A').slice(0,1).toUpperCase()}</Text></View>}<View style={s.photoBadge}><Text style={s.photoBadgeText}>{avatarBusy?'…':'+'}</Text></View></Pressable><View style={s.heroCopy}><Text style={s.name}>{String(profile?.full_name||'Athlete')}</Text><Text style={s.meta}>{discipline==='poomsae'?'Poomsae':discipline==='kyorugi'?'Kyorugi':'Discipline not selected'} • {profile?.role === 'coach' ? 'Coach account' : profile?.role === 'academy_admin' || profile?.role === 'academy' ? 'Academy account' : 'Athlete account'}</Text><Pressable onPress={()=>void changePhoto()}><Text style={s.changePhoto}>CHANGE PROFILE PHOTO</Text></Pressable></View><View style={s.liveDot}/></View>
     {rewardsCentreVisible ? (
-    <Pressable onPress={()=>router.push('/rewards')} style={s.adminCard} accessibilityRole="button">
-      <View style={s.adminCardCopy}><Text style={s.adminKicker}>ATHLETEN BENEFITS</Text><Text style={s.adminTitle}>Rewards Centre</Text><Text style={s.meta}>View bonus AI messages, reward limits and reward history.</Text></View><Text style={s.adminArrow}>›</Text>
-    </Pressable>
+      <Pressable onPress={()=>router.push('/rewards')} style={s.adminCard} accessibilityRole="button">
+        <View style={s.adminCardCopy}><Text style={s.adminKicker}>ATHLETEN BENEFITS</Text><Text style={s.adminTitle}>Rewards Centre</Text><Text style={s.meta}>Internal rewarded-ad test controls.</Text></View><Text style={s.adminArrow}>›</Text>
+      </Pressable>
     ) : null}
 
     <Section title="ATHLETE IDENTITY"><View style={s.card}>
@@ -180,7 +180,6 @@ export default function ProfileScreen() {
     <Text style={s.settingsSection}>ATHLETEN ACCOUNT</Text>
     <Pressable onPress={()=>router.push('/badges')} style={s.adminCard}><View style={s.adminCardCopy}><Text style={s.adminKicker}>ACHIEVEMENTS</Text><Text style={s.adminTitle}>My Badges</Text><Text style={s.meta}>View earned badges, founding status and AthleteN progression.</Text></View><Icon name="arrow" size={16} color={c.muted}/></Pressable>
     {isAdmin?<><Pressable onPress={()=>router.push('/admin-panel')} style={s.adminCard}><View style={s.adminCardCopy}><Text style={s.adminKicker}>{profile?.role==='super_admin'?'SUPER ADMIN':'ADMINISTRATION'}</Text><Text style={s.adminTitle}>Admin Control Center</Text><Text style={s.meta}>Manage users, roles, plans, feature flags, badges and audit activity.</Text></View><Icon name="arrow" size={16} color={c.muted}/></Pressable><Pressable onPress={()=>router.push('/admin-badges')} style={s.adminCard}><View style={s.adminCardCopy}><Text style={s.adminKicker}>BADGES</Text><Text style={s.adminTitle}>Badge Control</Text><Text style={s.meta}>Securely award and review badges from the admin workspace.</Text></View><Icon name="arrow" size={16} color={c.muted}/></Pressable></>:null}
-    <Pressable onPress={()=>router.push('/plans')} style={s.adminCard}><View style={s.adminCardCopy}><Text style={s.adminKicker}>SUBSCRIPTION</Text><Text style={s.adminTitle}>Plan & Billing</Text><Text style={s.meta}>View your current plan, features and AI usage.</Text></View><Icon name="arrow" size={16} color={c.muted}/></Pressable>
 
     nutritionEnabled?<><Text style={s.settingsSection}>ATHLETE WELLNESS</Text><Pressable onPress={()=>router.push('/nutrition')} style={s.adminCard}><View style={s.adminCardCopy}><Text style={s.adminKicker}>FUEL & RECOVERY</Text><Text style={s.adminTitle}>Nutrition & Hydration</Text><Text style={s.meta}>Log meals, optional calories and hydration.</Text></View><Icon name="arrow" size={16} color={c.muted}/></Pressable></>:null
 

@@ -196,7 +196,7 @@ export default function AuthScreen() {
       <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
           <View style={[styles.content,{paddingHorizontal:wide?32:compact?18:24,paddingTop:shortScreen?14:24,paddingBottom:shortScreen?34:40,maxWidth:wide?760:undefined,width:wide?'100%':undefined,alignSelf:wide?'center':'stretch',justifyContent:shortScreen?'flex-start':'center'}]}>
-        <View style={styles.brandBlock}><AthleteNLogo width={92} height={92} style={styles.logo} /></View>
+        <View style={styles.brandBlock}><AthleteNLogo symbolOnly width={92} height={92} style={styles.logo} /></View>
 
         <Text style={styles.kicker}>{register ? 'CREATE YOUR ATHLETE PROFILE' : 'WELCOME BACK'}</Text>
         <Text style={[styles.title,{fontSize:wide?38:compact?28:31,lineHeight:wide?44:compact?33:36}]}>{register ? 'Build your AthleteN profile.' : 'Your performance. One place.'}</Text>

@@ -72,13 +72,12 @@ test("wallet API derives its owner from the authenticated Supabase user", () => 
   assert.doesNotMatch(wallet, /body\.user_id|query\.user_id|searchParams\.get\("user_id"\)/);
 });
 
-test("AI Coach uses subscription quota first, then a separately metered reward credit", () => {
-  assert.match(aiCoach, /budgetAdmin\.rpc\("reserve_ai_usage"/);
-  assert.match(aiCoach, /budgetAdmin\.rpc\("reserve_reward_ai_usage"/);
-  assert.match(aiCoach, /cancelSelectedReservation\(budgetAdmin, reservationId, userId, reservationKind\)/);
-  assert.match(aiCoach, /cancel_reward_ai_usage/);
-  assert.match(aiCoach, /planId !== "free" && !activeSubscription/);
-  assert.match(aiCoach, /reserve_athleten_ai_budget/);
+test("AI Coach is free during launch with no subscription or per-user monthly quota", () => {
+  assert.match(aiCoach, /No subscription or per-user monthly quota during the free-launch phase/);
+  assert.match(aiCoach, /GROQ_API_KEY/);
+  assert.match(aiCoach, /getUser\(accessToken\)/);
+  assert.match(aiCoach, /history\.length > 12/);
+  assert.doesNotMatch(aiCoach, /reserve_ai_usage|reserve_reward_ai_usage|activeSubscription|monthlyLimit/);
 });
 
 test("bonus AI reservations are server-only, expire with their source credits, and can be safely refunded", () => {
@@ -136,7 +135,7 @@ test("mobile Rewards Centre supports loading older history pages", () => {
 test("mobile Rewards Centre shows wallet history and clearly discloses that ads are not live", () => {
   assert.match(mobileRewards, /reward-wallet/);
   assert.match(mobileRewards, /REWARD HISTORY/);
-  assert.match(mobileRewards, /Rewarded ads are not live yet/);
+  assert.match(mobileRewards, /Rewarded ads are paused during free launch/);
   assert.match(mobileRewards, /Your existing AthleteN access is not affected/);
   assert.match(mobileExplore, /title: 'Rewards Centre'[^\n]+route: '\/rewards'/);
   assert.match(mobileExplore, /router\.push\(item\.route as never\)/);

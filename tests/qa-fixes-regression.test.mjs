@@ -89,13 +89,15 @@ test("Android age verification accepts DD-MM-YYYY and submits only a validated I
   assert.match(onboarding, /DD-MM-YYYY/);
 });
 
-test("Android dashboard keeps subscription information in Plans instead of a duplicate plan card", () => {
+test("Android dashboard keeps free-launch account access in Account types instead of a duplicate plan card", () => {
   const home = read("AthleteN-Mobile/src/app/home.tsx");
   const plans = read("AthleteN-Mobile/src/app/plans.tsx");
   assert.doesNotMatch(home, /PlanSection/);
-  assert.match(plans, /CURRENT PLAN/);
-  assert.match(plans, /flexWrap:'wrap'/);
-  assert.match(plans, /PLAN_PRICING/);
+  assert.match(plans, /YOUR ACCOUNT TYPE/);
+  assert.match(plans, /Everything is free/);
+  assert.match(plans, /Coach account/);
+  assert.match(plans, /Academy account/);
+  assert.doesNotMatch(plans, /PLAN_PRICING|monthlyPrice|yearlyPrice|create-checkout/);
 });
 
 test("Android notifications open source messages and announcements, and support safe inbox management", () => {

@@ -50,7 +50,7 @@ export default function OnboardingScreen({ userId, onComplete }: { userId: strin
   }
 
   return <SafeAreaView style={styles.screen}><ScrollView contentContainerStyle={styles.content}>
-    <AthleteNLogo width={150} height={150} style={styles.logo} />
+    <AthleteNLogo symbolOnly width={150} height={150} style={styles.logo} />
     <Text style={styles.title}>Build your athlete profile</Text>
     <Text style={styles.subtitle}>These details personalize your AthleteN experience.</Text>
     {([
