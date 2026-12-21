@@ -29,7 +29,6 @@ export default function Reports(){
  const [busy,setBusy]=useState('');
  const [loading,setLoading]=useState(true);
  const [message,setMessage]=useState('');
- const [providerConsent,setProviderConsent]=useState(false);
 
  const loadHistory=useCallback(async()=>{
   if(!uid)return;
@@ -91,7 +90,6 @@ export default function Reports(){
   return facts;
  }
  async function askAi(topic:string,prompt:string){
-  if(!providerConsent)throw new Error('Review and accept how report data is shared with Groq before generating a report.');
   if(!session?.access_token)throw new Error('Your login session expired. Sign in again.');
   const base=(process.env.EXPO_PUBLIC_ATHLETEN_API_URL||'https://athleten.netlify.app').replace(/\/$/,'');
   const response=await fetch(base+'/.netlify/functions/ai-coach',{
@@ -106,7 +104,6 @@ export default function Reports(){
 
  async function generateMonthly(){
   if(!eligible){setMessage('This account type cannot generate reports.');return}
-  if(!providerConsent){setMessage('Review and accept the Groq data-sharing notice before generating a report.');return}
   setBusy('monthly');setMessage('');
   try{
    const facts=await monthlySnapshot();setStats(facts);
@@ -138,7 +135,6 @@ export default function Reports(){
 
  async function generateMatch(){
   if(!eligible){setMessage('This account type cannot generate reports.');return}
-  if(!providerConsent){setMessage('Review and accept the Groq data-sharing notice before generating a report.');return}
   if(!match.event.trim()||!match.result.trim()||!match.notes.trim()){setMessage('Enter the event, result and match observations first.');return}
   setBusy('match');setMessage('');
   try{
