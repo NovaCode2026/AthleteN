@@ -58,5 +58,9 @@ test("AI Coach retains server-side authentication and age or guardian approval",
   assert.match(endpoint, /supabase\.auth\.getUser\(accessToken\)/);
   assert.match(endpoint, /rpc\("is_age_approved", \{ p_user_id: userId \}\)/);
   assert.match(endpoint, /Account approval is required before using AI Coach/);
-  assert.doesNotMatch(endpoint, /ai_provider_consent_events|consentEvent/);
+  assert.match(endpoint, /from\("ai_provider_consent_events"\)/);
+  assert.match(endpoint, /consentEvent\?\.action !== "accepted"/);
+  assert.match(endpoint, /consentEvent\?\.policy_version !== "2026-12-20"/);
+  assert.match(endpoint, /serverSupabase\(\)/);
+  assert.doesNotMatch(endpoint, /body\.providerConsent/);
 });
