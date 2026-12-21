@@ -104,7 +104,20 @@ flowchart TD
 - **Mobile:** React Native, Expo SDK 57, Expo Router
 - **Backend:** Supabase Auth, PostgreSQL, Row Level Security, Storage and Realtime
 - **Server:** Netlify Functions
-- **AI:** server-side Groq API integration
+- **AI:** server-side Groq API integration; provider consent is recorded and managed through an authenticated Supabase Edge Function
+
+### AI provider consent and data handling
+
+AI Coach uses a separate, explicit consent step for sending prompts and the listed AthleteN records to Groq. Accepting the general Terms does not itself grant AI provider consent.
+
+- The mobile and web clients call the Supabase Edge Function `ai-provider-consent` for consent status, acceptance and withdrawal. The function validates the caller's access token with Supabase Auth before acting.
+- Consent events are stored in `public.ai_provider_consent_events` with the user ID, policy version, action and timestamp. Events are append-only: acceptance and withdrawal are recorded as new events rather than overwriting prior history.
+- Row Level Security is enabled. Authenticated clients may read only their own consent history and cannot insert consent events directly; writes use the Edge Function's server-side service-role client.
+- The current consent policy version is `2026-12-20`. A consent record is valid only when the latest event is an acceptance for the current policy version. Withdrawal therefore makes the current consent state false.
+- Clients no longer send a `providerConsent: true` flag as proof of consent. Such a client-supplied flag is not an authorization signal.
+
+**Release gate:** The consent-recording service and client integration are deployed, but production AI generation must independently verify the current server-side consent state before forwarding any prompt or athlete data to Groq. Keep AI provider requests fail-closed until that check is deployed and verified. Do not treat a successful consent write alone as proof that the AI request path enforces consent.
+
 - **CI/security:** GitHub Actions, Node tests, build checks, CodeQL and dedicated SQL integration workflows
 
 ## Getting started
