@@ -116,7 +116,7 @@ export default function IntelligenceReportsPage({ setToast, profile }: { setToas
     const response = await fetch("/.netlify/functions/ai-coach", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify({ topic, prompt, providerConsent: true })
+      body: JSON.stringify({ topic, prompt })
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || "AI report generation failed.");
