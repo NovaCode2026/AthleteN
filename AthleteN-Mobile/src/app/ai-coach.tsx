@@ -133,14 +133,14 @@ export default function AICoachScreen() {
   );
 
   return (
-    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 92 : 0}>
+    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 92 : 0}>
       <View style={s.header}>
         <View><Text style={s.title}>AI Coach</Text><Text style={s.subtitle}>Your athlete-development conversation</Text></View>
         <Pressable onPress={() => void newChat()} disabled={busy} style={s.newChat}><Text style={s.newChatText}>＋ NEW CHAT</Text></Pressable>
       </View>
       {loading ? <View style={s.center}><ActivityIndicator color={c.accentBright}/><Text style={s.hint}>Loading your conversation…</Text></View> : (
         <FlatList
-          ref={list} data={turns} keyExtractor={item => item.id} renderItem={renderTurn}
+          ref={list} style={s.list} data={turns} keyExtractor={item => item.id} renderItem={renderTurn}
           contentContainerStyle={s.messages} keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
           ListEmptyComponent={<View style={s.welcome}><Text style={s.welcomeTitle}>What are we working on?</Text><Text style={s.hint}>Ask about training, competitions, match performance, goals or recovery. AthleteN AI stays focused on sports support.</Text></View>}
@@ -160,10 +160,10 @@ export default function AICoachScreen() {
 }
 
 const s = StyleSheet.create({
-  screen:{flex:1,backgroundColor:c.background},header:{paddingHorizontal:18,paddingTop:12,paddingBottom:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomWidth:1,borderColor:c.border},
+  screen:{flex:1,backgroundColor:c.background},list:{flex:1},header:{paddingHorizontal:18,paddingTop:12,paddingBottom:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomWidth:1,borderColor:c.border},
   title:{color:c.text,fontSize:24,fontWeight:'900'},subtitle:{color:c.muted,fontSize:11,marginTop:3},newChat:{paddingHorizontal:11,paddingVertical:9,borderRadius:20,borderWidth:1,borderColor:c.border},newChatText:{color:c.accentBright,fontSize:9,fontWeight:'900'},
   messages:{padding:16,gap:12,flexGrow:1},bubble:{maxWidth:'92%',padding:14,borderRadius:17,gap:7,borderWidth:1},userBubble:{alignSelf:'flex-end',backgroundColor:c.surface,borderColor:c.borderStrong,borderBottomRightRadius:5},aiBubble:{alignSelf:'flex-start',backgroundColor:c.accentSoft,borderColor:c.accentDeep,borderBottomLeftRadius:5},
   role:{color:c.accentBright,fontSize:9,fontWeight:'900',letterSpacing:1},message:{color:c.text,fontSize:14,lineHeight:21},welcome:{flex:1,justifyContent:'center',alignItems:'center',paddingHorizontal:28,gap:10,minHeight:250},welcomeTitle:{color:c.text,fontSize:21,fontWeight:'900',textAlign:'center'},hint:{color:c.muted,fontSize:12,lineHeight:19,textAlign:'center'},
-  composer:{marginHorizontal:12,marginBottom:8,padding:7,borderRadius:22,borderWidth:1,borderColor:c.borderStrong,backgroundColor:c.surface,flexDirection:'row',alignItems:'flex-end',gap:8},input:{flex:1,color:c.text,fontSize:14,lineHeight:20,maxHeight:120,minHeight:42,paddingHorizontal:11,paddingVertical:10},send:{width:40,height:40,borderRadius:20,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'},sendDisabled:{opacity:.4},sendText:{color:'#fff',fontSize:24,fontWeight:'900',marginTop:-2},
+  composer:{marginHorizontal:12,marginBottom:4,padding:7,borderRadius:22,borderWidth:1,borderColor:c.borderStrong,backgroundColor:c.surface,flexDirection:'row',alignItems:'flex-end',gap:8},input:{flex:1,color:c.text,fontSize:14,lineHeight:20,maxHeight:120,minHeight:42,paddingHorizontal:11,paddingVertical:10},send:{width:40,height:40,borderRadius:20,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'},sendDisabled:{opacity:.4},sendText:{color:'#fff',fontSize:24,fontWeight:'900',marginTop:-2},
   privacy:{color:c.muted,fontSize:9,lineHeight:13,textAlign:'center',paddingHorizontal:18,paddingBottom:8},errorWrap:{paddingHorizontal:16,paddingVertical:5,gap:7},error:{color:c.danger,fontSize:11},retry:{alignSelf:'flex-start',paddingHorizontal:12,paddingVertical:8,borderRadius:16,borderWidth:1,borderColor:c.accentDeep},retryText:{color:c.accentBright,fontSize:10,fontWeight:'900',letterSpacing:.5},center:{flex:1,alignItems:'center',justifyContent:'center',gap:10}
 });
