@@ -4,16 +4,14 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("Coach dashboard derives access from a live Coach subscription or active Academy seat", () => {
+test("Coach dashboard derives access from verified role or an active Academy Coach seat", () => {
   const source = read("../AthleteN-Mobile/src/app/(tabs)/coach.tsx");
-  assert.match(source, /\.eq\('plan_id', 'coach'\)/);
-  assert.match(source, /\.in\('status', \['active','trialing'\]\)/);
-  assert.match(source, /current_period_end\.gt\./);
-  assert.match(source, /\.eq\('role', 'coach'\)\.eq\('status', 'active'\)/);
+  assert.match(source, /const verifiedRole = profile\.role === 'coach'/);
+  assert.match(source, /academy_memberships/);
   assert.match(source, /academy_coach_seats/);
   assert.match(source, /\.eq\('status', 'active'\)/);
-  assert.match(source, /const hasWorkspace = paid \|\| !!seat/);
-  assert.doesNotMatch(source, /profile\.plan_id === 'coach'/);
+  assert.match(source, /const hasWorkspace = verifiedRole \|\| !!seat/);
+  assert.doesNotMatch(source, /from\('subscriptions'\)|current_period_end|plan_id/);
 });
 
 test("Coach without workspace access receives only Plans, Connect Academy and Support actions", () => {
