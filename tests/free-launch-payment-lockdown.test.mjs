@@ -38,8 +38,8 @@ test("web and mobile access screens present free launch and only Coach or Academ
   assert.match(finalReportMigration, /subject_role = CASE/);
   assert.match(reportMigration, /subject_role = CASE/);
   assert.match(reportMigration, /subject_role IN/);
-  assert.match(mobileReports, /providerConsent:true/);
-  assert.match(webReports, /providerConsent: true/);
+  assert.match(mobileReports, /processed by Groq, an external AI provider/);
+  assert.match(webReports, /processed by Groq, an external AI provider/);
   assert.doesNotMatch(mobileReports, /hasReportPlan|paid plan|plan_id/);
   assert.doesNotMatch(webReports, /paidPlanForRole|paid plan/);
 });
