@@ -31,7 +31,7 @@ test("mobile account access screen offers free AthleteN access and professional 
   assert.match(plans, /Everything is free/);
   assert.match(plans, /\/support\?role=coach/);
   assert.match(plans, /\/support\?role=academy_admin/);
-  assert.match(plans, /No paid plans, subscriptions or AI monthly allowances/);
+  assert.match(plans, /There are no paid plans, subscriptions or AI monthly allowances/);
   assert.doesNotMatch(plans, /PLAN_PRICING|create-checkout|monthlyPrice|yearlyPrice/);
   assert.match(entitlements, /Number\.MAX_SAFE_INTEGER/);
   assert.match(entitlements, /accountRole === 'coach'/);
