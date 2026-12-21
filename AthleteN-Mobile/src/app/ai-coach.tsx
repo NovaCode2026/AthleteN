@@ -76,7 +76,7 @@ export default function AICoachScreen() {
     try {
       const chat = await ensureConversation();
       const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
-      const history = turns.slice(-10).map(({ role, content }) => ({ role, content }));
+      const history = turns.filter(turn => !turn.id.startsWith('local-')).slice(-10).map(({ role, content }) => ({ role, content }));
       const response = await fetch(baseUrl + '/.netlify/functions/ai-coach', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
