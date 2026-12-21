@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View, StyleSheet } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
@@ -28,8 +27,14 @@ export default function AICoachScreen() {
       if (!session?.user.id) { setLoading(false); return; }
       setLoading(true);
       try {
-        const consentValue = await AsyncStorage.getItem('athleten-ai-provider-consent:' + session.user.id);
-        if (active) setConsent(consentValue === '2026-12-20');
+        const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\\/$/, '');
+        const consentResponse = await fetch(baseUrl + '/.netlify/functions/ai-consent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+          body: JSON.stringify({ action: 'status' })
+        });
+        const consentPayload = await consentResponse.json().catch(() => ({}));
+        if (active) setConsent(consentResponse.ok && consentPayload.accepted === true);
         const { data: chats, error: chatError } = await supabase.from('ai_chat_conversations')
           .select('id').eq('user_id', session.user.id).order('updated_at', { ascending: false }).limit(1);
         if (chatError) throw chatError;
