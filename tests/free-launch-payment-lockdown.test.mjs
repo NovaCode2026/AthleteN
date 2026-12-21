@@ -24,7 +24,7 @@ test("web and mobile access screens present free launch and only Coach or Academ
   assert.doesNotMatch(mobilePlans, /create-checkout|monthlyPrice|yearlyPrice|PAID_CHECKOUT_ENABLED/);
   assert.match(roleMigration, /p\.role = 'coach'/);
   assert.match(roleMigration, /create_academy_workspace/);
-  assert.match(roleMigration, /REVOKE ALL ON FUNCTION public\\.switch_my_product_role\\(text\\)[\\s\\S]*?FROM PUBLIC, anon, authenticated/i);
+  assert.match(roleMigration, /REVOKE ALL ON FUNCTION public\.switch_my_product_role\(text\)[\s\S]*?FROM PUBLIC, anon, authenticated/i);
   assert.doesNotMatch(roleMigration, /public\.subscriptions|Active Coach plan/);
   assert.match(financeMigration, /public\.is_age_approved\(auth\.uid\(\)\)/);
   assert.match(financeMigration, /p\.role = 'coach'/);
