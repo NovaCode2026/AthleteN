@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { env, serverSupabase } from "../payment-common.mjs";
+import { env } from "../payment-common.mjs";
 
 const allowedTopics = new Set([
   "Training Coach",
@@ -179,27 +179,9 @@ export default async function handler(request) {
     return json("Account approval is required before using AI Coach.", 403);
   }
 
-  // Provider consent is authoritative server-side. Never trust a client boolean.
-  // The latest recorded event for this account and current policy version decides
-  // whether third-party AI processing is permitted.
-  try {
-    const admin = serverSupabase();
-    const { data: consentEvent, error: consentError } = await admin
-      .from("ai_provider_consent_events")
-      .select("policy_version,action,created_at")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (consentError) throw consentError;
-    if (consentEvent?.action !== "accepted" || consentEvent?.policy_version !== "2026-12-20") {
-      return json("AI provider authorization is not recorded for this account. Complete the AI data-processing authorization in Terms & Conditions.", 403);
-    }
-  } catch (error) {
-    console.error("AI provider authorization lookup failed:", error);
-    return json("Unable to verify AI provider authorization. Please try again.", 503);
-  }
+  // External AI processing is disclosed in the Privacy Policy and AI UI.
+  // The server enforces authentication and the account's age/guardian approval
+  // above; clients cannot bypass either check.
 
   let athleteContext;
   try { athleteContext = await loadAthleteContext(supabase, userId); }
