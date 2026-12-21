@@ -51,7 +51,7 @@ export default function PoliciesScreen() {
     void (async () => {
       if (!session?.access_token) { setAiConsentAccepted(false); return; }
       try {
-        const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\\/$/, '');
+        const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
         const response = await fetch(baseUrl + '/.netlify/functions/ai-consent', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
@@ -115,7 +115,7 @@ export default function PoliciesScreen() {
                 { text: 'I agree', onPress: () => { void (async () => {
                   setConsentBusy(true);
                   try {
-                    const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\\/$/, '');
+                    const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
                     const response = await fetch(baseUrl + '/.netlify/functions/ai-consent', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'accept' }) });
                     const payload = await response.json().catch(() => ({}));
                     if (!response.ok || payload.accepted !== true) throw new Error(payload.error || 'Consent could not be saved.');
@@ -129,7 +129,7 @@ export default function PoliciesScreen() {
               if (!session?.access_token) return;
               setConsentBusy(true);
               try {
-                const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\\/$/, '');
+                const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
                 const response = await fetch(baseUrl + '/.netlify/functions/ai-consent', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'withdraw' }) });
                 const payload = await response.json().catch(() => ({}));
                 if (!response.ok || payload.accepted !== false) throw new Error(payload.error || 'Withdrawal could not be saved.');
