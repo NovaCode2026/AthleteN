@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/theme';
+import { supabase } from '@/lib/supabase';
 
 const c = Colors.dark;
 const POLICY_VERSION = '2026-12-20';
@@ -52,14 +53,9 @@ export default function PoliciesScreen() {
     void (async () => {
       if (!session?.access_token) { setAiConsentAccepted(false); return; }
       try {
-        const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
-        const response = await fetch(baseUrl + '/.netlify/functions/ai-consent', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-          body: JSON.stringify({ action: 'status' })
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (active) setAiConsentAccepted(response.ok && payload.accepted === true);
+        const { data, error } = await supabase.functions.invoke('ai-provider-consent', { body: { action: 'status' } });
+        if (error) throw error;
+        if (active) setAiConsentAccepted(data?.accepted === true);
       } catch {
         if (active) setAiConsentAccepted(false);
       }
@@ -117,10 +113,8 @@ export default function PoliciesScreen() {
               if (!session?.access_token) return;
               setConsentBusy(true);
               try {
-                const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
-                const response = await fetch(baseUrl + '/.netlify/functions/ai-consent', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'withdraw' }) });
-                const payload = await response.json().catch(() => ({}));
-                if (!response.ok || payload.accepted !== false) throw new Error(payload.error || 'Withdrawal could not be saved.');
+                const { data, error } = await supabase.functions.invoke('ai-provider-consent', { body: { action: 'withdraw' } });
+                if (error || data?.accepted !== false) throw new Error(data?.error || error?.message || 'Withdrawal could not be saved.');
                 setAiConsentAccepted(false);
               } catch (error) { Alert.alert('Withdrawal not saved', error instanceof Error ? error.message : 'Please try again.'); }
               finally { setConsentBusy(false); }
@@ -142,14 +136,8 @@ export default function PoliciesScreen() {
                     if (!session?.access_token) { setShowConsentConfirm(false); Alert.alert('Sign in required', 'Sign in to save your AI Coach consent.'); return; }
                     setConsentBusy(true);
                     try {
-                      const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
-                      const response = await fetch(baseUrl + '/.netlify/functions/ai-consent', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-                        body: JSON.stringify({ action: 'accept' })
-                      });
-                      const payload = await response.json().catch(() => ({}));
-                      if (!response.ok || payload.accepted !== true) throw new Error(payload.error || 'Consent could not be saved.');
+                      const { data, error } = await supabase.functions.invoke('ai-provider-consent', { body: { action: 'accept' } });
+                      if (error || data?.accepted !== true) throw new Error(data?.error || error?.message || 'Consent could not be saved.');
                       setAiConsentAccepted(true);
                       setShowConsentConfirm(false);
                       Alert.alert('Consent saved', 'Your AI data-sharing consent has been saved.');
