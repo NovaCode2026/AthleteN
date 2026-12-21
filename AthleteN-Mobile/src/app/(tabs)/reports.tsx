@@ -97,7 +97,7 @@ export default function Reports(){
   const response=await fetch(base+'/.netlify/functions/ai-coach',{
    method:'POST',
    headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
-   body:JSON.stringify({topic,prompt,providerConsent:true})
+   body:JSON.stringify({topic,prompt})
   });
   const payload=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(payload.error||'AI report could not be generated.');
