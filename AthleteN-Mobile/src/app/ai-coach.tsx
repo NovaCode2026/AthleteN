@@ -27,14 +27,8 @@ export default function AICoachScreen() {
       if (!session?.user.id) { setLoading(false); return; }
       setLoading(true);
       try {
-        const baseUrl = (process.env.EXPO_PUBLIC_ATHLETEN_API_URL || 'https://athleten.netlify.app').replace(/\/$/, '');
-        const consentResponse = await fetch(baseUrl + '/.netlify/functions/ai-consent', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-          body: JSON.stringify({ action: 'status' })
-        });
-        const consentPayload = await consentResponse.json().catch(() => ({}));
-        if (active) setConsent(consentResponse.ok && consentPayload.accepted === true);
+        const { data: consentPayload, error: consentError } = await supabase.functions.invoke('ai-provider-consent', { body: { action: 'status' } });
+        if (active) setConsent(!consentError && consentPayload?.accepted === true);
         const { data: chats, error: chatError } = await supabase.from('ai_chat_conversations')
           .select('id').eq('user_id', session.user.id).order('updated_at', { ascending: false }).limit(1);
         if (chatError) throw chatError;
