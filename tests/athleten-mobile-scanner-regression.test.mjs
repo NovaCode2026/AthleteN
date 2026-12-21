@@ -105,7 +105,7 @@ test("mobile refreshes shared athlete records after realtime changes from web or
 
 test("mobile More hub exposes parity entry points for web features", () => {
   const screen = read("AthleteN-Mobile/src/app/explore.tsx");
-  for (const label of ["Plans & Usage", "Performance Analytics", "Athlete Reports", "Tournament Scanner", "AI Coach", "Support & Safety"]) {
+  for (const label of ["Performance Analytics", "Athlete Intelligence", "Athlete Reports", "Tournament Scanner", "AI Coach", "Support & Safety", "Settings"]) {
     assert.ok(screen.includes(label), label);
   }
 });
