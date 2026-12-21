@@ -1,4 +1,4 @@
-import { authenticate, env, json, serverSupabase } from "../payment-common.mjs";
+import { authenticate, json, serverSupabase } from "../payment-common.mjs";
 
 const AI_PROVIDER_CONSENT_VERSION = "2026-12-20";
 
