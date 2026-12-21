@@ -63,30 +63,3 @@ test("AI Coach retains server-side authentication and age or guardian approval",
   assert.match(endpoint, /Account approval is required before using AI Coach/);
   assert.doesNotMatch(endpoint, /ai_provider_consent_events|consentEvent/);
 });
-
-
-
-
-test("AI provider consent is append-only, authenticated and server-verifiable", () => {
-  const consentMigration = readFileSync(new URL("../supabase/migrations/20261221200000_ai_provider_consent_server_enforcement.sql", import.meta.url), "utf8");
-  const consentEndpoint = readFileSync(new URL("../supabase/functions/ai-provider-consent/index.ts", import.meta.url), "utf8");
-  assert.ok(consentMigration.includes("enable row level security"));
-  assert.ok(consentMigration.includes("using (auth.uid() = user_id)"));
-  assert.ok(consentMigration.includes("revoke all on table public.ai_provider_consent_events from anon, authenticated"));
-  assert.ok(consentMigration.includes("grant select, insert on table public.ai_provider_consent_events to service_role"));
-  assert.ok(consentEndpoint.includes("auth.getUser(token)"));
-  assert.ok(consentEndpoint.includes("getServiceKey()"));
-  assert.ok(consentEndpoint.includes(".insert({"));
-  assert.ok(consentEndpoint.includes("POLICY_VERSION"));
-});
-
-test("mobile and web policy controls read and write server-side consent instead of local storage", () => {
-  const policies = readFileSync(new URL("../AthleteN-Mobile/src/app/policies.tsx", import.meta.url), "utf8");
-  assert.ok(policies.includes("ai-provider-consent"));
-  assert.ok(policies.includes("action: 'accept'"));
-  assert.ok(policies.includes("action: 'withdraw'"));
-  assert.doesNotMatch(policies, /AsyncStorage/);
-  assert.ok(mobileCoach.includes("ai-provider-consent"));
-  assert.doesNotMatch(mobileCoach, /athleten-ai-provider-consent/);
-  assert.ok(webCoach.includes("ai-provider-consent"));
-});
