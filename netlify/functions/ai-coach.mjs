@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { env } from "../payment-common.mjs";
+import { env, serverSupabase } from "../payment-common.mjs";
 
 const allowedTopics = new Set([
   "Training Coach",
@@ -181,7 +181,12 @@ export default async function handler(request) {
 
   // Consent is read from Supabase, never trusted from a client-supplied boolean.
   // This check runs before athlete records are loaded or any data is sent to Groq.
-  const { data: consentEvent, error: consentError } = await supabase
+  let consentAdmin;
+  try { consentAdmin = serverSupabase(); }
+  catch {
+    return json("AI data-sharing consent verification is not configured. Please try again later.", 503);
+  }
+  const { data: consentEvent, error: consentError } = await consentAdmin
     .from("ai_provider_consent_events")
     .select("policy_version,action,created_at")
     .eq("user_id", userId)
