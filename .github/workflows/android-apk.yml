@@ -3,7 +3,7 @@ name: AthleteN Android Standalone APK Build
 on:
   workflow_dispatch:
   push:
-    branches: [feat/athlete-data-chatbot-20261220]
+    branches: [main]
     paths:
       - "AthleteN-Mobile/**"
       - ".github/workflows/android-apk.yml"
